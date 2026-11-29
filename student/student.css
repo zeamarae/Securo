@@ -3054,30 +3054,61 @@
             justify-content: flex-end;
         }
 
+        /* (2026-07-13) High-contrast vault selection buttons & mobile wrap; was white-on-white */
         .vault-selection-btn {
-            min-height: 38px;
-            padding: 0 14px;
-            border: none;
-            border-radius: 14px;
-            background: rgba(255, 255, 255, 0.14);
-            color: #fff;
+            min-height: 36px;
+            padding: 0 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            background: #f1f5f9;
+            color: #1e293b;
             font: inherit;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: 6px;
+            cursor: pointer;
+            white-space: nowrap;
         }
 
         .vault-selection-btn.danger {
             background: linear-gradient(135deg, #d11f34, #a8192a);
+            color: #ffffff;
+            border: none;
         }
 
-        /* (2026-07-13) Active bulk toggle & no-select on vault tiles; was missing */
         .vault-selection-btn.is-on {
-            background: rgba(16, 185, 129, 0.28);
-            border: 1px solid rgba(52, 211, 153, 0.55);
+            background: #059669;
+            color: #ffffff;
+            border: 1px solid #047857;
+        }
+
+        .vault-selection-btn.is-off {
+            background: #e2e8f0;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+
+        @media (max-width: 720px) {
+            .vault-selection-toolbar.active {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+                padding: 12px;
+            }
+            .vault-selection-actions {
+                justify-content: flex-start;
+                gap: 6px;
+                width: 100%;
+            }
+            .vault-selection-btn {
+                min-height: 34px;
+                padding: 0 10px;
+                font-size: 0.75rem;
+                flex: 1 1 calc(33.33% - 6px);
+            }
         }
 
         .vault-tile {

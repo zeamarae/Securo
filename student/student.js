@@ -1554,7 +1554,10 @@ const initStudentSwipeToClose = () => {
             syncVaultSelectionState(items);
 
             vaultGrid.innerHTML = items.map((item, index) => {
-                const createdAt = item.createdAt?.toDate?.() || new Date(item.createdAt || Date.now());
+                // (2026-07-13) Handle cached Firestore {seconds} timestamps; was Invalid Date
+                const rawCreated = item.createdAt?.toDate?.()
+                    || (typeof item.createdAt?.seconds === "number" ? new Date(item.createdAt.seconds * 1000) : new Date(item.createdAt || Date.now()));
+                const createdAt = Number.isNaN(rawCreated.getTime()) ? new Date() : rawCreated;
                 const kind = item.kind === "image" ? "image-hand" : item.kind === "video" ? "video" : item.kind === "audio" ? "audio" : "file";
                 const icon = item.kind === "image" ? "image" : item.kind === "video" ? "videocam" : item.kind === "audio" ? "mic" : "description";
                 const selectionKey = getVaultSelectionKey(item);
@@ -1651,12 +1654,14 @@ const initStudentSwipeToClose = () => {
                 bulkGadAccessBtn.disabled = selectedCount === 0;
                 bulkGadAccessBtn.style.opacity = selectedCount === 0 ? "0.6" : "1";
                 bulkGadAccessBtn.classList.toggle("is-on", allGadOn);
+                bulkGadAccessBtn.classList.toggle("is-off", !allGadOn);
                 bulkGadAccessBtn.innerHTML = `<span class="material-symbols-outlined stu-u32">${allGadOn ? "visibility" : "visibility_off"}</span><span>GAD: ${allGadOn ? "On" : "Off"}</span>`;
             }
             if (bulkParentAccessBtn) {
                 bulkParentAccessBtn.disabled = selectedCount === 0;
                 bulkParentAccessBtn.style.opacity = selectedCount === 0 ? "0.6" : "1";
                 bulkParentAccessBtn.classList.toggle("is-on", allParentOn);
+                bulkParentAccessBtn.classList.toggle("is-off", !allParentOn);
                 bulkParentAccessBtn.innerHTML = `<span class="material-symbols-outlined stu-u32">${allParentOn ? "family_restroom" : "person_off"}</span><span>Parent: ${allParentOn ? "On" : "Off"}</span>`;
             }
         }
@@ -1786,29 +1791,31 @@ const initStudentSwipeToClose = () => {
 
         loadVaultFromCache();
 
-        async function deleteSelectedVaultItems() {
-            if (!selectedVaultKeys.size) return;
+        // (2026-07-13) Parallel bulk vault deletion; was slow sequential loop
+        async function deleteSelectedVaultItems(itemsToDelete) {
+            const list = Array.isArray(itemsToDelete) ? itemsToDelete : [];
+            if (!list.length) return;
 
             const selectionsByPost = new Map();
-            currentVaultItems.forEach((item) => {
-                const key = getVaultSelectionKey(item);
-                if (!selectedVaultKeys.has(key)) return;
+            list.forEach((item) => {
+                if (!item?.postId || String(item.postId).startsWith("pending_")) return;
                 if (!selectionsByPost.has(item.postId)) {
-                    selectionsByPost.set(item.postId, []);
+                    selectionsByPost.set(item.postId, { indexes: [], totalInPost: Number(item.totalInPost || 1) });
                 }
-                selectionsByPost.get(item.postId).push(item.attachmentIndex);
+                selectionsByPost.get(item.postId).indexes.push(item.attachmentIndex);
             });
 
-            // (2026-07-13) Handle local/pending posts & delete immediately; was skipping null
-            for (const [postId, attachmentIndexes] of selectionsByPost.entries()) {
-                if (String(postId).startsWith("pending_")) continue;
-                const uniqueIndexes = [...new Set(attachmentIndexes)].sort((a, b) => b - a);
+            await Promise.allSettled(Array.from(selectionsByPost.entries()).map(async ([postId, info]) => {
+                const uniqueIndexes = [...new Set(info.indexes)].sort((a, b) => b - a);
+                if (uniqueIndexes.length >= info.totalInPost) {
+                    await deleteEmergencyPost(postId);
+                    return;
+                }
                 const post = await getEmergencyPostById(postId).catch(() => null);
                 if (!post?.attachments?.length || uniqueIndexes.length >= post.attachments.length) {
-                    await deleteEmergencyPost(postId).catch(() => {});
-                    continue;
+                    await deleteEmergencyPost(postId);
+                    return;
                 }
-
                 const updatedAttachments = [...post.attachments];
                 uniqueIndexes.forEach((index) => {
                     if (index >= 0 && index < updatedAttachments.length) {
@@ -1816,7 +1823,7 @@ const initStudentSwipeToClose = () => {
                     }
                 });
                 await updateEmergencyPostAttachments(postId, updatedAttachments);
-            }
+            }));
         }
 
         if (vaultGrid) {
@@ -2064,19 +2071,15 @@ const initStudentSwipeToClose = () => {
             if (!confirmed) return;
 
             const keysToRemove = new Set(selectedVaultKeys);
-            setButtonBusy(deleteSelectedVaultBtn, true);
+            const itemsToDelete = currentVaultItems.filter((it) => keysToRemove.has(getVaultSelectionKey(it)));
+            // (2026-07-13) Optimistic instant UI removal + parallel Firestore delete; was slow
+            exitVaultSelectionMode();
+            removeVaultItemsLocally((it) => keysToRemove.has(getVaultSelectionKey(it)));
+            showToast(`Removed ${itemsToDelete.length} item(s) from vault.`, "success");
             try {
-                await deleteSelectedVaultItems();
-                // (2026-07-13) Remove bulk-deleted items from UI immediately; was reload-only
-                exitVaultSelectionMode();
-                removeVaultItemsLocally((it) => keysToRemove.has(getVaultSelectionKey(it)));
-                loadVaultItems().catch(() => {});
-                await showStatus("Deleted", "Selected media has been removed from your vault.");
+                await deleteSelectedVaultItems(itemsToDelete);
             } catch (error) {
                 console.warn("Bulk delete error:", error);
-                await showStatus("Error", "Could not delete the selected media right now.", "error");
-            } finally {
-                setButtonBusy(deleteSelectedVaultBtn, false);
             }
         });
 
