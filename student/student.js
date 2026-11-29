@@ -1275,6 +1275,9 @@ const initStudentSwipeToClose = () => {
         const cancelVaultSelectionBtn = document.getElementById("cancelVaultSelectionBtn");
         const selectAllVaultBtn = document.getElementById("selectAllVaultBtn");
         const deleteSelectedVaultBtn = document.getElementById("deleteSelectedVaultBtn");
+        // (2026-07-13) Bulk GAD/Parent visibility toggle buttons; was missing
+        const bulkGadAccessBtn = document.getElementById("bulkGadAccessBtn");
+        const bulkParentAccessBtn = document.getElementById("bulkParentAccessBtn");
         const navButtons = Array.from(document.querySelectorAll("[data-nav]"));
         const pages = Array.from(document.querySelectorAll(".page"));
         const floatingNavButtons = Array.from(document.querySelectorAll("[data-nav-target]"));
@@ -1628,17 +1631,34 @@ const initStudentSwipeToClose = () => {
             }
         }
 
+        // (2026-07-13) Sync bulk GAD/Parent toggle button states; was delete-only
         function updateVaultSelectionToolbar() {
             if (!vaultSelectionToolbar || !vaultSelectionCount || !selectAllVaultBtn || !deleteSelectedVaultBtn) return;
 
             const selectedCount = selectedVaultKeys.size;
             const totalCount = currentVaultItems.length;
+            const selectedItems = currentVaultItems.filter((item) => selectedVaultKeys.has(getVaultSelectionKey(item)));
+            const allGadOn = selectedItems.length > 0 && selectedItems.every((item) => item.gadVisible !== false);
+            const allParentOn = selectedItems.length > 0 && selectedItems.every((item) => item.guardianVisible !== false);
 
             vaultSelectionToolbar.classList.toggle("active", appState.vaultSelectionMode);
             vaultSelectionCount.textContent = `${selectedCount} selected`;
             selectAllVaultBtn.textContent = selectedCount && selectedCount === totalCount ? "Clear All" : "Select All";
             deleteSelectedVaultBtn.disabled = selectedCount === 0;
             deleteSelectedVaultBtn.style.opacity = selectedCount === 0 ? "0.6" : "1";
+
+            if (bulkGadAccessBtn) {
+                bulkGadAccessBtn.disabled = selectedCount === 0;
+                bulkGadAccessBtn.style.opacity = selectedCount === 0 ? "0.6" : "1";
+                bulkGadAccessBtn.classList.toggle("is-on", allGadOn);
+                bulkGadAccessBtn.innerHTML = `<span class="material-symbols-outlined stu-u32">${allGadOn ? "visibility" : "visibility_off"}</span><span>GAD: ${allGadOn ? "On" : "Off"}</span>`;
+            }
+            if (bulkParentAccessBtn) {
+                bulkParentAccessBtn.disabled = selectedCount === 0;
+                bulkParentAccessBtn.style.opacity = selectedCount === 0 ? "0.6" : "1";
+                bulkParentAccessBtn.classList.toggle("is-on", allParentOn);
+                bulkParentAccessBtn.innerHTML = `<span class="material-symbols-outlined stu-u32">${allParentOn ? "family_restroom" : "person_off"}</span><span>Parent: ${allParentOn ? "On" : "Off"}</span>`;
+            }
         }
 
         function enterVaultSelectionMode(initialItem = null) {
@@ -1687,6 +1707,13 @@ const initStudentSwipeToClose = () => {
             } catch (err) {
                 console.warn("Vault cache store failed:", err);
             }
+        }
+
+        // (2026-07-13) Instant local vault removal & re-render; was waiting on reload
+        function removeVaultItemsLocally(shouldRemove) {
+            currentVaultItems = (currentVaultItems || []).filter((item) => !shouldRemove(item));
+            saveVaultCache(currentVaultItems);
+            renderVaultItems(currentVaultItems);
         }
 
         // (2026-07-13) Fix vault item uniqueness; was truncating base64 JPEG header
@@ -1772,13 +1799,13 @@ const initStudentSwipeToClose = () => {
                 selectionsByPost.get(item.postId).push(item.attachmentIndex);
             });
 
+            // (2026-07-13) Handle local/pending posts & delete immediately; was skipping null
             for (const [postId, attachmentIndexes] of selectionsByPost.entries()) {
+                if (String(postId).startsWith("pending_")) continue;
                 const uniqueIndexes = [...new Set(attachmentIndexes)].sort((a, b) => b - a);
-                const post = await getEmergencyPostById(postId);
-                if (!post?.attachments?.length) continue;
-
-                if (uniqueIndexes.length >= post.attachments.length) {
-                    await deleteEmergencyPost(postId);
+                const post = await getEmergencyPostById(postId).catch(() => null);
+                if (!post?.attachments?.length || uniqueIndexes.length >= post.attachments.length) {
+                    await deleteEmergencyPost(postId).catch(() => {});
                     continue;
                 }
 
@@ -1835,7 +1862,8 @@ const initStudentSwipeToClose = () => {
                                 await updateEmergencyPostAttachments(postId, updatedAttachments);
                             }
                         }
-                        // (2026-07-13) Show status modal immediately & reload vault in background
+                        // (2026-07-13) Remove deleted item from UI & cache immediately; was reload-only
+                        removeVaultItemsLocally((it) => it.postId === postId && Number(it.attachmentIndex) === Number(attachmentIndex));
                         loadVaultItems().catch(() => {});
                         await showStatus("Deleted", "Media has been removed from your vault.");
                     } catch (error) {
@@ -1884,6 +1912,27 @@ const initStudentSwipeToClose = () => {
                 document.getElementById("ctxAccessIcon").style.color = isVisible ? "var(--primary)" : "var(--muted)";
             });
 
+            // (2026-07-13) Gallery-style long-press + hold-and-drag select/unselect; was single-tile
+            let vaultDragSelecting = false;
+            let vaultDragTargetSelect = true;
+            let vaultPressStartX = 0;
+            let vaultPressStartY = 0;
+            let vaultLastDraggedKey = null;
+
+            const applyVaultTileDragState = (tile, shouldSelect) => {
+                if (!tile) return;
+                const key = tile.dataset.vaultKey;
+                if (!key || key === vaultLastDraggedKey) return;
+                vaultLastDraggedKey = key;
+                if (shouldSelect) {
+                    selectedVaultKeys.add(key);
+                } else {
+                    selectedVaultKeys.delete(key);
+                }
+                tile.classList.toggle("selected", shouldSelect);
+                updateVaultSelectionToolbar();
+            };
+
             const clearVaultLongPress = () => {
                 if (vaultLongPressTimer) {
                     clearTimeout(vaultLongPressTimer);
@@ -1891,8 +1940,19 @@ const initStudentSwipeToClose = () => {
                 }
             };
 
+            const endVaultDragSelect = () => {
+                clearVaultLongPress();
+                if (!vaultDragSelecting) return;
+                vaultDragSelecting = false;
+                vaultLastDraggedKey = null;
+                vaultGrid.style.touchAction = "";
+                if (!selectedVaultKeys.size) {
+                    exitVaultSelectionMode();
+                    renderVaultItems(currentVaultItems);
+                }
+            };
+
             vaultGrid.addEventListener("pointerdown", (event) => {
-                if (appState.vaultSelectionMode) return;
                 if (event.pointerType === "mouse" && event.button !== 0) return;
                 if (event.target.closest(".tile-delete, .tile-download")) return;
 
@@ -1901,18 +1961,47 @@ const initStudentSwipeToClose = () => {
 
                 vaultLongPressTriggered = false;
                 vaultLongPressIndex = Number(tile.dataset.vaultIndex);
+                vaultPressStartX = event.clientX;
+                vaultPressStartY = event.clientY;
+                vaultLastDraggedKey = null;
                 clearVaultLongPress();
+
                 vaultLongPressTimer = setTimeout(() => {
                     const item = currentVaultItems[vaultLongPressIndex];
                     if (!item) return;
+                    const key = getVaultSelectionKey(item);
                     vaultLongPressTriggered = true;
-                    enterVaultSelectionMode(item);
-                }, 420);
+                    vaultDragSelecting = true;
+                    vaultDragTargetSelect = !selectedVaultKeys.has(key);
+                    appState.vaultSelectionMode = true;
+                    vaultGrid.style.touchAction = "none";
+                    vaultGrid.querySelectorAll(".vault-tile").forEach((el) => el.classList.add("selection-mode"));
+                    applyVaultTileDragState(tile, vaultDragTargetSelect);
+                    try { navigator.vibrate?.(18); } catch (_) {}
+                }, 320);
             });
 
-            ["pointerup", "pointerleave", "pointercancel", "dragstart"].forEach((eventName) => {
-                vaultGrid.addEventListener(eventName, clearVaultLongPress);
+            vaultGrid.addEventListener("pointermove", (event) => {
+                if (vaultLongPressTimer && !vaultDragSelecting) {
+                    const dx = event.clientX - vaultPressStartX;
+                    const dy = event.clientY - vaultPressStartY;
+                    if (Math.hypot(dx, dy) > 12) clearVaultLongPress();
+                    return;
+                }
+                if (!vaultDragSelecting) return;
+                event.preventDefault();
+                const hit = document.elementFromPoint(event.clientX, event.clientY);
+                const tile = hit?.closest?.(".vault-tile");
+                if (tile && vaultGrid.contains(tile)) {
+                    applyVaultTileDragState(tile, vaultDragTargetSelect);
+                }
+            }, { passive: false });
+
+            ["pointerup", "pointercancel", "dragstart"].forEach((eventName) => {
+                vaultGrid.addEventListener(eventName, endVaultDragSelect);
             });
+            window.addEventListener("pointerup", endVaultDragSelect);
+            window.addEventListener("pointercancel", endVaultDragSelect);
         }
 
         cancelVaultSelectionBtn?.addEventListener("click", () => {
@@ -1933,17 +2022,54 @@ const initStudentSwipeToClose = () => {
             renderVaultItems(currentVaultItems);
         });
 
+        // (2026-07-13) Bulk GAD & Parent access toggles for selected vault items; was missing
+        bulkGadAccessBtn?.addEventListener("click", async () => {
+            const selectedItems = currentVaultItems.filter((item) => selectedVaultKeys.has(getVaultSelectionKey(item)));
+            if (!selectedItems.length) return;
+            const targetState = !selectedItems.every((item) => item.gadVisible !== false);
+            const postIds = [...new Set(selectedItems.map((it) => it.postId).filter((id) => id && !String(id).startsWith("pending_")))];
+            selectedItems.forEach((it) => { it.gadVisible = targetState; });
+            saveVaultCache(currentVaultItems);
+            updateVaultSelectionToolbar();
+            try {
+                await Promise.all(postIds.map((id) => toggleEmergencyPostAccess(id, targetState)));
+                showToast(targetState ? `GAD visibility enabled for ${selectedItems.length} item(s).` : `GAD visibility disabled for ${selectedItems.length} item(s).`, "success");
+            } catch (err) {
+                console.warn("Bulk GAD toggle error:", err);
+                showToast("Could not update GAD visibility for some items.", "error");
+            }
+        });
+
+        bulkParentAccessBtn?.addEventListener("click", async () => {
+            const selectedItems = currentVaultItems.filter((item) => selectedVaultKeys.has(getVaultSelectionKey(item)));
+            if (!selectedItems.length) return;
+            const targetState = !selectedItems.every((item) => item.guardianVisible !== false);
+            const postIds = [...new Set(selectedItems.map((it) => it.postId).filter((id) => id && !String(id).startsWith("pending_")))];
+            selectedItems.forEach((it) => { it.guardianVisible = targetState; });
+            saveVaultCache(currentVaultItems);
+            updateVaultSelectionToolbar();
+            try {
+                await Promise.all(postIds.map((id) => toggleEmergencyPostGuardianAccess(id, targetState)));
+                showToast(targetState ? `Parent access enabled for ${selectedItems.length} item(s).` : `Parent access disabled for ${selectedItems.length} item(s).`, "success");
+            } catch (err) {
+                console.warn("Bulk Parent toggle error:", err);
+                showToast("Could not update Parent access for some items.", "error");
+            }
+        });
+
         deleteSelectedVaultBtn?.addEventListener("click", async () => {
             if (!selectedVaultKeys.size) return;
 
             const confirmed = await showVaultDeleteConfirm();
             if (!confirmed) return;
 
+            const keysToRemove = new Set(selectedVaultKeys);
             setButtonBusy(deleteSelectedVaultBtn, true);
             try {
                 await deleteSelectedVaultItems();
+                // (2026-07-13) Remove bulk-deleted items from UI immediately; was reload-only
                 exitVaultSelectionMode();
-                // (2026-07-13) Show status modal immediately & reload vault in background
+                removeVaultItemsLocally((it) => keysToRemove.has(getVaultSelectionKey(it)));
                 loadVaultItems().catch(() => {});
                 await showStatus("Deleted", "Selected media has been removed from your vault.");
             } catch (error) {
@@ -2227,7 +2353,8 @@ const initStudentSwipeToClose = () => {
                         await updateEmergencyPostAttachments(item.postId, updatedAttachments);
                     }
                 }
-                // (2026-07-13) Show status modal immediately & reload vault in background
+                // (2026-07-13) Remove context-deleted item immediately; was reload-only
+                removeVaultItemsLocally((it) => it.postId === item.postId && Number(it.attachmentIndex) === Number(item.attachmentIndex));
                 loadVaultItems().catch(() => {});
                 showStatus("Deleted", "Media removed.");
             } catch (err) {
@@ -5755,32 +5882,68 @@ const initStudentSwipeToClose = () => {
             }, 3000);
         }
 
-        // (2026-07-13) Auto-post capture with session fallback & sync; was bare post
-        async function autoPostCapture(item) {
+        // (2026-07-13) Optimistic vault save + queued upload per shot; was blocking
+        let captureUploadQueue = Promise.resolve();
+        let pendingCaptureUploads = 0;
+
+        function autoPostCapture(item) {
             const uid = appState.user.uid || localStorage.getItem('securo_session_token');
-            if (!uid) return;
+            if (!uid || !item) return Promise.resolve();
 
-            try {
-                // (2026-07-13) Attach exact SOS press location to evidence; was lastLocation
-                const location = appState.lastSosLocation || appState.lastLocation || { lat: 0, lng: 0, address: "Unknown location" };
+            const location = appState.lastSosLocation || appState.lastLocation || { lat: 0, lng: 0, address: "Unknown location" };
+            const tempPostId = `pending_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const optimisticItem = {
+                ...item,
+                createdAt: new Date().toISOString(),
+                postId: tempPostId,
+                userId: uid,
+                studentId: appState.user.studentId || "",
+                userName: appState.user.name || "Student",
+                attachmentIndex: 0,
+                totalInPost: 1,
+                location,
+                gadVisible: true,
+                guardianVisible: true
+            };
 
-                await saveEmergencyPost({
-                    userId: uid,
-                    userName: appState.user.name || "Student",
-                    studentId: appState.user.studentId || "",
-                    attachments: [item],
-                    location
-                });
-                if (item?.kind === "image") {
-                    attachPhotoToActiveSOS(uid, item).catch(() => {});
+            currentVaultItems = deduplicateVaultItems([optimisticItem, ...(currentVaultItems || [])]);
+            saveVaultCache(currentVaultItems);
+            renderVaultItems(currentVaultItems);
+            showToast("Saved to Vault.", "success");
+
+            pendingCaptureUploads += 1;
+            captureUploadQueue = captureUploadQueue.then(async () => {
+                try {
+                    const savedPost = await saveEmergencyPost({
+                        userId: uid,
+                        userName: appState.user.name || "Student",
+                        studentId: appState.user.studentId || "",
+                        attachments: [item],
+                        location
+                    });
+                    const realPostId = savedPost?.id || (typeof savedPost === "string" ? savedPost : null);
+                    if (realPostId) {
+                        const match = currentVaultItems.find((it) => it.postId === tempPostId);
+                        if (match) {
+                            match.postId = realPostId;
+                            saveVaultCache(currentVaultItems);
+                            renderVaultItems(currentVaultItems);
+                        }
+                    }
+                    if (item?.kind === "image") {
+                        attachPhotoToActiveSOS(uid, item).catch(() => {});
+                    }
+                } catch (err) {
+                    console.warn("Auto-post failed:", err);
+                    showToast("Saved locally (Offline).", "info");
+                } finally {
+                    pendingCaptureUploads = Math.max(0, pendingCaptureUploads - 1);
+                    if (pendingCaptureUploads === 0) {
+                        loadVaultItems().catch(() => {});
+                    }
                 }
-
-                showToast("Evidence secured in digital vault.", "success");
-                loadVaultItems().catch(() => {});
-            } catch (err) {
-                console.warn("Auto-post failed:", err);
-                showToast("Saved locally (Offline).", "info");
-            }
+            });
+            return captureUploadQueue;
         }
 
         async function compressImage(canvas) {
@@ -5877,13 +6040,14 @@ const initStudentSwipeToClose = () => {
             isHolding = false;
             captureTouchPointerId = null;
 
+            // (2026-07-13) Short 220ms debounce for rapid multi-shot; was 900ms blocking
             if (!wasHolding && !wasRecording) {
                 if (isCaptureBusy) return;
                 isCaptureBusy = true;
                 try {
                     await takePhotoAndPost();
                 } finally {
-                    setTimeout(() => { isCaptureBusy = false; }, 900);
+                    setTimeout(() => { isCaptureBusy = false; }, 220);
                 }
             } else {
                 await stopVideoRecording();
@@ -5938,22 +6102,12 @@ const initStudentSwipeToClose = () => {
                 }
             }
             if (!item) return;
-            if (false) {
-                const compressed = "";
-
-                item = {
-                    kind: "image",
-                    src: compressed,
-                    mimeType: "image/jpeg",
-                    label: "Rapid photo capture"
-                };
-
-                cameraPreview.style.filter = "brightness(2) contrast(1.2)";
+            // (2026-07-13) Flash preview & queue vault save non-blockingly; was if(false)
+            if (cameraPreview) {
+                cameraPreview.style.filter = "brightness(1.8) contrast(1.15)";
                 setTimeout(() => { if (cameraPreview) cameraPreview.style.filter = ""; }, 100);
             }
-
-            // (2026-07-13) Retain active camera on capture; was auto-switch to vault
-            await autoPostCapture(item);
+            autoPostCapture(item);
         }
 
         async function startVideoRecording() {

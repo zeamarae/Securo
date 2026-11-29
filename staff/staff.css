@@ -2927,6 +2927,18 @@
             background: linear-gradient(135deg, #d11f34, #a8192a);
         }
 
+        /* (2026-07-13) Active bulk toggle & no-select on vault tiles; was missing */
+        .vault-selection-btn.is-on {
+            background: rgba(16, 185, 129, 0.28);
+            border: 1px solid rgba(52, 211, 153, 0.55);
+        }
+
+        .vault-tile {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
         .vault-empty {
             grid-column: 1 / -1;
             padding: 28px 18px;
