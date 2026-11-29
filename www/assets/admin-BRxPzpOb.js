@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./admin-BBiKxfnq.js","./install-sw-BDIvMnSv.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./admin-Bx1_A5L2.js","./install-sw-BDIvMnSv.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
 import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";r();var o=e(),s=`<!-- (2026-07-13) Consolidated admin login, dashboard & analytics views; was 3 files -->\r
 <section id="adminLoginSection" class="admin-view-section is-hidden">\r
 <div class="login-container">\r
@@ -12,13 +12,13 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";r
 \r
         <div id="errorMessage" class="error-message"></div>\r
 \r
-        <form id="adminLoginForm">\r
+        <!-- (2026-07-13) Disable autofill on admin login form; was username autocomplete -->\r
+        <form id="adminLoginForm" autocomplete="off">\r
             <div class="form-group">\r
                 <label for="adminEmail">Administrator Email</label>\r
                 <div class="input-wrapper">\r
                     <span class="material-symbols-outlined">mail</span>\r
-                    <!-- (2026-07-13) Add admin email autocomplete and placeholder; was admin@securo.app -->\r
-                    <input type="email" id="adminEmail" placeholder="Enter administrator email" autocomplete="username" required>\r
+                    <input type="email" id="adminEmail" name="securo_adm_id" placeholder="Enter administrator email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required>\r
                 </div>\r
             </div>\r
 \r
@@ -1188,4 +1188,4 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";r
         </div>\r
     </div>\r
 </section>\r
-`,c=t(),l=()=>a(()=>import(`./admin-BBiKxfnq.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));
+`,c=t(),l=()=>a(()=>import(`./admin-Bx1_A5L2.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));

@@ -140,7 +140,8 @@ const hasPersistedAdminSession = () => {
     const spinner = document.getElementById('spinner');
     const errorMessage = document.getElementById('errorMessage');
 
-    adminEmailInput.value = ADMIN_EMAIL;
+    // (2026-07-13) Keep admin email blank instead of autofilling; was ADMIN_EMAIL
+    adminEmailInput.value = '';
 
     // (2026-07-13) Toggle password disc masking; was standard type attribute toggle
     document.querySelectorAll('[data-password-target]').forEach(btn => {

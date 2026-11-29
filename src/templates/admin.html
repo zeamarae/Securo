@@ -11,13 +11,13 @@
 
         <div id="errorMessage" class="error-message"></div>
 
-        <form id="adminLoginForm">
+        <!-- (2026-07-13) Disable autofill on admin login form; was username autocomplete -->
+        <form id="adminLoginForm" autocomplete="off">
             <div class="form-group">
                 <label for="adminEmail">Administrator Email</label>
                 <div class="input-wrapper">
                     <span class="material-symbols-outlined">mail</span>
-                    <!-- (2026-07-13) Add admin email autocomplete and placeholder; was admin@securo.app -->
-                    <input type="email" id="adminEmail" placeholder="Enter administrator email" autocomplete="username" required>
+                    <input type="email" id="adminEmail" name="securo_adm_id" placeholder="Enter administrator email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required>
                 </div>
             </div>
 
