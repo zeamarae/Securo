@@ -401,7 +401,14 @@ export const getFriendlyAuthMessage = (error, mode = "login", roleLabel = "accou
                 // (2026-07-13) Wipe all previous-login local/session storage on logout; was 5 keys
                 const preserveAdminOut = sessionStorage.getItem('securo_admin_logged_out');
                 const preservePortalApp = sessionStorage.getItem('securo_portal_app');
-                try { localStorage.clear(); } catch (_) { }
+                // (2026-07-13) Preserve device permission flags on logout; was wiping OS grants
+                try {
+                    const keepKeys = ['securo_camera_granted', 'securo_location_granted', 'securo_mic_granted', 'securo_notifications_prompted', 'securo_notifications_granted', 'securo_permissions_completed'];
+                    const preserved = {};
+                    keepKeys.forEach((k) => { const v = localStorage.getItem(k); if (v !== null) preserved[k] = v; });
+                    localStorage.clear();
+                    Object.entries(preserved).forEach(([k, v]) => localStorage.setItem(k, v));
+                } catch (_) { }
                 try { sessionStorage.clear(); } catch (_) { }
                 if (preserveAdminOut) {
                     try { sessionStorage.setItem('securo_admin_logged_out', preserveAdminOut); } catch (_) { }

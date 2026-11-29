@@ -3591,19 +3591,39 @@ const initStudentSwipeToClose = () => {
                 return;
             }
 
-            // (2026-07-13) Only enforce permissions check on native APK; was halting web
+            // (2026-07-13) Check live Capacitor permissions before redirect; was reload loop
             const isNativeApk = !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform !== 'web'));
             if (isNativeApk) {
-                const camAllowed = localStorage.getItem('securo_camera_granted') === 'true';
-                const locAllowed = localStorage.getItem('securo_location_granted') === 'true';
+                let camAllowed = localStorage.getItem('securo_camera_granted') === 'true';
+                let locAllowed = localStorage.getItem('securo_location_granted') === 'true';
                 if (!camAllowed || !locAllowed) {
-                    window.location.replace('../public/permissions-onboarding.html');
+                    try {
+                        const CapCam = window.Capacitor?.Plugins?.Camera || window.Capacitor?.Camera;
+                        const CapGeo = window.Capacitor?.Plugins?.Geolocation || window.Capacitor?.Geolocation;
+                        if (!camAllowed && CapCam?.checkPermissions) {
+                            const cp = await CapCam.checkPermissions().catch(() => null);
+                            if (cp?.camera === 'granted') {
+                                camAllowed = true;
+                                localStorage.setItem('securo_camera_granted', 'true');
+                            }
+                        }
+                        if (!locAllowed && CapGeo?.checkPermissions) {
+                            const gp = await CapGeo.checkPermissions().catch(() => null);
+                            if (gp?.location === 'granted' || gp?.coarseLocation === 'granted') {
+                                locAllowed = true;
+                                localStorage.setItem('securo_location_granted', 'true');
+                            }
+                        }
+                    } catch (_) {}
+                }
+                if (!camAllowed || !locAllowed) {
+                    window.location.replace('/public/permissions-onboarding.html');
                     return;
                 }
             }
 
-            // (2026-07-13) Watch for web permission revocation; prev: unmonitored
-            if (navigator.permissions && navigator.permissions.query) {
+            // (2026-07-13) Only watch web permissions outside native APK; was false-deny loop
+            if (!isNativeApk && navigator.permissions && navigator.permissions.query) {
                 navigator.permissions.query({ name: 'camera' }).then(p => {
                     p.addEventListener('change', () => {
                         if (p.state === 'denied') {
