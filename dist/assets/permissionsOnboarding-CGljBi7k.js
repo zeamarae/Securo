@@ -1,9 +1,10 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./public-krGukRw3.js","./install-sw-B8IxXwPU.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./public-0Rkva0Do.js","./install-sw-B8IxXwPU.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
 import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/* empty css               */r();var o=e(),s=`<div class="onboarding-container">\r
-        <!-- Step 1: Camera Permission -->\r
+        <!-- (2026-07-13) Step 1: Require Camera & Microphone + optional Gallery; was camera only -->\r
         <div class="permission-card active" id="cameraCard">\r
             <div class="progress-bar">\r
                 <div class="progress-dot active"></div>\r
+                <div class="progress-dot"></div>\r
                 <div class="progress-dot"></div>\r
                 <div class="progress-dot"></div>\r
             </div>\r
@@ -12,8 +13,8 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
                 <span class="material-symbols-outlined">photo_camera</span>\r
             </div>\r
 \r
-            <h1 class="card-title">Camera Access</h1>\r
-            <p class="card-subtitle">Securo needs camera access to capture emergency evidence and report incidents effectively.</p>\r
+            <h1 class="card-title">Camera &amp; Microphone</h1>\r
+            <p class="card-subtitle">Securo needs camera and microphone access to capture emergency photo/video evidence and profile photos.</p>\r
 \r
             <div class="feature-list">\r
                 <div class="feature-item">\r
@@ -49,13 +50,13 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
 \r
             <button class="btn-primary" id="grantCameraBtn">\r
                 <span class="material-symbols-outlined">photo_camera</span>\r
-                <span>Allow Camera Access</span>\r
+                <span>Allow Camera &amp; Mic</span>\r
             </button>\r
 \r
-            <!-- (2026-07-13) Block access without camera; was skip button -->\r
+            <!-- (2026-07-13) Block access without camera & mic; was camera only -->\r
             <div class="permission-requirement-notice">\r
                 <span class="material-symbols-outlined">lock</span>\r
-                <span>Camera access is strictly required to unlock Securo</span>\r
+                <span>Camera &amp; microphone access are required to unlock Securo</span>\r
             </div>\r
         </div>\r
 \r
@@ -64,6 +65,7 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
             <div class="progress-bar">\r
                 <div class="progress-dot active"></div>\r
                 <div class="progress-dot active"></div>\r
+                <div class="progress-dot"></div>\r
                 <div class="progress-dot"></div>\r
             </div>\r
 \r
@@ -123,9 +125,59 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
             </div>\r
         </div>\r
 \r
-        <!-- Step 3: Complete -->\r
+        <!-- (2026-07-13) Step 3: Optional Notifications permission card; was missing -->\r
+        <div class="permission-card" id="notificationsCard">\r
+            <div class="progress-bar">\r
+                <div class="progress-dot active"></div>\r
+                <div class="progress-dot active"></div>\r
+                <div class="progress-dot active"></div>\r
+                <div class="progress-dot"></div>\r
+            </div>\r
+\r
+            <div class="permission-icon location">\r
+                <span class="material-symbols-outlined">notifications_active</span>\r
+            </div>\r
+\r
+            <h1 class="card-title">Safety Notifications</h1>\r
+            <p class="card-subtitle">Allow notifications to receive instant SOS alerts, GAD Support replies, and campus geofence updates.</p>\r
+\r
+            <div class="feature-list">\r
+                <div class="feature-item">\r
+                    <div class="feature-icon">\r
+                        <span class="material-symbols-outlined">emergency</span>\r
+                    </div>\r
+                    <div class="feature-text">\r
+                        <p class="feature-title">Instant SOS Alerts</p>\r
+                        <p class="feature-desc">Immediate alerts when an emergency signal is triggered</p>\r
+                    </div>\r
+                </div>\r
+                <div class="feature-item">\r
+                    <div class="feature-icon">\r
+                        <span class="material-symbols-outlined">forum</span>\r
+                    </div>\r
+                    <div class="feature-text">\r
+                        <p class="feature-title">GAD Support Replies</p>\r
+                        <p class="feature-desc">Know right away when a counselor or admin responds</p>\r
+                    </div>\r
+                </div>\r
+            </div>\r
+\r
+            <div id="notificationsStatus"></div>\r
+\r
+            <button class="btn-primary" id="grantNotificationsBtn">\r
+                <span class="material-symbols-outlined">notifications_active</span>\r
+                <span>Allow Notifications</span>\r
+            </button>\r
+\r
+            <button class="btn-secondary" id="skipNotificationsBtn" type="button" style="margin-top:10px; width:100%;">\r
+                <span>Skip for Now (Optional)</span>\r
+            </button>\r
+        </div>\r
+\r
+        <!-- Step 4: Complete -->\r
         <div class="permission-card" id="completeCard">\r
             <div class="progress-bar">\r
+                <div class="progress-dot active"></div>\r
                 <div class="progress-dot active"></div>\r
                 <div class="progress-dot active"></div>\r
                 <div class="progress-dot active"></div>\r
@@ -144,7 +196,7 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
                         <span class="material-symbols-outlined">check</span>\r
                     </div>\r
                     <div class="feature-text">\r
-                        <p class="feature-title" id="cameraCheckText">Camera: Not Granted</p>\r
+                        <p class="feature-title" id="cameraCheckText">Camera &amp; Mic: Not Granted</p>\r
                     </div>\r
                 </div>\r
                 <div class="checklist-item">\r
@@ -153,6 +205,14 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
                     </div>\r
                     <div class="feature-text">\r
                         <p class="feature-title" id="locationCheckText">Location: Not Granted</p>\r
+                    </div>\r
+                </div>\r
+                <div class="checklist-item">\r
+                    <div class="checklist-icon">\r
+                        <span class="material-symbols-outlined">notifications</span>\r
+                    </div>\r
+                    <div class="feature-text">\r
+                        <p class="feature-title" id="notificationsCheckText">Notifications: Optional</p>\r
                     </div>\r
                 </div>\r
             </div>\r
@@ -195,4 +255,4 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
 \r
     \r
     <!-- (2026-07-13) Link consolidated public module; was inline script -->\r
-`,c=t(),l=()=>a(()=>import(`./public-krGukRw3.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l,bodyClass:`page-permissions`,dataPage:`permissions`})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));
+`,c=t(),l=()=>a(()=>import(`./public-0Rkva0Do.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l,bodyClass:`page-permissions`,dataPage:`permissions`})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));

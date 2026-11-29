@@ -1798,7 +1798,7 @@ const PAGE_CONTROLLERS = {
                 if (user) {
                     window.location.replace(getRoleDashboardUrl());
                 } else {
-                    window.location.replace('../public/login.html?skip_permissions=1');
+                    window.location.replace(isNativeCapacitorApk() ? '/public/login.html?skip_permissions=1' : '../public/login.html?skip_permissions=1');
                 }
             });
         }
@@ -1887,7 +1887,7 @@ const PAGE_CONTROLLERS = {
             }
         }
 
-        // (2026-07-13) Button-integrated camera status feedback; prev: status badge
+        // (2026-07-13) Request Camera, Microphone (required) & Photos (optional); was video only
         async function requestCamera() {
             grantCameraBtn.disabled = true;
             grantCameraBtn.style.background = '#5a1fe0';
@@ -1898,19 +1898,20 @@ const PAGE_CONTROLLERS = {
             try {
                 const CapCam = window.Capacitor?.Plugins?.Camera || window.Capacitor?.Camera;
                 if (CapCam && typeof CapCam.requestPermissions === 'function') {
-                    await CapCam.requestPermissions().catch(() => null);
+                    await CapCam.requestPermissions({ permissions: ['camera', 'photos'] }).catch(() => null);
                 }
 
-                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-                stream.getTracks().forEach(track => track.stop()); // Stop immediately
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                stream.getTracks().forEach(track => track.stop());
 
                 cameraGranted = true;
                 localStorage.setItem('securo_camera_granted', 'true');
+                localStorage.setItem('securo_mic_granted', 'true');
                 grantCameraBtn.disabled = true;
                 grantCameraBtn.style.background = '#0f9b67';
                 grantCameraBtn.style.color = '#fff';
                 grantCameraBtn.style.borderColor = '#0f9b67';
-                grantCameraBtn.innerHTML = '<span class="material-symbols-outlined">check_circle</span><span>Camera Access Granted (Success)</span>';
+                grantCameraBtn.innerHTML = '<span class="material-symbols-outlined">check_circle</span><span>Camera &amp; Mic Granted</span>';
 
                 setTimeout(() => {
                     showLocationCard();
@@ -1966,7 +1967,10 @@ const PAGE_CONTROLLERS = {
                 grantLocationBtn.innerHTML = '<span class="material-symbols-outlined">check_circle</span><span>Location Access Granted (Success)</span>';
 
                 setTimeout(() => {
-                    if (cameraGranted && locationGranted) {
+                    const notifDone = localStorage.getItem('securo_notifications_prompted') === 'true';
+                    if (cameraGranted && locationGranted && !notifDone && document.getElementById('notificationsCard')) {
+                        showNotificationsCard();
+                    } else if (cameraGranted && locationGranted) {
                         bypassToApp();
                     } else {
                         showCompleteCard();
@@ -1994,22 +1998,73 @@ const PAGE_CONTROLLERS = {
             `;
         }
 
+        // (2026-07-13) Add optional Notifications permission step & remove native alert
+        const notificationsCard = document.getElementById('notificationsCard');
+        const grantNotificationsBtn = document.getElementById('grantNotificationsBtn');
+        const skipNotificationsBtn = document.getElementById('skipNotificationsBtn');
+        const notificationsCheckText = document.getElementById('notificationsCheckText');
+        let notificationsGranted = localStorage.getItem('securo_notifications_granted') === 'true';
+
         function showLocationCard() {
             cameraCard.classList.remove('active');
+            if (notificationsCard) notificationsCard.classList.remove('active');
             locationCard.classList.add('active');
         }
+
+        function showNotificationsCard() {
+            cameraCard.classList.remove('active');
+            locationCard.classList.remove('active');
+            completeCard.classList.remove('active');
+            if (notificationsCard) notificationsCard.classList.add('active');
+        }
+
+        async function requestNotifications() {
+            if (!grantNotificationsBtn) return;
+            grantNotificationsBtn.disabled = true;
+            grantNotificationsBtn.innerHTML = '<span class="material-symbols-outlined">hourglass_empty</span><span>Requesting...</span>';
+            try {
+                const CapNotif = window.Capacitor?.Plugins?.LocalNotifications;
+                if (CapNotif && typeof CapNotif.requestPermissions === 'function') {
+                    const res = await CapNotif.requestPermissions().catch(() => null);
+                    notificationsGranted = res?.display === 'granted';
+                } else if ('Notification' in window && typeof Notification.requestPermission === 'function') {
+                    const res = await Notification.requestPermission().catch(() => 'denied');
+                    notificationsGranted = res === 'granted';
+                }
+            } catch (_) {
+                notificationsGranted = false;
+            }
+            localStorage.setItem('securo_notifications_prompted', 'true');
+            localStorage.setItem('securo_notifications_granted', notificationsGranted ? 'true' : 'false');
+            grantNotificationsBtn.style.background = notificationsGranted ? '#0f9b67' : '#64748b';
+            grantNotificationsBtn.innerHTML = notificationsGranted
+                ? '<span class="material-symbols-outlined">check_circle</span><span>Notifications Enabled</span>'
+                : '<span class="material-symbols-outlined">notifications_off</span><span>Skipped</span>';
+            setTimeout(() => bypassToApp(), 600);
+        }
+
+        if (grantNotificationsBtn) grantNotificationsBtn.addEventListener('click', requestNotifications);
+        if (skipNotificationsBtn) skipNotificationsBtn.addEventListener('click', () => {
+            localStorage.setItem('securo_notifications_prompted', 'true');
+            localStorage.setItem('securo_notifications_granted', 'false');
+            bypassToApp();
+        });
 
         function showCompleteCard() {
             cameraCard.classList.remove('active');
             locationCard.classList.remove('active');
+            if (notificationsCard) notificationsCard.classList.remove('active');
             completeCard.classList.add('active');
 
             const completeTitle = completeCard.querySelector('.card-title');
             const completeSubtitle = completeCard.querySelector('.card-subtitle');
             const iconWrap = completeCard.querySelector('.permission-icon');
 
-            cameraCheckText.textContent = cameraGranted ? 'Camera: Granted ✓' : 'Camera: Access Denied / Required ✕';
-            locationCheckText.textContent = locationGranted ? 'Location: Granted ✓' : 'Location: Access Denied / Required ✕';
+            cameraCheckText.textContent = cameraGranted ? 'Camera & Mic: Granted ✓' : 'Camera & Mic: Required ✕';
+            locationCheckText.textContent = locationGranted ? 'Location: Granted ✓' : 'Location: Required ✕';
+            if (notificationsCheckText) {
+                notificationsCheckText.textContent = notificationsGranted ? 'Notifications: Enabled ✓' : 'Notifications: Optional (Skipped)';
+            }
 
             if (cameraGranted && locationGranted) {
                 localStorage.setItem('securo_permissions_completed', 'true');
@@ -2026,7 +2081,7 @@ const PAGE_CONTROLLERS = {
             } else {
                 localStorage.removeItem('securo_permissions_completed');
                 if (completeTitle) completeTitle.textContent = 'Access Blocked';
-                if (completeSubtitle) completeSubtitle.textContent = 'Securo requires both Camera and Location to protect your safety. You must grant both permissions to enter the app.';
+                if (completeSubtitle) completeSubtitle.textContent = 'Securo requires Camera, Microphone, and Location to protect your safety.';
                 if (iconWrap) {
                     iconWrap.className = 'permission-icon denied';
                     iconWrap.innerHTML = '<span class="material-symbols-outlined">lock</span>';
@@ -2042,9 +2097,7 @@ const PAGE_CONTROLLERS = {
 
         finishBtn.addEventListener('click', () => {
             if (!cameraGranted || !locationGranted) {
-                alert('Access blocked: Both Camera and Location permissions must be granted to continue.');
-                // (2026-07-13) Use styled modal for permission block; was native alert
-                UI.showModal('Permissions Required', 'Both Camera and Location permissions must be granted to continue.', { type: 'warning', confirmText: 'OK' });
+                UI.showModal('Permissions Required', 'Camera, Microphone, and Location permissions must be granted to continue.', { type: 'warning', confirmText: 'OK' });
                 showCompleteCard();
                 return;
             }
