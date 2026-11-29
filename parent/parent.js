@@ -47,9 +47,12 @@ window.switchParentMode = function(mode) {
         const emailInput = document.getElementById('emailInput');
         let isLoginMode = true;
 
-        // (2026-07-13) Add password eye toggle; was password input without toggle
-        document.querySelectorAll('[data-password-target]').forEach(btn => {
-            btn.addEventListener('click', () => {
+        // (2026-07-13) Single delegated password eye toggle; was bound twice
+        document.querySelectorAll('[data-password-target]').forEach((btn) => {
+            if (btn.dataset.pwToggleBound === '1') return;
+            btn.dataset.pwToggleBound = '1';
+            btn.addEventListener('click', (ev) => {
+                ev.preventDefault();
                 const target = document.getElementById(btn.dataset.passwordTarget);
                 if (!target) return;
                 const isPass = target.type === 'password';
@@ -2041,17 +2044,7 @@ window.switchParentMode = function(mode) {
         const confirmDeleteAccountBtn = document.getElementById('confirmDeleteAccountBtn');
         const deleteAccountPassword = document.getElementById('deleteAccountPassword');
 
-        // (2026-07-13) Add password eye toggle; was password input without toggle
-        document.querySelectorAll('[data-password-target]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const target = document.getElementById(btn.dataset.passwordTarget);
-                if (!target) return;
-                const isPass = target.type === 'password';
-                target.type = isPass ? 'text' : 'password';
-                const icon = btn.querySelector('.material-symbols-outlined');
-                if (icon) icon.textContent = isPass ? 'visibility_off' : 'visibility';
-            });
-        });
+        // (2026-07-13) Removed duplicate password toggle binding; was double-toggling
 
         deleteGuardianAccountBtn?.addEventListener('click', () => {
             profileDropdown?.classList.remove('active');

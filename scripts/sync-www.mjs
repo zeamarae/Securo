@@ -74,6 +74,7 @@ const apkEntryHtml = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="refresh" content="2;url=/public/role-selection.html" />
   <title>Securo</title>
   <style>
     html, body { margin: 0; height: 100%; background: #ffffff; display: flex; align-items: center; justify-content: center; }
@@ -81,7 +82,19 @@ const apkEntryHtml = `<!DOCTYPE html>
   </style>
   <script>
     (function () {
-      // (2026-07-13) Use root-absolute .html paths & map clean SPA fallbacks in APK
+      // (2026-07-13) Purge any stale SW in APK & redirect immediately; was stuck loader
+      try {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            for (var i = 0; i < regs.length; i++) regs[i].unregister();
+          }).catch(function () {});
+        }
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            for (var j = 0; j < keys.length; j++) caches.delete(keys[j]);
+          }).catch(function () {});
+        }
+      } catch (e) {}
       var routeMap = {
         '/login': '/public/login.html',
         '/role-selection': '/public/role-selection.html',

@@ -4,8 +4,8 @@
  * Date: 2026-10-06
  */
 
-// (2026-07-13) Bump SW cache to v2.4 after removing topic select & inquiries; was v2.3
-const CACHE_NAME = 'securo-v2.4';
+// (2026-07-13) Bump SW cache to v2.5 to evict stale APK index cache; was v2.4
+const CACHE_NAME = 'securo-v2.5';
 const RUNTIME_CACHE = 'securo-runtime';
 
 // (2026-07-13) Update SW cached routes to modular folders; was root

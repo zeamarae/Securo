@@ -11,9 +11,25 @@ let isOnline = navigator.onLine;
 /**
  * Register service worker
  */
+// (2026-07-13) Unregister SW in native Capacitor APK; was caching stale boot HTML
 export async function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) {
         Logger.warn('ServiceWorker', 'Service workers not supported');
+        return null;
+    }
+
+    const isNativeApk = Boolean(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform !== 'web')) ||
+        window.location.protocol.startsWith('capacitor:') ||
+        !!window.cordova;
+    if (isNativeApk) {
+        try {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
+            if (window.caches && caches.keys) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+        } catch (_) { }
         return null;
     }
 

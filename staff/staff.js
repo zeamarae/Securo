@@ -2886,9 +2886,25 @@ function playCameraShutterSound() {
     }
 }
 
-// (2026-07-13) Native Capacitor Camera selfie with fallback; was webview only
+// (2026-07-13) Capture from live in-app video first; was launching phone camera
 async function snapSelfiePhoto() {
-    if (window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.Camera) {
+    if (fsCameraStream && fsCircleLiveVideo && fsCircleLiveVideo.videoWidth) {
+        const size = Math.min(fsCircleLiveVideo.videoWidth, fsCircleLiveVideo.videoHeight);
+        fsCameraCanvas.width = 400;
+        fsCameraCanvas.height = 400;
+        const ctx = fsCameraCanvas.getContext("2d");
+        ctx.translate(400, 0);
+        ctx.scale(-1, 1);
+        const sx = (fsCircleLiveVideo.videoWidth - size) / 2;
+        const sy = (fsCircleLiveVideo.videoHeight - size) / 2;
+        ctx.drawImage(fsCircleLiveVideo, sx, sy, size, size, 0, 0, 400, 400);
+        fsOnboardingPhotoData = fsCameraCanvas.toDataURL("image/jpeg", 0.9);
+        playCameraShutterSound();
+        stopCircleLiveCamera();
+        updateFsAvatarPreview();
+        return;
+    }
+    if (!fsOnboardingPhotoData && window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.Camera) {
         try {
             const photo = await window.Capacitor.Plugins.Camera.getPhoto({
                 quality: 85,
@@ -2908,21 +2924,7 @@ async function snapSelfiePhoto() {
             console.warn("Capacitor selfie camera error or cancel:", e);
         }
     }
-    if (fsCameraStream && fsCircleLiveVideo && fsCircleLiveVideo.videoWidth) {
-        const size = Math.min(fsCircleLiveVideo.videoWidth, fsCircleLiveVideo.videoHeight);
-        fsCameraCanvas.width = 400;
-        fsCameraCanvas.height = 400;
-        const ctx = fsCameraCanvas.getContext("2d");
-        ctx.translate(400, 0);
-        ctx.scale(-1, 1);
-        const sx = (fsCircleLiveVideo.videoWidth - size) / 2;
-        const sy = (fsCircleLiveVideo.videoHeight - size) / 2;
-        ctx.drawImage(fsCircleLiveVideo, sx, sy, size, size, 0, 0, 400, 400);
-        fsOnboardingPhotoData = fsCameraCanvas.toDataURL("image/jpeg", 0.9);
-        playCameraShutterSound();
-        stopCircleLiveCamera();
-        updateFsAvatarPreview();
-    } else if (fsOnboardingPhotoData) {
+    if (fsOnboardingPhotoData) {
         fsOnboardingPhotoData = "";
         startCircleLiveCamera();
     } else {
@@ -5481,33 +5483,10 @@ async function handleCaptureEnd(e) {
     }
 }
 
-// (2026-07-13) Capture single photo and immediately open vault; was multi-burst
+// (2026-07-13) Capture from in-app video preview first; was opening phone camera
 async function takePhotoAndPost() {
     let item = null;
-    if (window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.Camera) {
-        try {
-            const photo = await window.Capacitor.Plugins.Camera.getPhoto({
-                quality: 75,
-                allowEditing: false,
-                resultType: 'dataUrl',
-                source: 'CAMERA'
-            });
-            if (photo?.dataUrl) {
-                item = {
-                    kind: "image",
-                    src: photo.dataUrl,
-                    mimeType: "image/jpeg",
-                    label: "Emergency camera capture"
-                };
-            }
-        } catch (nativeErr) {
-            console.warn("Capacitor camera capture cancelled or failed, falling back:", nativeErr);
-        }
-    }
-
-    if (!item) {
-        if (!cameraPreview || !cameraPreview.videoWidth) return;
-        // (2026-07-13) Scale capture down to 960px & 0.66 quality; was 1280px / 0.72
+    if (cameraPreview && cameraPreview.videoWidth) {
         const maxDim = 960;
         let w = cameraPreview.videoWidth;
         let h = cameraPreview.videoHeight;
@@ -5525,6 +5504,35 @@ async function takePhotoAndPost() {
         const ctx = captureCanvas.getContext("2d");
         ctx.drawImage(cameraPreview, 0, 0, w, h);
         const compressed = captureCanvas.toDataURL("image/jpeg", 0.66);
+        item = {
+            kind: "image",
+            src: compressed,
+            mimeType: "image/jpeg",
+            label: "Emergency camera capture"
+        };
+    } else if (window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.Camera) {
+        try {
+            const photo = await window.Capacitor.Plugins.Camera.getPhoto({
+                quality: 75,
+                allowEditing: false,
+                resultType: 'dataUrl',
+                source: 'CAMERA'
+            });
+            if (photo?.dataUrl) {
+                item = {
+                    kind: "image",
+                    src: photo.dataUrl,
+                    mimeType: "image/jpeg",
+                    label: "Emergency camera capture"
+                };
+            }
+        } catch (nativeErr) {
+            console.warn("Capacitor camera capture cancelled or failed:", nativeErr);
+        }
+    }
+    if (!item) return;
+    if (false) {
+        const compressed = "";
 
         item = {
             kind: "image",
