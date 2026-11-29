@@ -3,7 +3,7 @@ import { Logger, UI, Permissions, Validation, Format, Storage, Network, Device }
 import { auth, app, firebaseConfig } from '../js/firebase-config.js';
 import { logout, roleIdToEmail, login, checkAuth } from '../js/auth.js';
 // (2026-07-13) Import real-time vault listener for GAD visibility; was one-shot
-import { getGADPosts, saveGADPost, deleteGADPost, updateGADPost, getAllUsers, getUserProfile, saveUserProfile, updateUserProfile, isStudentIdTaken, sendChatMessage, subscribeToMessages, getAllChatThreads, getAllChatThreadsOnce, getAllGuardianLinksAdmin, deleteConversationThread, deleteChatMessage, deleteUserRecord, getAllSOSLogs, getAllEmergencyPosts, subscribeToAllEmergencyPosts, getStudentLiveLocationOnce, subscribeToAccountNotifications, subscribeToMessagesByThread, subscribeToGADMessages, replyToGADMessage, saveCampusMapConfig, logAttendance, updateStudentLiveLocation, notifyGuardiansOfGeofenceEvent, getAttendanceHistory, getAllAttendance, subscribeToCampusMapConfig, removeGuardianLink, createGuardianLinkRequest, getUserSOSLogs, saveAdminUserPassword, syncGuardianLinksForGuardian, markThreadMessagesSeen, getAttendanceStats, getSOSStats, getAllAuditLogs, subscribeToAllUsersPresence, startUserPresenceHeartbeat, updateUserPresence, playMessagePing } from '../js/db.js';
+import { getGADPosts, saveGADPost, deleteGADPost, updateGADPost, getAllUsers, getUserProfile, saveUserProfile, updateUserProfile, isStudentIdTaken, sendChatMessage, subscribeToMessages, getAllChatThreads, getAllChatThreadsOnce, getAllGuardianLinksAdmin, deleteConversationThread, deleteChatMessage, deleteUserRecord, getAllSOSLogs, subscribeToLiveSOSLogs, acknowledgeSOSLog, getAllEmergencyPosts, subscribeToAllEmergencyPosts, getStudentLiveLocationOnce, subscribeToAccountNotifications, subscribeToMessagesByThread, subscribeToGADMessages, replyToGADMessage, saveCampusMapConfig, logAttendance, updateStudentLiveLocation, notifyGuardiansOfGeofenceEvent, getAttendanceHistory, getAllAttendance, subscribeToCampusMapConfig, removeGuardianLink, createGuardianLinkRequest, getUserSOSLogs, saveAdminUserPassword, syncGuardianLinksForGuardian, markThreadMessagesSeen, getAttendanceStats, getSOSStats, getAllAuditLogs, subscribeToAllUsersPresence, startUserPresenceHeartbeat, updateUserPresence, playMessagePing } from '../js/db.js';
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import '../js/install-sw.js';
@@ -635,6 +635,265 @@ let openUserActionMenuId = null;
 let selectedGadImage = "";
 let editingGadPostId = null;
 let unsubscribeAdminNotifications = null;
+// (2026-07-13) Live SOS alarm watcher & Web Audio siren state; was missing
+let unsubscribeAdminSosLogs = null;
+let adminSosAlarmCtx = null;
+let adminSosAlarmInterval = null;
+let adminSosAlarmMuted = false;
+let activeAdminSosAlert = null;
+let adminSosInitialized = false;
+const seenAdminSosIds = new Set();
+
+function unlockAdminAlarmAudio() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!adminSosAlarmCtx) adminSosAlarmCtx = new AudioCtx();
+        if (adminSosAlarmCtx.state === 'suspended') adminSosAlarmCtx.resume().catch(() => {});
+    } catch (_) {}
+}
+window.addEventListener('pointerdown', unlockAdminAlarmAudio, { passive: true });
+window.addEventListener('keydown', unlockAdminAlarmAudio, { passive: true });
+
+function playAdminSosSirenBurst() {
+    if (adminSosAlarmMuted) return;
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!adminSosAlarmCtx) adminSosAlarmCtx = new AudioCtx();
+        if (adminSosAlarmCtx.state === 'suspended') adminSosAlarmCtx.resume().catch(() => {});
+
+        const now = adminSosAlarmCtx.currentTime;
+        const osc = adminSosAlarmCtx.createOscillator();
+        const gain = adminSosAlarmCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.linearRampToValueAtTime(1240, now + 0.35);
+        osc.frequency.linearRampToValueAtTime(880, now + 0.7);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + 0.04);
+        gain.gain.setValueAtTime(0.18, now + 0.62);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+        osc.connect(gain);
+        gain.connect(adminSosAlarmCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.74);
+    } catch (_) {}
+}
+
+function startAdminSosAlarm() {
+    adminSosAlarmMuted = false;
+    updateSosMuteButtonUI();
+    if (adminSosAlarmInterval) clearInterval(adminSosAlarmInterval);
+    playAdminSosSirenBurst();
+    adminSosAlarmInterval = setInterval(playAdminSosSirenBurst, 950);
+}
+
+function stopAdminSosAlarm() {
+    if (adminSosAlarmInterval) {
+        clearInterval(adminSosAlarmInterval);
+        adminSosAlarmInterval = null;
+    }
+}
+
+function updateSosMuteButtonUI() {
+    const muteBtn = document.getElementById('sosAlarmMuteBtn');
+    const header = document.querySelector('.admin-sos-alarm-header');
+    if (muteBtn) {
+        muteBtn.innerHTML = adminSosAlarmMuted
+            ? '<span class="material-symbols-outlined">volume_off</span><span>Unmute</span>'
+            : '<span class="material-symbols-outlined">volume_up</span><span>Mute</span>';
+    }
+    if (header) header.classList.toggle('muted', adminSosAlarmMuted);
+}
+
+function getSosLogTimestampMs(log) {
+    const ts = log?.timestamp || log?.createdAt;
+    if (!ts) return Date.now();
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+    const parsed = new Date(ts).getTime();
+    return Number.isNaN(parsed) ? Date.now() : parsed;
+}
+
+async function openAdminSosAlarmModal(sosLog) {
+    const modal = document.getElementById('adminSosAlarmModal');
+    const detailsEl = document.getElementById('sosAlarmReporterDetails');
+    const timeEl = document.getElementById('sosAlarmTime');
+    const photoWrap = document.getElementById('sosAlarmPhotoWrap');
+    const photoImg = document.getElementById('sosAlarmPhotoImg');
+    if (!modal || !detailsEl || !sosLog) return;
+
+    activeAdminSosAlert = sosLog;
+    const reporterUid = sosLog.userId || sosLog.studentUid || '';
+    let userProfile = (allUsers || []).find(u => u.id === reporterUid || u.uid === reporterUid) || null;
+    if (!userProfile && reporterUid) {
+        userProfile = await getUserProfile(reporterUid).catch(() => null);
+    }
+
+    const name = sosLog.userName || userProfile?.name || userProfile?.fullName || 'Unknown Reporter';
+    const role = (sosLog.role || userProfile?.role || 'student').toUpperCase();
+    const studentId = sosLog.studentId || userProfile?.studentId || 'N/A';
+    const email = sosLog.userEmail || userProfile?.email || 'N/A';
+    const phone = userProfile?.phone || userProfile?.contactNumber || userProfile?.mobile || '';
+    const guardianName = userProfile?.guardianName || '';
+    const guardianPhone = userProfile?.guardianPhone || '';
+    const emergencyType = (sosLog.emergencyType || 'SOS Emergency').toUpperCase();
+    const battery = sosLog.battery != null ? `${Math.round(Number(sosLog.battery))}%` : 'Unknown';
+
+    const lat = Number(sosLog.location?.lat ?? sosLog.location?.latitude);
+    const lng = Number(sosLog.location?.lng ?? sosLog.location?.longitude);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+    const addr = sosLog.location?.address || (hasCoords ? `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)}` : 'Location unavailable');
+    const coordText = hasCoords ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Unavailable';
+
+    const triggeredAt = new Date(getSosLogTimestampMs(sosLog));
+    if (timeEl) {
+        timeEl.textContent = `Triggered ${triggeredAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} • ${triggeredAt.toLocaleDateString()}`;
+    }
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    detailsEl.innerHTML = `
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">Reporter Name</span>
+            <span class="admin-sos-field-val">${esc(name)} (${esc(role)})</span>
+        </div>
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">ID Number</span>
+            <span class="admin-sos-field-val">${esc(studentId)}</span>
+        </div>
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">Email</span>
+            <span class="admin-sos-field-val">${esc(email)}</span>
+        </div>
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">Reporter Phone</span>
+            <span class="admin-sos-field-val">${phone ? `<a href="tel:${esc(phone)}">${esc(phone)}</a>` : 'Not on file'}</span>
+        </div>
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">Guardian / Emergency Contact</span>
+            <span class="admin-sos-field-val">${guardianPhone ? `${esc(guardianName || 'Guardian')} • <a href="tel:${esc(guardianPhone)}">${esc(guardianPhone)}</a>` : (guardianName ? esc(guardianName) : 'Not linked')}</span>
+        </div>
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">Alert Type &amp; Battery</span>
+            <span class="admin-sos-field-val">${esc(emergencyType)} • Battery ${esc(battery)}</span>
+        </div>
+        <div class="admin-sos-field full">
+            <span class="admin-sos-field-label">Last Known Location</span>
+            <span class="admin-sos-field-val">${esc(addr)} (${esc(coordText)})</span>
+        </div>
+    `;
+
+    if (photoWrap && photoImg) {
+        if (sosLog.lastPhoto) {
+            photoImg.src = sosLog.lastPhoto;
+            photoWrap.style.display = 'block';
+        } else {
+            photoWrap.style.display = 'none';
+            photoImg.removeAttribute('src');
+        }
+    }
+
+    const mapBtn = document.getElementById('sosAlarmMapBtn');
+    if (mapBtn) mapBtn.style.display = hasCoords ? 'inline-flex' : 'none';
+
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    startAdminSosAlarm();
+}
+
+function closeAdminSosAlarmModal() {
+    stopAdminSosAlarm();
+    activeAdminSosAlert = null;
+    const modal = document.getElementById('adminSosAlarmModal');
+    if (modal) {
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+}
+
+document.getElementById('sosAlarmMuteBtn')?.addEventListener('click', () => {
+    adminSosAlarmMuted = !adminSosAlarmMuted;
+    updateSosMuteButtonUI();
+});
+
+document.getElementById('sosAlarmDismissBtn')?.addEventListener('click', () => {
+    closeAdminSosAlarmModal();
+});
+
+document.getElementById('sosAlarmAckBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('sosAlarmAckBtn');
+    const targetId = activeAdminSosAlert?.id;
+    stopAdminSosAlarm();
+    if (btn) btn.disabled = true;
+    try {
+        if (targetId) {
+            await acknowledgeSOSLog(targetId, currentAdminName || 'Administrator');
+            showToast('SOS Acknowledged', 'Emergency alert marked as acknowledged.', 'success');
+        }
+    } catch (err) {
+        console.warn('Acknowledge SOS error:', err);
+    } finally {
+        if (btn) btn.disabled = false;
+        closeAdminSosAlarmModal();
+    }
+});
+
+document.getElementById('sosAlarmMapBtn')?.addEventListener('click', () => {
+    const loc = activeAdminSosAlert?.location;
+    const lat = Number(loc?.lat ?? loc?.latitude);
+    const lng = Number(loc?.lng ?? loc?.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        window.open(`https://www.google.com/maps?q=${lat},${lng}`, '_blank', 'noopener,noreferrer');
+    }
+});
+
+function startAdminSosWatcher() {
+    if (unsubscribeAdminSosLogs) unsubscribeAdminSosLogs();
+    adminSosInitialized = false;
+    unsubscribeAdminSosLogs = subscribeToLiveSOSLogs((liveLogs) => {
+        if (!Array.isArray(liveLogs)) return;
+        const now = Date.now();
+        const activeLogs = liveLogs.filter((l) => (l.status || 'active') === 'active');
+
+        if (!adminSosInitialized) {
+            adminSosInitialized = true;
+            liveLogs.forEach((l) => { if (l.id) seenAdminSosIds.add(l.id); });
+            const veryRecentActive = activeLogs.find((l) => (now - getSosLogTimestampMs(l)) <= 90000);
+            if (veryRecentActive) {
+                openAdminSosAlarmModal(veryRecentActive);
+            }
+            return;
+        }
+
+        const newlyArrived = activeLogs.find((l) => l.id && !seenAdminSosIds.has(l.id));
+        liveLogs.forEach((l) => { if (l.id) seenAdminSosIds.add(l.id); });
+
+        if (newlyArrived) {
+            cachedSosLogs = liveLogs;
+            scheduleAdminUIRefresh(80);
+            openAdminSosAlarmModal(newlyArrived);
+            return;
+        }
+
+        if (activeAdminSosAlert?.id) {
+            const updatedCurrent = liveLogs.find((l) => l.id === activeAdminSosAlert.id);
+            if (updatedCurrent && (updatedCurrent.status || 'active') !== 'active') {
+                closeAdminSosAlarmModal();
+            } else if (updatedCurrent && updatedCurrent.lastPhoto && updatedCurrent.lastPhoto !== activeAdminSosAlert.lastPhoto) {
+                activeAdminSosAlert = updatedCurrent;
+                const photoWrap = document.getElementById('sosAlarmPhotoWrap');
+                const photoImg = document.getElementById('sosAlarmPhotoImg');
+                if (photoWrap && photoImg) {
+                    photoImg.src = updatedCurrent.lastPhoto;
+                    photoWrap.style.display = 'block';
+                }
+            }
+        }
+    });
+}
 
 // (2026-07-13) Hoist geo cache, campus buildings, chat & vault state; was TDZ at line 2353
 const ADMIN_CAMPUS_CENTER = [11.26659, 124.00872];
@@ -2266,6 +2525,12 @@ async function executeAdminLogout() {
             unsubscribeAdminNotifications();
             unsubscribeAdminNotifications = null;
         }
+        // (2026-07-13) Stop live SOS alarm & watcher on admin logout; was missing
+        if (unsubscribeAdminSosLogs) {
+            unsubscribeAdminSosLogs();
+            unsubscribeAdminSosLogs = null;
+        }
+        closeAdminSosAlarmModal();
         // (2026-07-13) Clear persisted admin login & tab on logout; was token-only
         try {
             localStorage.removeItem('securo_admin_logged_in');
@@ -2970,6 +3235,8 @@ window._triggerAdminDashboardLoad = () => {
 
         if (unsubscribeAdminNotifications) unsubscribeAdminNotifications();
         unsubscribeAdminNotifications = subscribeToAccountNotifications(user.uid, renderAdminNotifications);
+        // (2026-07-13) Start live SOS alarm watcher on admin auth; was missing
+        startAdminSosWatcher();
     } catch (error) {
         showToast("Sync failed", error.message || "Unable to load admin data right now.", "error");
     }

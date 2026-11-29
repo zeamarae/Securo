@@ -5834,3 +5834,309 @@ body {
     white-space: nowrap;
     flex-shrink: 0;
 }
+
+/* (2026-07-13) Live SOS alarm modal & hotlines styling; was missing */
+.admin-sos-alarm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: rgba(15, 10, 25, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.admin-sos-alarm-overlay.active {
+    display: flex;
+}
+
+.admin-sos-alarm-card {
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    background: #ffffff;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 64px rgba(209, 31, 52, 0.42), 0 0 0 2px rgba(225, 29, 72, 0.5);
+    animation: sosAlarmCardIn 0.25s ease-out;
+}
+
+@keyframes sosAlarmCardIn {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes sosAlarmPulse {
+    0%, 100% { background-color: #be123c; }
+    50% { background-color: #e11d48; }
+}
+
+.admin-sos-alarm-header {
+    padding: 18px 22px;
+    background: #be123c;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    animation: sosAlarmPulse 1.1s ease-in-out infinite;
+}
+
+.admin-sos-alarm-header.muted {
+    animation: none;
+    background: #9f1239;
+}
+
+.admin-sos-alarm-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-sos-alarm-badge .material-symbols-outlined {
+    font-size: 32px;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 8px;
+    border-radius: 14px;
+}
+
+.admin-sos-alarm-badge h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+}
+
+.admin-sos-alarm-badge p {
+    margin: 2px 0 0;
+    font-size: 0.78rem;
+    opacity: 0.9;
+}
+
+.admin-sos-mute-btn {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    border-radius: 12px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.admin-sos-alarm-body {
+    padding: 18px 22px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.admin-sos-section {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 14px 16px;
+}
+
+.admin-sos-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #334155;
+    margin-bottom: 12px;
+}
+
+.admin-sos-section-title .material-symbols-outlined {
+    font-size: 18px;
+    color: #e11d48;
+}
+
+.admin-sos-reporter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+
+.admin-sos-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.admin-sos-field.full {
+    grid-column: 1 / -1;
+}
+
+.admin-sos-field-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+}
+
+.admin-sos-field-val {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.admin-sos-field-val a {
+    color: #5a1fe0;
+    text-decoration: none;
+}
+
+.admin-sos-photo-wrap {
+    margin-top: 12px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    max-height: 180px;
+}
+
+.admin-sos-photo-wrap img {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    display: block;
+}
+
+.admin-sos-hotlines-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.admin-sos-hotline-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px 12px;
+}
+
+.admin-sos-hotline-item strong {
+    display: block;
+    font-size: 0.85rem;
+    color: #0f172a;
+}
+
+.admin-sos-hotline-item span {
+    font-size: 0.73rem;
+    color: #64748b;
+}
+
+.admin-sos-hotline-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.admin-sos-call-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 11px;
+    border-radius: 10px;
+    background: #e11d48;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.admin-sos-call-btn.secondary {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+}
+
+.admin-sos-call-btn .material-symbols-outlined {
+    font-size: 15px;
+    color: inherit;
+}
+
+.admin-sos-alarm-footer {
+    padding: 14px 22px;
+    border-top: 1px solid #e2e8f0;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-sos-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-sos-btn {
+    border: none;
+    border-radius: 12px;
+    padding: 10px 16px;
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.admin-sos-btn.primary {
+    background: linear-gradient(135deg, #059669, #047857);
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(5, 150, 105, 0.3);
+}
+
+.admin-sos-btn.secondary {
+    background: #ede9fe;
+    color: #5b21b6;
+}
+
+.admin-sos-btn.ghost {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+@media (max-width: 600px) {
+    .admin-sos-reporter-grid {
+        grid-template-columns: 1fr;
+    }
+    .admin-sos-alarm-footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .admin-sos-footer-right {
+        justify-content: stretch;
+    }
+    .admin-sos-btn {
+        justify-content: center;
+        flex: 1;
+    }
+}

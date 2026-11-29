@@ -1187,3 +1187,94 @@
         </div>
     </div>
 </section>
+
+<!-- (2026-07-13) Live SOS Alarm & Acknowledge Modal with hotlines; was missing -->
+<div id="adminSosAlarmModal" class="admin-sos-alarm-overlay" role="alertdialog" aria-modal="true" aria-labelledby="sosAlarmTitle" aria-hidden="true">
+    <div class="admin-sos-alarm-card">
+        <div class="admin-sos-alarm-header">
+            <div class="admin-sos-alarm-badge">
+                <span class="material-symbols-outlined">emergency</span>
+                <div>
+                    <h2 id="sosAlarmTitle">ACTIVE SOS EMERGENCY</h2>
+                    <p id="sosAlarmTime">Just now</p>
+                </div>
+            </div>
+            <button type="button" id="sosAlarmMuteBtn" class="admin-sos-mute-btn" aria-label="Mute Alarm">
+                <span class="material-symbols-outlined">volume_up</span>
+                <span>Mute</span>
+            </button>
+        </div>
+
+        <div class="admin-sos-alarm-body">
+            <!-- Reporter Details -->
+            <div class="admin-sos-section">
+                <div class="admin-sos-section-title">
+                    <span class="material-symbols-outlined">person_alert</span>
+                    <span>Reporter Details</span>
+                </div>
+                <div class="admin-sos-reporter-grid" id="sosAlarmReporterDetails">
+                    <!-- Populated by admin.js -->
+                </div>
+                <div id="sosAlarmPhotoWrap" class="admin-sos-photo-wrap" style="display:none;">
+                    <img id="sosAlarmPhotoImg" alt="Live SOS capture">
+                </div>
+            </div>
+
+            <!-- Emergency Hotlines -->
+            <div class="admin-sos-section">
+                <div class="admin-sos-section-title">
+                    <span class="material-symbols-outlined">call</span>
+                    <span>Emergency Hotlines (Daanbantayan &amp; National)</span>
+                </div>
+                <div class="admin-sos-hotlines-grid" id="sosAlarmHotlinesGrid">
+                    <div class="admin-sos-hotline-item">
+                        <div><strong>911 Emergency</strong><span>National Hotline</span></div>
+                        <div class="admin-sos-hotline-actions">
+                            <a href="tel:911" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>911</a>
+                        </div>
+                    </div>
+                    <div class="admin-sos-hotline-item">
+                        <div><strong>MDRRMO Rescue</strong><span>Ambulance &amp; Disaster</span></div>
+                        <div class="admin-sos-hotline-actions">
+                            <a href="tel:09268253800" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>0926 825 3800</a>
+                            <a href="tel:09999897792" class="admin-sos-call-btn secondary">0999 989 7792</a>
+                        </div>
+                    </div>
+                    <div class="admin-sos-hotline-item">
+                        <div><strong>PNP Daanbantayan</strong><span>Police Station</span></div>
+                        <div class="admin-sos-hotline-actions">
+                            <a href="tel:09164233121" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>0916 423 3121</a>
+                        </div>
+                    </div>
+                    <div class="admin-sos-hotline-item">
+                        <div><strong>BFP Fire Station</strong><span>Fire &amp; Rescue</span></div>
+                        <div class="admin-sos-hotline-actions">
+                            <a href="tel:0324373788" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>(032) 437-3788</a>
+                            <a href="tel:09459663774" class="admin-sos-call-btn secondary">0945 966 3774</a>
+                        </div>
+                    </div>
+                    <div class="admin-sos-hotline-item">
+                        <div><strong>Philippine Coast Guard</strong><span>Maritime Rescue</span></div>
+                        <div class="admin-sos-hotline-actions">
+                            <a href="tel:09678978712" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>0967 897 8712</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="admin-sos-alarm-footer">
+            <button type="button" id="sosAlarmMapBtn" class="admin-sos-btn secondary">
+                <span class="material-symbols-outlined">my_location</span>
+                <span>Locate on Map</span>
+            </button>
+            <div class="admin-sos-footer-right">
+                <button type="button" id="sosAlarmDismissBtn" class="admin-sos-btn ghost">Dismiss</button>
+                <button type="button" id="sosAlarmAckBtn" class="admin-sos-btn primary">
+                    <span class="material-symbols-outlined">check_circle</span>
+                    <span>Acknowledge &amp; Stop Alarm</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

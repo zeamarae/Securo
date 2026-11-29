@@ -1398,6 +1398,41 @@ export const getEmergencyPostById = async (postId) => {
             return null;
         }
     };
+    // (2026-07-13) Live SOS subscription & acknowledge helper for admin alarm; was one-shot
+    export const subscribeToLiveSOSLogs = (callback) => {
+        try {
+            const q = query(collection(db, "sos_logs"), orderBy("timestamp", "desc"), limit(25));
+            return onSnapshot(q, (snap) => {
+                const logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                callback(logs);
+            }, () => {
+                const fallbackQ = query(collection(db, "sos_logs"), limit(25));
+                return onSnapshot(fallbackQ, (snap) => {
+                    const logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    callback(logs);
+                }, () => {});
+            });
+        } catch (err) {
+            console.warn("subscribeToLiveSOSLogs failed:", err);
+            return () => {};
+        }
+    };
+
+    export const acknowledgeSOSLog = async (sosId, adminName = "Administrator") => {
+        if (!sosId) return false;
+        try {
+            await updateDoc(doc(db, "sos_logs", sosId), {
+                status: "acknowledged",
+                acknowledgedBy: adminName,
+                acknowledgedAt: serverTimestamp()
+            });
+            return true;
+        } catch (err) {
+            console.warn("acknowledgeSOSLog failed:", err);
+            return false;
+        }
+    };
+
     // (2026-07-13) Support maxDocs recent limit for SOS logs; was full scan
     export const getAllSOSLogs = async (opts = {}) => {
         const maxDocs = Number(opts?.maxDocs) || 0;
