@@ -1735,31 +1735,35 @@ const PAGE_CONTROLLERS = {
         const deniedModalTitle = document.getElementById('deniedModalTitle');
         const deniedModalDesc = document.getElementById('deniedModalDesc');
         const retryDeniedPromptBtn = document.getElementById('retryDeniedPromptBtn');
+        const openAppSettingsBtn = document.getElementById('openAppSettingsBtn');
 
-        // (2026-07-13) Native and browser denied guidance; prev: browser-only text
+        // (2026-07-13) Native one-tap App Settings & browser denied guidance; was manual
         function showDeniedModal(type) {
             activeDeniedType = type;
             if (type === 'camera') {
                 deniedModalIcon.textContent = 'videocam_off';
-                deniedModalTitle.textContent = 'Camera Access Blocked';
-                deniedModalDesc.textContent = 'Securo requires active camera access for SOS evidence and secure check-ins. Permission was denied or turned off.';
+                deniedModalTitle.textContent = 'Camera & Mic Access Blocked';
+                deniedModalDesc.textContent = 'Securo requires active camera and microphone access for SOS evidence and secure check-ins.';
             } else {
                 deniedModalIcon.textContent = 'location_off';
                 deniedModalTitle.textContent = 'Location Access Blocked';
                 deniedModalDesc.textContent = 'Securo requires continuous location access for emergency dispatch and geofencing. Permission was denied or turned off.';
             }
             const instructionsEl = document.getElementById('deniedInstructionsContainer');
+            const isNative = isNativeCapacitorApk();
+            if (openAppSettingsBtn) {
+                openAppSettingsBtn.style.display = isNative ? 'flex' : 'none';
+            }
             if (instructionsEl) {
-                const isNative = !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform !== 'web'));
                 if (isNative) {
-                    const itemLabel = type === 'camera' ? 'Camera' : 'Location';
+                    const itemLabel = type === 'camera' ? 'Camera &amp; Microphone' : 'Location';
                     instructionsEl.innerHTML = `
                         <p>To enable access on Android:</p>
                         <ol>
-                            <li>Open phone <strong>Settings &gt; Apps &gt; Securo</strong></li>
+                            <li>Tap <strong>Open App Settings</strong> below</li>
                             <li>Tap <strong>Permissions &gt; ${itemLabel}</strong></li>
                             <li>Select <strong>Allow only while using the app</strong></li>
-                            <li>Return here and tap <strong>Retry Permission</strong></li>
+                            <li>Return here — Securo will detect it automatically</li>
                         </ol>
                     `;
                 } else {
@@ -1775,6 +1779,31 @@ const PAGE_CONTROLLERS = {
             }
             deniedModal.style.display = 'flex';
         }
+
+        if (openAppSettingsBtn) {
+            openAppSettingsBtn.addEventListener('click', async () => {
+                try {
+                    const plugin = window.Capacitor?.Plugins?.SecuroSettings;
+                    if (plugin && typeof plugin.openAppSettings === 'function') {
+                        await plugin.openAppSettings();
+                    }
+                } catch (e) {
+                    console.warn('Open App Settings failed:', e);
+                }
+            });
+        }
+
+        // (2026-07-13) Auto-recheck permissions on return from Android Settings; was manual
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && deniedModal?.style?.display === 'flex') {
+                checkExistingPermissions();
+            }
+        });
+        window.addEventListener('focus', () => {
+            if (deniedModal?.style?.display === 'flex') {
+                checkExistingPermissions();
+            }
+        });
 
         function hideDeniedModal() {
             deniedModal.style.display = 'none';

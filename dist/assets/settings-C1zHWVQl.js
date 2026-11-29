@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./public-0Rkva0Do.js","./install-sw-B8IxXwPU.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./public-DsQ40hC6.js","./install-sw-B8IxXwPU.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
 import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/* empty css               */r();var o=e(),s=`<main class="page-shell">\r
         <div class="settings-stack">\r
             <section class="hero-card">\r
@@ -164,4 +164,4 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
 \r
     \r
     <!-- (2026-07-13) Link consolidated public module; was inline script -->\r
-`,c=t(),l=()=>a(()=>import(`./public-0Rkva0Do.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l,bodyClass:`page-settings`,dataPage:`settings`})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));
+`,c=t(),l=()=>a(()=>import(`./public-DsQ40hC6.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l,bodyClass:`page-settings`,dataPage:`settings`})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));
