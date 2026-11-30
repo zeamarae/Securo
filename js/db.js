@@ -1398,20 +1398,23 @@ export const getEmergencyPostById = async (postId) => {
             return null;
         }
     };
-    // (2026-07-13) Live SOS subscription & acknowledge helper for admin alarm; was one-shot
+    // (2026-07-13) Live SOS subscription with active fallback & change list; was limit(25)
     export const subscribeToLiveSOSLogs = (callback) => {
+        let activeUnsub = () => {};
+        const emitSnap = (snap) => {
+            const logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const added = snap.docChanges()
+                .filter(c => c.type === "added")
+                .map(c => ({ id: c.doc.id, ...c.doc.data() }));
+            callback(logs, { added, fromCache: Boolean(snap.metadata?.fromCache) });
+        };
         try {
-            const q = query(collection(db, "sos_logs"), orderBy("timestamp", "desc"), limit(25));
-            return onSnapshot(q, (snap) => {
-                const logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                callback(logs);
-            }, () => {
-                const fallbackQ = query(collection(db, "sos_logs"), limit(25));
-                return onSnapshot(fallbackQ, (snap) => {
-                    const logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                    callback(logs);
-                }, () => {});
+            const q = query(collection(db, "sos_logs"), orderBy("timestamp", "desc"), limit(30));
+            activeUnsub = onSnapshot(q, emitSnap, () => {
+                const fallbackQ = query(collection(db, "sos_logs"), where("status", "==", "active"));
+                activeUnsub = onSnapshot(fallbackQ, emitSnap, () => {});
             });
+            return () => { try { activeUnsub(); } catch (_) {} };
         } catch (err) {
             console.warn("subscribeToLiveSOSLogs failed:", err);
             return () => {};

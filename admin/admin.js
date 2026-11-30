@@ -206,13 +206,15 @@ const hasPersistedAdminSession = () => {
                 sessionStorage.setItem('securo_session_token', user.uid);
             }
 
-            // (2026-07-13) Keep clean /admin/ route & lock Back button; merged conflict
+            // (2026-07-13) Show admin preloader on login until fresh values load; was instant
             if (email.toLowerCase() === ADMIN_EMAIL || isAdminEmail(user?.email)) {
                 submitBtn.disabled = false;
                 spinner.style.display = 'none';
                 const targetUrl = (window.location.protocol === 'http:' || window.location.protocol === 'https:') ? '/admin/' : 'admin.html';
                 window.history.replaceState({ securoAdminLocked: true }, '', targetUrl);
                 window.history.pushState({ securoAdminLocked: true }, '', targetUrl);
+                if (typeof showAdminPreloader === 'function') showAdminPreloader('Syncing live campus records, users, and SOS alerts...');
+                window._adminForceFreshLoad = true;
                 window.switchAdminMode('dashboard');
                 return;
             }
@@ -234,6 +236,8 @@ const hasPersistedAdminSession = () => {
             const targetUrl = (window.location.protocol === 'http:' || window.location.protocol === 'https:') ? '/admin/' : 'admin.html';
             window.history.replaceState({ securoAdminLocked: true }, '', targetUrl);
             window.history.pushState({ securoAdminLocked: true }, '', targetUrl);
+            if (typeof showAdminPreloader === 'function') showAdminPreloader('Syncing live campus records, users, and SOS alerts...');
+            window._adminForceFreshLoad = true;
             window.switchAdminMode('dashboard');
         } catch (error) {
             console.error("Auth error:", error);
@@ -718,20 +722,41 @@ function getSosLogTimestampMs(log) {
     return Number.isNaN(parsed) ? Date.now() : parsed;
 }
 
-async function openAdminSosAlarmModal(sosLog) {
-    const modal = document.getElementById('adminSosAlarmModal');
+// (2026-07-13) Admin dashboard preloader controls; was missing
+let _adminPreloaderSafetyTimer = null;
+let _adminFreshDataLoaded = false;
+
+function showAdminPreloader(subtitle = 'Syncing live campus records, users, and SOS alerts...') {
+    const el = document.getElementById('adminDataPreloader');
+    const sub = document.getElementById('adminPreloaderSub');
+    if (sub && subtitle) sub.textContent = subtitle;
+    if (el) {
+        el.classList.add('active');
+        el.setAttribute('aria-hidden', 'false');
+    }
+    if (_adminPreloaderSafetyTimer) clearTimeout(_adminPreloaderSafetyTimer);
+    _adminPreloaderSafetyTimer = setTimeout(() => hideAdminPreloader(), 10000);
+}
+
+function hideAdminPreloader() {
+    if (_adminPreloaderSafetyTimer) {
+        clearTimeout(_adminPreloaderSafetyTimer);
+        _adminPreloaderSafetyTimer = null;
+    }
+    const el = document.getElementById('adminDataPreloader');
+    if (el) {
+        el.classList.remove('active');
+        el.setAttribute('aria-hidden', 'true');
+    }
+}
+
+// (2026-07-13) Fix cachedUsers ref & open modal/siren immediately; was ReferenceError
+function renderAdminSosModalDetails(sosLog, userProfile = null) {
     const detailsEl = document.getElementById('sosAlarmReporterDetails');
     const timeEl = document.getElementById('sosAlarmTime');
     const photoWrap = document.getElementById('sosAlarmPhotoWrap');
     const photoImg = document.getElementById('sosAlarmPhotoImg');
-    if (!modal || !detailsEl || !sosLog) return;
-
-    activeAdminSosAlert = sosLog;
-    const reporterUid = sosLog.userId || sosLog.studentUid || '';
-    let userProfile = (allUsers || []).find(u => u.id === reporterUid || u.uid === reporterUid) || null;
-    if (!userProfile && reporterUid) {
-        userProfile = await getUserProfile(reporterUid).catch(() => null);
-    }
+    if (!detailsEl || !sosLog) return;
 
     const name = sosLog.userName || userProfile?.name || userProfile?.fullName || 'Unknown Reporter';
     const role = (sosLog.role || userProfile?.role || 'student').toUpperCase();
@@ -798,10 +823,31 @@ async function openAdminSosAlarmModal(sosLog) {
 
     const mapBtn = document.getElementById('sosAlarmMapBtn');
     if (mapBtn) mapBtn.style.display = hasCoords ? 'inline-flex' : 'none';
+}
 
-    modal.classList.add('active');
-    modal.setAttribute('aria-hidden', 'false');
-    startAdminSosAlarm();
+async function openAdminSosAlarmModal(sosLog) {
+    try {
+        const modal = document.getElementById('adminSosAlarmModal');
+        if (!modal || !sosLog) return;
+
+        activeAdminSosAlert = sosLog;
+        const reporterUid = sosLog.userId || sosLog.studentUid || '';
+        const localProfile = (cachedUsers || []).find(u => u.id === reporterUid || u.uid === reporterUid || u.userId === reporterUid) || null;
+
+        renderAdminSosModalDetails(sosLog, localProfile);
+        modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
+        startAdminSosAlarm();
+
+        if (!localProfile && reporterUid) {
+            const fetchedProfile = await getUserProfile(reporterUid).catch(() => null);
+            if (fetchedProfile && activeAdminSosAlert?.id === sosLog.id) {
+                renderAdminSosModalDetails(activeAdminSosAlert, fetchedProfile);
+            }
+        }
+    } catch (err) {
+        console.warn('openAdminSosAlarmModal failed:', err);
+    }
 }
 
 function closeAdminSosAlarmModal() {
@@ -850,10 +896,11 @@ document.getElementById('sosAlarmMapBtn')?.addEventListener('click', () => {
     }
 });
 
+// (2026-07-13) Real-time SOS snapshot watcher for student & staff; was skipping
 function startAdminSosWatcher() {
-    if (unsubscribeAdminSosLogs) unsubscribeAdminSosLogs();
+    if (unsubscribeAdminSosLogs) return;
     adminSosInitialized = false;
-    unsubscribeAdminSosLogs = subscribeToLiveSOSLogs((liveLogs) => {
+    unsubscribeAdminSosLogs = subscribeToLiveSOSLogs((liveLogs, meta = {}) => {
         if (!Array.isArray(liveLogs)) return;
         const now = Date.now();
         const activeLogs = liveLogs.filter((l) => (l.status || 'active') === 'active');
@@ -861,19 +908,22 @@ function startAdminSosWatcher() {
         if (!adminSosInitialized) {
             adminSosInitialized = true;
             liveLogs.forEach((l) => { if (l.id) seenAdminSosIds.add(l.id); });
-            const veryRecentActive = activeLogs.find((l) => (now - getSosLogTimestampMs(l)) <= 90000);
+            const veryRecentActive = activeLogs.find((l) => (now - getSosLogTimestampMs(l)) <= 120000);
             if (veryRecentActive) {
+                cachedSosLogs = mergeById(liveLogs, cachedSosLogs).sort((a, b) => getRecordTimeMs(b) - getRecordTimeMs(a));
+                scheduleAdminUIRefresh(50);
                 openAdminSosAlarmModal(veryRecentActive);
             }
             return;
         }
 
-        const newlyArrived = activeLogs.find((l) => l.id && !seenAdminSosIds.has(l.id));
+        const addedActive = (meta.added || []).find((l) => (l.status || 'active') === 'active' && l.id && !seenAdminSosIds.has(l.id));
+        const newlyArrived = addedActive || activeLogs.find((l) => l.id && !seenAdminSosIds.has(l.id));
         liveLogs.forEach((l) => { if (l.id) seenAdminSosIds.add(l.id); });
 
         if (newlyArrived) {
-            cachedSosLogs = liveLogs;
-            scheduleAdminUIRefresh(80);
+            cachedSosLogs = mergeById(liveLogs, cachedSosLogs).sort((a, b) => getRecordTimeMs(b) - getRecordTimeMs(a));
+            scheduleAdminUIRefresh(50);
             openAdminSosAlarmModal(newlyArrived);
             return;
         }
@@ -2530,6 +2580,8 @@ async function executeAdminLogout() {
             unsubscribeAdminSosLogs();
             unsubscribeAdminSosLogs = null;
         }
+        _adminFreshDataLoaded = false;
+        hideAdminPreloader();
         closeAdminSosAlarmModal();
         // (2026-07-13) Clear persisted admin login & tab on logout; was token-only
         try {
@@ -3132,11 +3184,18 @@ function startAdminVaultRealtime() {
 }
 
 // (2026-07-13) Always init chat, live vault & sync admin role; was tab-gated
+// (2026-07-13) Show preloader until fresh admin data & start SOS watcher; was partial
 window._triggerAdminDashboardLoad = () => {
     if (!_cacheLoadedOnce) loadFromLocalCache(true);
-    loadAllData().catch(() => { });
+    const shouldForceFresh = Boolean(window._adminForceFreshLoad) || !_adminFreshDataLoaded;
+    window._adminForceFreshLoad = false;
+    if (shouldForceFresh) {
+        showAdminPreloader('Syncing live campus records, users, and SOS alerts...');
+    }
+    loadAllData(shouldForceFresh).catch(() => { hideAdminPreloader(); });
     initAdminChat();
     startAdminVaultRealtime();
+    startAdminSosWatcher();
 };
 
     onAuthStateChanged(auth, async (user) => {
@@ -3468,6 +3527,9 @@ async function loadAllData(force = false) {
         }
     } finally {
         _isLoadingAllData = false;
+        // (2026-07-13) Dismiss admin preloader after live values render; was absent
+        _adminFreshDataLoaded = true;
+        hideAdminPreloader();
         if (_pendingLoadAllData) {
             _pendingLoadAllData = false;
             setTimeout(() => { loadAllData(true).catch(() => { }); }, 60);
