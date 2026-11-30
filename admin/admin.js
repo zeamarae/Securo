@@ -94,6 +94,14 @@ window.switchAdminMode = function (mode) {
     if (dashShell) dashShell.classList.toggle('is-hidden', mode !== 'dashboard');
     if (analyticsSec) analyticsSec.classList.toggle('is-hidden', mode !== 'analytics');
     if (mode === 'dashboard') {
+        // (2026-07-13) Show skeleton immediately on reload before auth resolves; was delayed
+        if (!window._adminFreshDataLoaded) {
+            const pre = document.getElementById('adminDataPreloader');
+            if (pre) {
+                pre.classList.add('active');
+                pre.setAttribute('aria-hidden', 'false');
+            }
+        }
         if (typeof window._triggerAdminDashboardLoad === 'function') {
             window._triggerAdminDashboardLoad();
         }
@@ -2600,6 +2608,7 @@ async function executeAdminLogout() {
             unsubscribeAdminSosLogs = null;
         }
         _adminFreshDataLoaded = false;
+        window._adminFreshDataLoaded = false;
         hideAdminPreloader();
         closeAdminSosAlarmModal();
         // (2026-07-13) Clear persisted admin login & tab on logout; was token-only
@@ -3611,6 +3620,7 @@ async function loadAllData(force = false) {
         _isLoadingAllData = false;
         // (2026-07-13) Dismiss admin preloader after live values render; was absent
         _adminFreshDataLoaded = true;
+        window._adminFreshDataLoaded = true;
         hideAdminPreloader();
         if (_pendingLoadAllData) {
             _pendingLoadAllData = false;

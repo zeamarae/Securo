@@ -5835,14 +5835,15 @@ body {
     flex-shrink: 0;
 }
 
-/* (2026-07-13) Command Center Skeleton Preloader & lazy row shimmer; was spinner */
+/* (2026-07-13) Content-only Command Center skeleton inside main-panel; keeps header real */
 .admin-data-preloader {
-    position: fixed;
+    position: absolute;
     inset: 0;
-    z-index: 99990;
+    z-index: 60;
     background: #f5f7fb;
     display: none;
     overflow: hidden;
+    min-height: calc(100vh - 68px);
 }
 
 .admin-data-preloader.active {

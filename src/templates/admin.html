@@ -158,7 +158,86 @@
                     </div>
                 </aside>
 
-                <main class="main-panel">
+                <main class="main-panel" style="position:relative;">
+                    <!-- (2026-07-13) Content-only Command Center skeleton; keeps header & sidebar real -->
+                    <div id="adminDataPreloader" class="admin-data-preloader" aria-hidden="true">
+                        <div class="adm-skel-main">
+                            <!-- Row 1: 4 KPI Cards -->
+                            <div class="adm-skel-kpi-grid">
+                                <div class="adm-skel-card adm-skel-kpi">
+                                    <div class="adm-skel-box" style="width:76px;height:11px;"></div>
+                                    <div class="adm-skel-box" style="width:52px;height:30px;margin:10px 0 8px;"></div>
+                                    <div class="adm-skel-box" style="width:88px;height:11px;"></div>
+                                </div>
+                                <div class="adm-skel-card adm-skel-kpi">
+                                    <div class="adm-skel-box" style="width:66px;height:11px;"></div>
+                                    <div class="adm-skel-box" style="width:48px;height:30px;margin:10px 0 8px;"></div>
+                                    <div class="adm-skel-box" style="width:86px;height:11px;"></div>
+                                </div>
+                                <div class="adm-skel-card adm-skel-kpi">
+                                    <div class="adm-skel-box" style="width:72px;height:11px;"></div>
+                                    <div class="adm-skel-box" style="width:44px;height:30px;margin:10px 0 8px;"></div>
+                                    <div class="adm-skel-box" style="width:94px;height:11px;"></div>
+                                </div>
+                                <div class="adm-skel-card adm-skel-kpi">
+                                    <div class="adm-skel-box" style="width:92px;height:11px;"></div>
+                                    <div class="adm-skel-box" style="width:48px;height:30px;margin:10px 0 8px;"></div>
+                                    <div class="adm-skel-box" style="width:88px;height:11px;"></div>
+                                </div>
+                            </div>
+                            <!-- Row 2: User Distribution & Platform Activity -->
+                            <div class="adm-skel-two-col">
+                                <div class="adm-skel-card">
+                                    <div class="adm-skel-box" style="width:48px;height:20px;border-radius:999px;"></div>
+                                    <div class="adm-skel-box" style="width:148px;height:20px;margin-top:10px;"></div>
+                                    <div class="adm-skel-box" style="width:230px;height:11px;margin-top:6px;"></div>
+                                    <div class="adm-skel-donut-row">
+                                        <div class="adm-skel-donut"></div>
+                                        <div class="adm-skel-legend">
+                                            <div class="adm-skel-box adm-skel-legend-bar"></div>
+                                            <div class="adm-skel-box adm-skel-legend-bar"></div>
+                                            <div class="adm-skel-box adm-skel-legend-bar"></div>
+                                            <div class="adm-skel-box adm-skel-legend-bar"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="adm-skel-card">
+                                    <div class="adm-skel-box" style="width:52px;height:20px;border-radius:999px;"></div>
+                                    <div class="adm-skel-box" style="width:154px;height:20px;margin-top:10px;"></div>
+                                    <div class="adm-skel-box" style="width:260px;height:11px;margin-top:6px;"></div>
+                                    <div class="adm-skel-bars">
+                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:110px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
+                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:128px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
+                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:138px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
+                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:98px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Row 3: Most Active Reporters & Admin Notification History -->
+                            <div class="adm-skel-two-col">
+                                <div class="adm-skel-card">
+                                    <div class="adm-skel-box" style="width:74px;height:20px;border-radius:999px;"></div>
+                                    <div class="adm-skel-box" style="width:180px;height:20px;margin-top:10px;"></div>
+                                    <div class="adm-skel-box" style="width:240px;height:11px;margin-top:6px;"></div>
+                                    <div class="adm-skel-list">
+                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:58%;height:13px;"></div><div class="adm-skel-box" style="width:36%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
+                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:52%;height:13px;"></div><div class="adm-skel-box" style="width:32%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
+                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:64%;height:13px;"></div><div class="adm-skel-box" style="width:38%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
+                                    </div>
+                                </div>
+                                <div class="adm-skel-card">
+                                    <div class="adm-skel-box" style="width:94px;height:20px;border-radius:999px;"></div>
+                                    <div class="adm-skel-box" style="width:204px;height:20px;margin-top:10px;"></div>
+                                    <div class="adm-skel-box" style="width:250px;height:11px;margin-top:6px;"></div>
+                                    <div class="adm-skel-list">
+                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:62%;height:13px;"></div><div class="adm-skel-box" style="width:85%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
+                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:55%;height:13px;"></div><div class="adm-skel-box" style="width:78%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
+                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:68%;height:13px;"></div><div class="adm-skel-box" style="width:82%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     <section class="admin-section active" id="sec-stats">
                         <div class="stats-grid">
                             <div class="metric-card">
@@ -1187,117 +1266,6 @@
         </div>
     </div>
 </section>
-
-<!-- (2026-07-13) Command Center Skeleton Preloader matching layout; was spinner card -->
-<div id="adminDataPreloader" class="admin-data-preloader" aria-hidden="true">
-    <div class="adm-skel-shell">
-        <div class="adm-skel-topbar">
-            <div class="adm-skel-brand">
-                <div class="adm-skel-box" style="width:32px;height:32px;border-radius:10px;"></div>
-                <div class="adm-skel-box" style="width:68px;height:18px;border-radius:6px;"></div>
-                <div class="adm-skel-title-stack">
-                    <div class="adm-skel-box" style="width:140px;height:16px;border-radius:6px;"></div>
-                    <div class="adm-skel-box" style="width:200px;height:10px;border-radius:5px;"></div>
-                </div>
-            </div>
-            <div class="adm-skel-top-pills">
-                <div class="adm-skel-box adm-skel-pill" style="width:118px;"></div>
-                <div class="adm-skel-box adm-skel-pill" style="width:104px;"></div>
-                <div class="adm-skel-box adm-skel-pill" style="width:86px;"></div>
-                <div class="adm-skel-box adm-skel-pill" style="width:88px;"></div>
-                <div class="adm-skel-box" style="width:36px;height:36px;border-radius:50%;"></div>
-            </div>
-        </div>
-        <div class="adm-skel-body">
-            <div class="adm-skel-sidebar">
-                <div class="adm-skel-box adm-skel-nav-ico active"></div>
-                <div class="adm-skel-box adm-skel-nav-ico"></div>
-                <div class="adm-skel-box adm-skel-nav-ico"></div>
-                <div class="adm-skel-box adm-skel-nav-ico"></div>
-                <div class="adm-skel-box adm-skel-nav-ico"></div>
-                <div class="adm-skel-box adm-skel-nav-ico"></div>
-                <div class="adm-skel-box adm-skel-nav-ico"></div>
-                <div class="adm-skel-box adm-skel-nav-ico"></div>
-            </div>
-            <div class="adm-skel-main">
-                <!-- Row 1: 4 KPI Cards -->
-                <div class="adm-skel-kpi-grid">
-                    <div class="adm-skel-card adm-skel-kpi">
-                        <div class="adm-skel-box" style="width:76px;height:11px;"></div>
-                        <div class="adm-skel-box" style="width:52px;height:30px;margin:10px 0 8px;"></div>
-                        <div class="adm-skel-box" style="width:88px;height:11px;"></div>
-                    </div>
-                    <div class="adm-skel-card adm-skel-kpi">
-                        <div class="adm-skel-box" style="width:66px;height:11px;"></div>
-                        <div class="adm-skel-box" style="width:48px;height:30px;margin:10px 0 8px;"></div>
-                        <div class="adm-skel-box" style="width:86px;height:11px;"></div>
-                    </div>
-                    <div class="adm-skel-card adm-skel-kpi">
-                        <div class="adm-skel-box" style="width:72px;height:11px;"></div>
-                        <div class="adm-skel-box" style="width:44px;height:30px;margin:10px 0 8px;"></div>
-                        <div class="adm-skel-box" style="width:94px;height:11px;"></div>
-                    </div>
-                    <div class="adm-skel-card adm-skel-kpi">
-                        <div class="adm-skel-box" style="width:92px;height:11px;"></div>
-                        <div class="adm-skel-box" style="width:48px;height:30px;margin:10px 0 8px;"></div>
-                        <div class="adm-skel-box" style="width:88px;height:11px;"></div>
-                    </div>
-                </div>
-                <!-- Row 2: User Distribution & Platform Activity -->
-                <div class="adm-skel-two-col">
-                    <div class="adm-skel-card">
-                        <div class="adm-skel-box" style="width:48px;height:20px;border-radius:999px;"></div>
-                        <div class="adm-skel-box" style="width:148px;height:20px;margin-top:10px;"></div>
-                        <div class="adm-skel-box" style="width:230px;height:11px;margin-top:6px;"></div>
-                        <div class="adm-skel-donut-row">
-                            <div class="adm-skel-donut"></div>
-                            <div class="adm-skel-legend">
-                                <div class="adm-skel-box adm-skel-legend-bar"></div>
-                                <div class="adm-skel-box adm-skel-legend-bar"></div>
-                                <div class="adm-skel-box adm-skel-legend-bar"></div>
-                                <div class="adm-skel-box adm-skel-legend-bar"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="adm-skel-card">
-                        <div class="adm-skel-box" style="width:52px;height:20px;border-radius:999px;"></div>
-                        <div class="adm-skel-box" style="width:154px;height:20px;margin-top:10px;"></div>
-                        <div class="adm-skel-box" style="width:260px;height:11px;margin-top:6px;"></div>
-                        <div class="adm-skel-bars">
-                            <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:110px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
-                            <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:128px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
-                            <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:138px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
-                            <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:98px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
-                        </div>
-                    </div>
-                </div>
-                <!-- Row 3: Most Active Reporters & Admin Notification History -->
-                <div class="adm-skel-two-col">
-                    <div class="adm-skel-card">
-                        <div class="adm-skel-box" style="width:74px;height:20px;border-radius:999px;"></div>
-                        <div class="adm-skel-box" style="width:180px;height:20px;margin-top:10px;"></div>
-                        <div class="adm-skel-box" style="width:240px;height:11px;margin-top:6px;"></div>
-                        <div class="adm-skel-list">
-                            <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:58%;height:13px;"></div><div class="adm-skel-box" style="width:36%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
-                            <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:52%;height:13px;"></div><div class="adm-skel-box" style="width:32%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
-                            <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:64%;height:13px;"></div><div class="adm-skel-box" style="width:38%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
-                        </div>
-                    </div>
-                    <div class="adm-skel-card">
-                        <div class="adm-skel-box" style="width:94px;height:20px;border-radius:999px;"></div>
-                        <div class="adm-skel-box" style="width:204px;height:20px;margin-top:10px;"></div>
-                        <div class="adm-skel-box" style="width:250px;height:11px;margin-top:6px;"></div>
-                        <div class="adm-skel-list">
-                            <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:62%;height:13px;"></div><div class="adm-skel-box" style="width:85%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
-                            <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:55%;height:13px;"></div><div class="adm-skel-box" style="width:78%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
-                            <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:68%;height:13px;"></div><div class="adm-skel-box" style="width:82%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 
 <!-- (2026-07-13) Live SOS Alarm & Acknowledge Modal with hotlines; was missing -->
 <div id="adminSosAlarmModal" class="admin-sos-alarm-overlay" role="alertdialog" aria-modal="true" aria-labelledby="sosAlarmTitle" aria-hidden="true">
