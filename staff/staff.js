@@ -5442,6 +5442,7 @@ async function handleStaffResolveSos(resolution) {
     const userName = appState.profile?.name || appState.user?.name || appState.user?.displayName || "Campus Staff";
     const resolveBar = document.getElementById("sosResolveBar");
     if (resolveBar) resolveBar.style.display = "none";
+    if (typeof closeEmergencyCameraPanel === "function") closeEmergencyCameraPanel();
     appState.sosLogged = false;
     appState.sosTriggered = false;
     sosButton?.classList.remove("is-triggered", "is-active");
