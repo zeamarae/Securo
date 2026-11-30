@@ -806,6 +806,40 @@ window.switchParentMode = function(mode) {
             const card = document.getElementById('locationAlertCard');
             const text = document.getElementById('locationAlertText');
             const locateBtn = document.getElementById('locateBtn');
+            const checkInBtn = document.getElementById('parentQuickCheckInBtn');
+            if (checkInBtn && !checkInBtn.dataset.bound) {
+                checkInBtn.dataset.bound = '1';
+                // (2026-07-13) Parent one-tap Check-In prompt to child; was missing
+                checkInBtn.addEventListener('click', async () => {
+                    const targetUid = activeLink?.studentUid;
+                    if (!targetUid) {
+                        showGuardianRealtimePrompt('No Child Selected', 'Please link and select a child first.');
+                        return;
+                    }
+                    checkInBtn.disabled = true;
+                    const origHtml = checkInBtn.innerHTML;
+                    checkInBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;">hourglass_top</span><span>Sending...</span>';
+                    try {
+                        const parentName = document.getElementById('guardianDisplayName')?.textContent?.trim() || auth.currentUser?.displayName || 'Your Parent/Guardian';
+                        await sendAccountNotification(targetUid, {
+                            type: 'guardian_checkin',
+                            title: 'Parent Check-In',
+                            message: `${parentName} is checking in: Are you safe?`,
+                            senderId: auth.currentUser?.uid || '',
+                            senderName: parentName
+                        });
+                        showGuardianRealtimePrompt('Check-In Sent', 'Sent a quick "Are you safe?" prompt to your child.');
+                    } catch (err) {
+                        console.warn('Quick check-in error:', err);
+                        showGuardianRealtimePrompt('Check-In Failed', 'Could not send check-in right now.');
+                    } finally {
+                        setTimeout(() => {
+                            checkInBtn.disabled = false;
+                            checkInBtn.innerHTML = origHtml;
+                        }, 3000);
+                    }
+                });
+            }
             if (!card || !text) return;
 
             if (reason) {
@@ -1409,10 +1443,15 @@ window.switchParentMode = function(mode) {
             notifications.forEach((item) => {
                 if (!item.isRead && !_notifiedAccountEventIds.has(item.id)) {
                     markNotifiedAccountEvent(item.id);
-                    const isSosItem = item.type === 'sos' || item.priority === 'urgent' || /sos/i.test(String(item.title || ''));
+                    // (2026-07-13) Do not play urgent siren for SOS resolved or Safe check-in reply; was regex match
+                    const isResolutionNotif = item.type === 'sos_resolved' || item.type === 'guardian_checkin_reply';
+                    const isSosItem = !isResolutionNotif && (item.type === 'sos' || item.priority === 'urgent' || /sos/i.test(String(item.title || '')));
                     const createdMs = item.createdAt?.toDate?.()?.getTime?.() || (item.createdAt?.seconds ? item.createdAt.seconds * 1000 : new Date(item.createdAt || 0).getTime());
                     const isFreshSos = isSosItem && createdMs > 0 && (Date.now() - createdMs) <= 120000;
                     if (isInitialBatch && !isFreshSos) return;
+                    if (item.type === 'sos_resolved' && typeof clearSosMarker === 'function') {
+                        clearSosMarker();
+                    }
                     // (2026-07-13) Forward SOS type & urgency for chime; was empty options
                     triggerBrowserNotification(item.title || "Campus Update", item.message || "", {
                         type: isSosItem ? 'sos' : (item.type || 'info'),
@@ -1436,6 +1475,40 @@ window.switchParentMode = function(mode) {
             const pendingCopy = document.getElementById('pendingStateCopy');
             const pendingMeta = document.getElementById('pendingStudentMeta');
             const locateBtn = document.getElementById('locateBtn');
+            const checkInBtn = document.getElementById('parentQuickCheckInBtn');
+            if (checkInBtn && !checkInBtn.dataset.bound) {
+                checkInBtn.dataset.bound = '1';
+                // (2026-07-13) Parent one-tap Check-In prompt to child; was missing
+                checkInBtn.addEventListener('click', async () => {
+                    const targetUid = activeLink?.studentUid;
+                    if (!targetUid) {
+                        showGuardianRealtimePrompt('No Child Selected', 'Please link and select a child first.');
+                        return;
+                    }
+                    checkInBtn.disabled = true;
+                    const origHtml = checkInBtn.innerHTML;
+                    checkInBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;">hourglass_top</span><span>Sending...</span>';
+                    try {
+                        const parentName = document.getElementById('guardianDisplayName')?.textContent?.trim() || auth.currentUser?.displayName || 'Your Parent/Guardian';
+                        await sendAccountNotification(targetUid, {
+                            type: 'guardian_checkin',
+                            title: 'Parent Check-In',
+                            message: `${parentName} is checking in: Are you safe?`,
+                            senderId: auth.currentUser?.uid || '',
+                            senderName: parentName
+                        });
+                        showGuardianRealtimePrompt('Check-In Sent', 'Sent a quick "Are you safe?" prompt to your child.');
+                    } catch (err) {
+                        console.warn('Quick check-in error:', err);
+                        showGuardianRealtimePrompt('Check-In Failed', 'Could not send check-in right now.');
+                    } finally {
+                        setTimeout(() => {
+                            checkInBtn.disabled = false;
+                            checkInBtn.innerHTML = origHtml;
+                        }, 3000);
+                    }
+                });
+            }
             const requestLocationBtn = document.getElementById('requestLocationBtn');
             const studentAvatar = document.getElementById('studentAvatar');
             const activeStudentName = document.getElementById('activeStudentName');
@@ -3151,6 +3224,40 @@ window.switchParentMode = function(mode) {
                 document.getElementById('lastSeen').innerHTML = `<span style="color:#64748b; font-weight:700;">Student Offline / Signed Out</span> · Tracking stopped`;
                 document.getElementById('statusDot').style.background = '#94a3b8';
                 const locateBtn = document.getElementById('locateBtn');
+            const checkInBtn = document.getElementById('parentQuickCheckInBtn');
+            if (checkInBtn && !checkInBtn.dataset.bound) {
+                checkInBtn.dataset.bound = '1';
+                // (2026-07-13) Parent one-tap Check-In prompt to child; was missing
+                checkInBtn.addEventListener('click', async () => {
+                    const targetUid = activeLink?.studentUid;
+                    if (!targetUid) {
+                        showGuardianRealtimePrompt('No Child Selected', 'Please link and select a child first.');
+                        return;
+                    }
+                    checkInBtn.disabled = true;
+                    const origHtml = checkInBtn.innerHTML;
+                    checkInBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;">hourglass_top</span><span>Sending...</span>';
+                    try {
+                        const parentName = document.getElementById('guardianDisplayName')?.textContent?.trim() || auth.currentUser?.displayName || 'Your Parent/Guardian';
+                        await sendAccountNotification(targetUid, {
+                            type: 'guardian_checkin',
+                            title: 'Parent Check-In',
+                            message: `${parentName} is checking in: Are you safe?`,
+                            senderId: auth.currentUser?.uid || '',
+                            senderName: parentName
+                        });
+                        showGuardianRealtimePrompt('Check-In Sent', 'Sent a quick "Are you safe?" prompt to your child.');
+                    } catch (err) {
+                        console.warn('Quick check-in error:', err);
+                        showGuardianRealtimePrompt('Check-In Failed', 'Could not send check-in right now.');
+                    } finally {
+                        setTimeout(() => {
+                            checkInBtn.disabled = false;
+                            checkInBtn.innerHTML = origHtml;
+                        }, 3000);
+                    }
+                });
+            }
                 if (locateBtn) locateBtn.disabled = true;
                 return;
             }
@@ -3191,6 +3298,40 @@ window.switchParentMode = function(mode) {
             }
 
             const locateBtn = document.getElementById('locateBtn');
+            const checkInBtn = document.getElementById('parentQuickCheckInBtn');
+            if (checkInBtn && !checkInBtn.dataset.bound) {
+                checkInBtn.dataset.bound = '1';
+                // (2026-07-13) Parent one-tap Check-In prompt to child; was missing
+                checkInBtn.addEventListener('click', async () => {
+                    const targetUid = activeLink?.studentUid;
+                    if (!targetUid) {
+                        showGuardianRealtimePrompt('No Child Selected', 'Please link and select a child first.');
+                        return;
+                    }
+                    checkInBtn.disabled = true;
+                    const origHtml = checkInBtn.innerHTML;
+                    checkInBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;">hourglass_top</span><span>Sending...</span>';
+                    try {
+                        const parentName = document.getElementById('guardianDisplayName')?.textContent?.trim() || auth.currentUser?.displayName || 'Your Parent/Guardian';
+                        await sendAccountNotification(targetUid, {
+                            type: 'guardian_checkin',
+                            title: 'Parent Check-In',
+                            message: `${parentName} is checking in: Are you safe?`,
+                            senderId: auth.currentUser?.uid || '',
+                            senderName: parentName
+                        });
+                        showGuardianRealtimePrompt('Check-In Sent', 'Sent a quick "Are you safe?" prompt to your child.');
+                    } catch (err) {
+                        console.warn('Quick check-in error:', err);
+                        showGuardianRealtimePrompt('Check-In Failed', 'Could not send check-in right now.');
+                    } finally {
+                        setTimeout(() => {
+                            checkInBtn.disabled = false;
+                            checkInBtn.innerHTML = origHtml;
+                        }, 3000);
+                    }
+                });
+            }
             if (!isInside) {
                 latestStudentLocation = null;
                 clearStudentMarker();

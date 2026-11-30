@@ -972,7 +972,17 @@ function startAdminSosWatcher() {
         if (activeAdminSosAlert?.id) {
             const updatedCurrent = liveLogs.find((l) => l.id === activeAdminSosAlert.id);
             if (updatedCurrent && (updatedCurrent.status || 'active') !== 'active') {
+                // (2026-07-13) Notify admin when reporter marks Safe or False Alarm; was silent
+                const resType = updatedCurrent.resolution;
+                const repName = updatedCurrent.userName || 'Reporter';
                 closeAdminSosAlarmModal();
+                if (updatedCurrent.status === 'resolved') {
+                    showToast(
+                        resType === 'false_alarm' ? 'SOS Cancelled (False Alarm)' : 'Reporter Marked Safe',
+                        resType === 'false_alarm' ? `${repName} cancelled their SOS alert.` : `${repName} confirmed they are safe.`,
+                        'success'
+                    );
+                }
             } else if (updatedCurrent && updatedCurrent.lastPhoto && updatedCurrent.lastPhoto !== activeAdminSosAlert.lastPhoto) {
                 activeAdminSosAlert = updatedCurrent;
                 const photoWrap = document.getElementById('sosAlarmPhotoWrap');

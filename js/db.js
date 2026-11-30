@@ -1436,6 +1436,56 @@ export const getEmergencyPostById = async (postId) => {
         }
     };
 
+    // (2026-07-13) One-tap Mark Safe / Cancel False Alarm for active SOS; was missing
+    export const resolveActiveSOS = async (userId, resolution = "safe", userName = "Student") => {
+        if (!userId) return false;
+        try {
+            const q = query(collection(db, "sos_logs"), where("userId", "==", userId));
+            const snap = await getDocs(q);
+            const activeDocs = snap.docs.filter((d) => (d.data()?.status || "active") === "active");
+            const guardianSet = new Set();
+
+            await Promise.allSettled(activeDocs.map(async (d) => {
+                const data = d.data() || {};
+                (data.guardianUids || []).forEach((g) => { if (g) guardianSet.add(g); });
+                await updateDoc(doc(db, "sos_logs", d.id), {
+                    status: "resolved",
+                    resolution,
+                    resolvedAt: serverTimestamp()
+                });
+            }));
+
+            if (!guardianSet.size) {
+                const links = await getLinksForStudent(null, userId).catch(() => []);
+                (Array.isArray(links) ? links : []).forEach((l) => {
+                    if (l.status === "accepted" && l.guardianId) guardianSet.add(l.guardianId);
+                });
+            }
+
+            const isFalse = resolution === "false_alarm";
+            const title = isFalse ? "SOS Cancelled (False Alarm)" : `${userName} Marked Safe`;
+            const message = isFalse
+                ? `${userName} cancelled their SOS alert as a false alarm.`
+                : `${userName} confirmed they are safe and resolved their active SOS alert.`;
+
+            const recipients = [...guardianSet, "system_admin_securo"];
+            await Promise.allSettled(recipients.map((rid) =>
+                sendAccountNotification(rid, {
+                    type: "sos_resolved",
+                    title,
+                    message,
+                    senderId: userId,
+                    senderName: userName,
+                    resolution
+                })
+            ));
+            return true;
+        } catch (err) {
+            console.warn("resolveActiveSOS failed:", err);
+            return false;
+        }
+    };
+
     // (2026-07-13) Support maxDocs recent limit for SOS logs; was full scan
     export const getAllSOSLogs = async (opts = {}) => {
         const maxDocs = Number(opts?.maxDocs) || 0;

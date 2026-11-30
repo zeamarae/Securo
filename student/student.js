@@ -4,7 +4,7 @@ import { renderEmergencyContactWidget } from '../js/emergency-contacts.js';
 import { checkAuth, logout } from '../js/auth.js';
 import { auth } from '../js/firebase-config.js';
 // (2026-07-13) Import message deletion & admin presence helpers; was missing
-import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, deleteAccountNotification, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
+import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, resolveActiveSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, deleteAccountNotification, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import '../js/install-sw.js';
 // (2026-07-13) Import Messenger-style GAD popover & back button helper; was modal
@@ -2651,6 +2651,10 @@ const initStudentSwipeToClose = () => {
                     const nText = `${item?.title || ''} ${item?.message || ''}`.toLowerCase();
                     const isMsgNotif = nType === 'chat_message' || nType === 'gad' || nType === 'gad_reply' || nText.includes('message') || nText.includes('reply') || nText.includes('gad');
                     if (_studentNotifPingInit && !item.isRead && isMsgNotif) hasNewMsgNotif = true;
+                    // (2026-07-13) Open 1-tap Check-In prompt on live guardian_checkin; was passive
+                    if (!item.isRead && nType === 'guardian_checkin' && typeof openGuardianCheckInPrompt === 'function') {
+                        openGuardianCheckInPrompt(item);
+                    }
                 }
             });
             _studentNotifPingInit = true;
@@ -5799,6 +5803,9 @@ const initStudentSwipeToClose = () => {
                 dispatchState.textContent = "Live Dispatch";
                 dispatchState.style.color = "#b6141b";
                 sosCaption.textContent = "Emergency signal secured and sent";
+                // (2026-07-13) Reveal Mark Safe / Cancel False Alarm bar on active SOS; was hidden
+                const sosResolveBar = document.getElementById("sosResolveBar");
+                if (sosResolveBar) sosResolveBar.style.display = "flex";
                 sosButton.classList.add("is-triggered");
                 sosRing.classList.add("is-triggered");
                 sosButton.classList.remove("is-active");
@@ -5838,6 +5845,111 @@ const initStudentSwipeToClose = () => {
                 sosCaption.textContent = "Hold for emergency response";
             }
         }
+
+        // (2026-07-13) One-tap Mark Safe / Cancel False Alarm & Parent Check-In handlers; was missing
+        async function handleStudentResolveSos(resolution) {
+            const uid = appState.user?.uid;
+            const userName = appState.user?.name || appState.user?.displayName || "Student";
+            const resolveBar = document.getElementById("sosResolveBar");
+            if (resolveBar) resolveBar.style.display = "none";
+            appState.sosLogged = false;
+            appState.sosTriggered = false;
+            sosButton?.classList.remove("is-triggered", "is-active");
+            sosRing?.classList.remove("is-triggered", "is-active");
+            if (dispatchState) {
+                dispatchState.textContent = "Standby";
+                dispatchState.style.color = "";
+            }
+            if (sosCaption) {
+                sosCaption.textContent = resolution === "false_alarm"
+                    ? "SOS cancelled (False Alarm)"
+                    : "Marked safe — Admin & Parent notified";
+            }
+            if (uid) {
+                await resolveActiveSOS(uid, resolution, userName);
+            }
+            showToast(
+                resolution === "false_alarm" ? "SOS cancelled as false alarm." : "Marked as Safe. Admin and Parent notified.",
+                "success"
+            );
+        }
+
+        document.getElementById("markSafeBtn")?.addEventListener("click", () => handleStudentResolveSos("safe"));
+        document.getElementById("cancelFalseAlarmBtn")?.addEventListener("click", () => handleStudentResolveSos("false_alarm"));
+
+        let _activeCheckInNotif = null;
+        function openGuardianCheckInPrompt(notif) {
+            const modal = document.getElementById("guardianCheckInModal");
+            const titleEl = document.getElementById("checkInModalTitle");
+            const bodyEl = document.getElementById("checkInModalBody");
+            if (!modal || !notif) return;
+            _activeCheckInNotif = notif;
+            const sender = notif.senderName || "Your Parent/Guardian";
+            if (titleEl) titleEl.textContent = `${sender} is Checking In`;
+            if (bodyEl) bodyEl.textContent = notif.message || `${sender} wants to confirm that you are safe.`;
+            modal.style.display = "flex";
+            try { playMessagePing("receive"); } catch (_) {}
+        }
+
+        function closeGuardianCheckInPrompt() {
+            const modal = document.getElementById("guardianCheckInModal");
+            if (modal) modal.style.display = "none";
+            _activeCheckInNotif = null;
+        }
+
+        document.getElementById("checkInSafeBtn")?.addEventListener("click", async () => {
+            const notif = _activeCheckInNotif;
+            closeGuardianCheckInPrompt();
+            const uid = appState.user?.uid;
+            const studentName = appState.user?.name || appState.user?.displayName || "Student";
+            if (notif?.id && uid) {
+                markAccountNotificationRead(uid, notif.id).catch(() => {});
+            }
+            if (notif?.senderId) {
+                const locLabel = appState.lastLocation?.address || "Campus";
+                await sendAccountNotification(notif.senderId, {
+                    type: "guardian_checkin_reply",
+                    title: `${studentName} is Safe`,
+                    message: `${studentName} replied "I'm Safe" (${locLabel}).`,
+                    senderId: uid || "",
+                    senderName: studentName
+                }).catch(() => {});
+            }
+            showToast("Replied 'I'm Safe' to your guardian.", "success");
+        });
+
+        document.getElementById("checkInSosBtn")?.addEventListener("click", async () => {
+            const notif = _activeCheckInNotif;
+            closeGuardianCheckInPrompt();
+            const uid = appState.user?.uid;
+            if (notif?.id && uid) {
+                markAccountNotificationRead(uid, notif.id).catch(() => {});
+            }
+            const sosLoc = await captureSosLocationSnapshot().catch(() => appState.lastLocation || { lat: 0, lng: 0 });
+            appState.lastSosLocation = sosLoc;
+            appState.sosLogged = true;
+            appState.sosTriggered = true;
+            if (uid) {
+                logSOS(uid, sosLoc, {
+                    userName: appState.user?.name || appState.user?.displayName || "",
+                    userEmail: appState.user?.email || "",
+                    studentId: appState.user?.studentId || "",
+                    role: appState.user?.role || "student",
+                    outOfBounds: !!sosLoc?.outOfBounds
+                }).catch(() => {});
+            }
+            const resolveBar = document.getElementById("sosResolveBar");
+            if (resolveBar) resolveBar.style.display = "flex";
+            if (dispatchState) { dispatchState.textContent = "Live Dispatch"; dispatchState.style.color = "#b6141b"; }
+            showToast("Emergency SOS sent to Admin and Guardian!", "error");
+        });
+
+        document.getElementById("checkInDismissBtn")?.addEventListener("click", () => {
+            const notif = _activeCheckInNotif;
+            const uid = appState.user?.uid;
+            if (notif?.id && uid) markAccountNotificationRead(uid, notif.id).catch(() => {});
+            closeGuardianCheckInPrompt();
+        });
 
         sosButton.addEventListener("pointerdown", () => {
             startSosHold();

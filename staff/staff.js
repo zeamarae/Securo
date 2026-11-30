@@ -4,7 +4,7 @@ import { renderEmergencyContactWidget } from '../js/emergency-contacts.js';
 import { checkAuth, logout } from '../js/auth.js';
 import { auth } from '../js/firebase-config.js';
 // (2026-07-13) Import message deletion & admin presence helpers; was missing
-import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
+import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, resolveActiveSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import '../js/install-sw.js';
 // (2026-07-13) Import Messenger-style GAD popover & back button helper; was modal
@@ -5393,6 +5393,9 @@ function startSosHold() {
         dispatchState.textContent = "Live Dispatch";
         dispatchState.style.color = "#b6141b";
         sosCaption.textContent = "Emergency signal secured and sent";
+        // (2026-07-13) Reveal Mark Safe / Cancel False Alarm bar on active SOS; was hidden
+        const sosResolveBar = document.getElementById("sosResolveBar");
+        if (sosResolveBar) sosResolveBar.style.display = "flex";
         sosButton.classList.add("is-triggered");
         sosRing.classList.add("is-triggered");
         sosButton.classList.remove("is-active");
@@ -5432,6 +5435,37 @@ function stopSosHold() {
         sosCaption.textContent = "Hold for emergency response";
     }
 }
+
+// (2026-07-13) One-tap Mark Safe / Cancel False Alarm for Staff SOS; was missing
+async function handleStaffResolveSos(resolution) {
+    const uid = appState.user?.uid;
+    const userName = appState.profile?.name || appState.user?.name || appState.user?.displayName || "Campus Staff";
+    const resolveBar = document.getElementById("sosResolveBar");
+    if (resolveBar) resolveBar.style.display = "none";
+    appState.sosLogged = false;
+    appState.sosTriggered = false;
+    sosButton?.classList.remove("is-triggered", "is-active");
+    sosRing?.classList.remove("is-triggered", "is-active");
+    if (dispatchState) {
+        dispatchState.textContent = "Standby";
+        dispatchState.style.color = "";
+    }
+    if (sosCaption) {
+        sosCaption.textContent = resolution === "false_alarm"
+            ? "SOS cancelled (False Alarm)"
+            : "Marked safe — Admin notified";
+    }
+    if (uid) {
+        await resolveActiveSOS(uid, resolution, userName);
+    }
+    showToast(
+        resolution === "false_alarm" ? "SOS cancelled as false alarm." : "Marked as Safe. Admin notified.",
+        "success"
+    );
+}
+
+document.getElementById("markSafeBtn")?.addEventListener("click", () => handleStaffResolveSos("safe"));
+document.getElementById("cancelFalseAlarmBtn")?.addEventListener("click", () => handleStaffResolveSos("false_alarm"));
 
 sosButton.addEventListener("pointerdown", () => {
     startSosHold();
