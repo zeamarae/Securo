@@ -771,8 +771,11 @@ function renderAdminSosModalDetails(sosLog, userProfile = null) {
     const lat = Number(sosLog.location?.lat ?? sosLog.location?.latitude);
     const lng = Number(sosLog.location?.lng ?? sosLog.location?.longitude);
     const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
-    const addr = sosLog.location?.address || (hasCoords ? `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)}` : 'Location unavailable');
     const coordText = hasCoords ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Unavailable';
+    // (2026-07-13) Resolve exact pinned campus landmark or barangay; was raw address
+    const quickLoc = hasCoords && typeof getAccurateQuickSosLocation === 'function'
+        ? getAccurateQuickSosLocation(lat, lng, sosLog.location?.address)
+        : (sosLog.location?.address || 'Location unavailable');
 
     const triggeredAt = new Date(getSosLogTimestampMs(sosLog));
     if (timeEl) {
@@ -807,9 +810,13 @@ function renderAdminSosModalDetails(sosLog, userProfile = null) {
         </div>
         <div class="admin-sos-field full">
             <span class="admin-sos-field-label">Last Known Location</span>
-            <span class="admin-sos-field-val">${esc(addr)} (${esc(coordText)})</span>
+            <span class="admin-sos-field-val" id="sosAlarmLocationVal">${esc(quickLoc)} (${esc(coordText)})</span>
         </div>
     `;
+
+    if (hasCoords && typeof resolveAccurateSosLocationForModal === 'function') {
+        resolveAccurateSosLocationForModal(lat, lng, coordText, 'sosAlarmLocationVal');
+    }
 
     if (photoWrap && photoImg) {
         if (sosLog.lastPhoto) {
@@ -4514,14 +4521,76 @@ function saveSecuroGeoCache() {
     } catch (_) { }
 }
 
-// (2026-07-13) Instant regional geocoding for Northern Cebu; was static label
+// (2026-07-13) True Haversine nearest pinned landmark & barangay resolver; was first-match
+function calcGeoDistanceMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getNearestPinnedLandmark(lat, lng) {
+    if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) return null;
+    const buildings = (currentAdminBuildings && currentAdminBuildings.length) ? currentAdminBuildings : DEFAULT_CAMPUS_BUILDINGS;
+    let closest = null;
+    let minMeters = Infinity;
+    for (const b of buildings) {
+        const [bLat, bLng] = b.coords || [];
+        if (typeof bLat !== 'number' || typeof bLng !== 'number') continue;
+        const m = calcGeoDistanceMeters(lat, lng, bLat, bLng);
+        if (m < minMeters) {
+            minMeters = m;
+            closest = b;
+        }
+    }
+    return closest ? { name: closest.name, meters: Math.round(minMeters), radius: Number(closest.radius || 25) } : null;
+}
+
+function getAccurateQuickSosLocation(lat, lng, fallbackAddress = '') {
+    if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
+        return fallbackAddress || 'Location unavailable';
+    }
+    const insideCampus = isPointInPolygon([lat, lng], currentAdminGeofence || DEFAULT_CAMPUS_GEOFENCE_POLYGON);
+    const nearest = getNearestPinnedLandmark(lat, lng);
+    if (insideCampus || (nearest && nearest.meters <= 250)) {
+        const zone = insideCampus ? 'Inside Campus' : 'Campus Perimeter';
+        if (nearest) {
+            return `CTU Daanbantayan — Near ${nearest.name} (${nearest.meters}m · ${zone})`;
+        }
+        return `CTU Daanbantayan (${zone})`;
+    }
+    const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const cached = securoGeoCache.get(cacheKey);
+    if (cached) return `${cached} (Outside Campus Bounds)`;
+    return fallbackAddress || `${getQuickRegionalLocation(lat, lng)} (Outside Campus Bounds)`;
+}
+
+async function resolveAccurateSosLocationForModal(lat, lng, coordText, elementId) {
+    const insideCampus = isPointInPolygon([lat, lng], currentAdminGeofence || DEFAULT_CAMPUS_GEOFENCE_POLYGON);
+    const nearest = getNearestPinnedLandmark(lat, lng);
+    if (insideCampus || (nearest && nearest.meters <= 250)) {
+        const label = getAccurateQuickSosLocation(lat, lng);
+        const el = document.getElementById(elementId);
+        if (el) el.textContent = `${label} (${coordText})`;
+        return label;
+    }
+
+    const place = await resolveCoordinateLocation(lat, lng, null);
+    const finalLabel = `${place} (Outside Campus Bounds)`;
+    const el = document.getElementById(elementId);
+    if (el) el.textContent = `${finalLabel} (${coordText})`;
+    return finalLabel;
+}
+
+// (2026-07-13) Instant regional geocoding with closest pinned landmark; was first-match
 function getQuickRegionalLocation(lat, lng) {
     if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) return 'Campus Grounds';
-    for (const b of (currentAdminBuildings || DEFAULT_CAMPUS_BUILDINGS)) {
-        const [bLat, bLng] = b.coords || [];
-        if (typeof bLat === 'number' && typeof bLng === 'number' && Math.hypot(lat - bLat, lng - bLng) < 0.0035) {
-            return `CTU Daanbantayan (${b.name})`;
-        }
+    const insideCampus = isPointInPolygon([lat, lng], currentAdminGeofence || DEFAULT_CAMPUS_GEOFENCE_POLYGON);
+    const nearest = getNearestPinnedLandmark(lat, lng);
+    if (nearest && (insideCampus || nearest.meters <= 250)) {
+        return `CTU Daanbantayan — Near ${nearest.name}`;
     }
     if (lat >= 11.00 && lat <= 11.15 && lng >= 123.90 && lng <= 124.10) return "Bogo City, Cebu";
     if (lat > 11.15 && lat <= 11.24 && lng >= 123.90 && lng <= 124.05) return "Medellin, Cebu";
@@ -4531,6 +4600,17 @@ function getQuickRegionalLocation(lat, lng) {
 
 async function resolveCoordinateLocation(lat, lng, elementId) {
     if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) return 'Campus Grounds';
+    const insideCampus = isPointInPolygon([lat, lng], currentAdminGeofence || DEFAULT_CAMPUS_GEOFENCE_POLYGON);
+    const nearest = getNearestPinnedLandmark(lat, lng);
+    if (nearest && (insideCampus || nearest.meters <= 250)) {
+        const facilityLoc = `CTU Daanbantayan — Near ${nearest.name}`;
+        if (elementId) {
+            const el = document.getElementById(elementId);
+            if (el) el.textContent = facilityLoc;
+        }
+        return facilityLoc;
+    }
+
     const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
     if (securoGeoCache.has(key)) {
         const cached = securoGeoCache.get(key);
@@ -4541,53 +4621,60 @@ async function resolveCoordinateLocation(lat, lng, elementId) {
         return cached;
     }
 
-    // Check campus facilities first
-    for (const b of (currentAdminBuildings || DEFAULT_CAMPUS_BUILDINGS)) {
-        const [bLat, bLng] = b.coords || [];
-        if (typeof bLat === 'number' && typeof bLng === 'number') {
-            if (Math.hypot(lat - bLat, lng - bLng) < 0.0035) {
-                const facilityLoc = `CTU Daanbantayan (${b.name})`;
-                securoGeoCache.set(key, facilityLoc);
-                saveSecuroGeoCache();
-                if (elementId) {
-                    const el = document.getElementById(elementId);
-                    if (el) el.textContent = facilityLoc;
-                }
-                return facilityLoc;
-            }
-        }
-    }
-
-    // BigDataCloud Reverse Geocoding
+    // Reverse Geocode: BigDataCloud first, then Nominatim for exact barangay
+    let place = "";
     try {
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 2800);
+        const tid = setTimeout(() => ctrl.abort(), 3000);
         const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`;
         const res = await fetch(url, { signal: ctrl.signal });
         clearTimeout(tid);
         if (res.ok) {
             const data = await res.json();
-            const barangay = (data.localityInfo?.informative || []).find(i => /barangay|brgy/i.test(i.name) || i.description?.toLowerCase().includes("barangay"))?.name || "";
+            const rawBrgy = (data.localityInfo?.informative || []).find(i => /barangay|brgy/i.test(i.name) || i.description?.toLowerCase().includes("barangay"))?.name
+                || (data.localityInfo?.administrative || []).find(a => a.adminLevel === 10 || /barangay|brgy/i.test(a.description || ''))?.name
+                || "";
+            const barangay = rawBrgy ? (/^(brgy|barangay)/i.test(rawBrgy) ? rawBrgy : `Brgy. ${rawBrgy}`) : "";
             const city = data.city || data.localityInfo?.administrative?.find(a => a.adminLevel === 6 || a.adminLevel === 7)?.name || data.locality || "";
             const province = data.principalSubdivision || "Cebu";
 
-            let place = "";
-            if (barangay && city) place = `${barangay}, ${city}`;
+            if (barangay && city) place = `${barangay}, ${city}, ${province}`;
             else if (city) place = `${city}, ${province}`;
             else if (barangay) place = `${barangay}, ${province}`;
             else if (data.locality) place = `${data.locality}, ${province}`;
-
-            if (place) {
-                securoGeoCache.set(key, place);
-                saveSecuroGeoCache();
-                if (elementId) {
-                    const el = document.getElementById(elementId);
-                    if (el) el.textContent = place;
-                }
-                return place;
-            }
         }
     } catch (_) { }
+
+    if (!/brgy|barangay/i.test(place)) {
+        try {
+            const ctrl2 = new AbortController();
+            const tid2 = setTimeout(() => ctrl2.abort(), 3200);
+            const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
+            const res2 = await fetch(nomUrl, { signal: ctrl2.signal, headers: { 'Accept-Language': 'en' } });
+            clearTimeout(tid2);
+            if (res2.ok) {
+                const nom = await res2.json();
+                const a = nom.address || {};
+                const brgyRaw = a.quarter || a.neighbourhood || a.suburb || a.village || a.hamlet || "";
+                const brgy = brgyRaw ? (/^(brgy|barangay)/i.test(brgyRaw) ? brgyRaw : `Brgy. ${brgyRaw}`) : "";
+                const city = a.city || a.town || a.municipality || "";
+                const prov = a.province || a.state || "Cebu";
+                if (brgy && city) place = `${brgy}, ${city}, ${prov}`;
+                else if (brgy) place = `${brgy}, ${prov}`;
+                else if (city && !place) place = `${city}, ${prov}`;
+            }
+        } catch (_) { }
+    }
+
+    if (place) {
+        securoGeoCache.set(key, place);
+        saveSecuroGeoCache();
+        if (elementId) {
+            const el = document.getElementById(elementId);
+            if (el) el.textContent = place;
+        }
+        return place;
+    }
 
     // Regional coordinates lookup for Northern Cebu
     let fallback = "Daanbantayan, Northern Cebu";
