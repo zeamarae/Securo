@@ -1398,6 +1398,44 @@ export const getEmergencyPostById = async (postId) => {
             return null;
         }
     };
+    // (2026-07-13) Live SOS subscription with active fallback & change list; was limit(25)
+    export const subscribeToLiveSOSLogs = (callback) => {
+        let activeUnsub = () => {};
+        const emitSnap = (snap) => {
+            const logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const added = snap.docChanges()
+                .filter(c => c.type === "added")
+                .map(c => ({ id: c.doc.id, ...c.doc.data() }));
+            callback(logs, { added, fromCache: Boolean(snap.metadata?.fromCache) });
+        };
+        try {
+            const q = query(collection(db, "sos_logs"), orderBy("timestamp", "desc"), limit(30));
+            activeUnsub = onSnapshot(q, emitSnap, () => {
+                const fallbackQ = query(collection(db, "sos_logs"), where("status", "==", "active"));
+                activeUnsub = onSnapshot(fallbackQ, emitSnap, () => {});
+            });
+            return () => { try { activeUnsub(); } catch (_) {} };
+        } catch (err) {
+            console.warn("subscribeToLiveSOSLogs failed:", err);
+            return () => {};
+        }
+    };
+
+    export const acknowledgeSOSLog = async (sosId, adminName = "Administrator") => {
+        if (!sosId) return false;
+        try {
+            await updateDoc(doc(db, "sos_logs", sosId), {
+                status: "acknowledged",
+                acknowledgedBy: adminName,
+                acknowledgedAt: serverTimestamp()
+            });
+            return true;
+        } catch (err) {
+            console.warn("acknowledgeSOSLog failed:", err);
+            return false;
+        }
+    };
+
     // (2026-07-13) Support maxDocs recent limit for SOS logs; was full scan
     export const getAllSOSLogs = async (opts = {}) => {
         const maxDocs = Number(opts?.maxDocs) || 0;
