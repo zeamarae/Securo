@@ -4857,11 +4857,12 @@ function renderSosTable(logs) {
                             <div class="row-sub" style="margin-top:4px;">ID: ${escapeHtml(rep.studentId)}</div>
                         </div>
                         <div style="min-width:0;">
-                            <div class="row-title" style="font-size:0.84rem; display:flex; align-items:center; gap:4px; font-weight:700; color:var(--ink);">
-                                <span class="material-symbols-outlined" style="font-size:16px; color:#d11f34; flex-shrink:0;">location_on</span>
-                                <span id="${spanId}" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(initialLocationName)}</span>
+                            <!-- (2026-07-13) Allow multi-line wrap on Location & GPS; was truncated ellipsis -->
+                            <div class="row-title" style="font-size:0.84rem; display:flex; align-items:flex-start; gap:4px; font-weight:700; color:var(--ink); line-height:1.35;">
+                                <span class="material-symbols-outlined" style="font-size:16px; color:#d11f34; flex-shrink:0; margin-top:2px;">location_on</span>
+                                <span id="${spanId}" style="white-space:normal; overflow-wrap:anywhere; word-break:break-word;">${escapeHtml(initialLocationName)}</span>
                             </div>
-                            <div class="row-sub" style="font-family:monospace; font-size:0.75rem; color:var(--muted);">${escapeHtml(coordsStr)}</div>
+                            <div class="row-sub" style="font-family:monospace; font-size:0.75rem; color:var(--muted); white-space:normal; word-break:break-word; margin-top:2px;">${escapeHtml(coordsStr)}</div>
                         </div>
                         <div style="min-width:0;">
                             <div class="row-title" style="font-size:0.84rem;">${escapeHtml(dateStr)}</div>
