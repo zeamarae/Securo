@@ -1220,14 +1220,20 @@ function renderAdminNotifications(notifications = []) {
         });
     });
 
-    // Sort newest first
+    // Sort newest first & paginate (6 per page) + lazy-load bottom widget
     notifItems.sort((a, b) => b.rawTime - a.rawTime);
-    const displayItems = notifItems.slice(0, 16);
 
-    if (!displayItems.length) {
+    if (typeof ensureLazyOverviewWidget === 'function' && !ensureLazyOverviewWidget('notifs', adminNotificationHistory)) {
+        return;
+    }
+
+    if (!notifItems.length) {
         adminNotificationHistory.innerHTML = '<div class="empty-state">No admin notifications yet.</div>';
         return;
     }
+
+    // (2026-07-13) Paginate Admin Notification History (6/page); was fixed slice(0,16)
+    const { items: displayItems } = paginateList(notifItems, 'adminNotifs', 6);
 
     adminNotificationHistory.innerHTML = displayItems.map((item) => `
                 <div class="table-row" style="grid-template-columns: auto minmax(0, 1fr) auto; align-items:center; cursor:${item.onClick ? 'pointer' : 'default'}; gap:12px;" ${item.onClick ? `onclick="${item.onClick}"` : ''}>
@@ -1243,7 +1249,7 @@ function renderAdminNotifications(notifications = []) {
                     </div>
                     <div class="row-sub" style="font-weight:700; white-space:nowrap; font-size:0.75rem;">${escapeHtml(formatAdminTime(item.time))}</div>
                 </div>
-            `).join('');
+            `).join('') + renderPaginationBar('adminNotifs', notifItems.length, 6);
 }
 
 window.openAdminThreadFromNotif = function (threadId, otherUserId, otherUserName) {
@@ -1283,16 +1289,22 @@ function renderReporterStats() {
         if (entry) entry.evidence += Array.isArray(post.attachments) ? post.attachments.length : 1;
     });
 
-    const rows = Array.from(reportMap.values())
+    if (typeof ensureLazyOverviewWidget === 'function' && !ensureLazyOverviewWidget('reporters', reporterStatsList)) {
+        return;
+    }
+
+    // (2026-07-13) Paginate Most Active Reporters (5/page); was fixed slice(0,8)
+    const allRows = Array.from(reportMap.values())
         .map((entry) => ({ ...entry, total: Number(entry.sos || 0) + Number(entry.evidence || 0) }))
         .filter((entry) => entry.total > 0)
-        .sort((a, b) => b.total - a.total)
-        .slice(0, 8);
+        .sort((a, b) => b.total - a.total);
 
-    if (!rows.length) {
+    if (!allRows.length) {
         reporterStatsList.innerHTML = '<div class="empty-state">No SOS or evidence reports recorded yet.</div>';
         return;
     }
+
+    const { items: rows } = paginateList(allRows, 'activeReporters', 5);
 
     // (2026-07-13) Role pills & avatars in Most Active Reporters; was unbadged
     reporterStatsList.innerHTML = rows.map((entry) => {
@@ -1318,7 +1330,7 @@ function renderReporterStats() {
                     <div style="min-width:24px; text-align:right;"><strong style="font-size:0.95rem; color:var(--ink);">${entry.total}</strong></div>
                 </div>
                 `;
-    }).join('');
+    }).join('') + renderPaginationBar('activeReporters', allRows.length, 5);
 }
 
 function renderGadImagePreview() {
@@ -2708,6 +2720,57 @@ function getRecordTimeMs(item) {
     return Number.isNaN(ms) ? 0 : ms;
 }
 
+// (2026-07-13) Lazy-load observer for bottom overview widgets; was eager render
+const _lazyOverviewState = { reporters: false, notifs: false };
+let _lazyOverviewObserver = null;
+
+function renderLazyRowSkeletons(count = 3) {
+    return Array.from({ length: count }).map(() => `
+        <div class="adm-skel-list-row">
+            <div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div>
+            <div style="flex:1;display:grid;gap:6px;">
+                <div class="adm-skel-box" style="width:60%;height:13px;"></div>
+                <div class="adm-skel-box" style="width:42%;height:10px;"></div>
+            </div>
+            <div class="adm-skel-box" style="width:58px;height:18px;border-radius:999px;"></div>
+        </div>
+    `).join('');
+}
+
+function ensureLazyOverviewWidget(key, el) {
+    if (_lazyOverviewState[key] || !el) return true;
+    if (typeof IntersectionObserver === 'undefined') {
+        _lazyOverviewState[key] = true;
+        return true;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0 && rect.top <= (window.innerHeight || 900) + 140) {
+        _lazyOverviewState[key] = true;
+        return true;
+    }
+    if (!el.dataset.lazyObserved) {
+        el.dataset.lazyObserved = '1';
+        el.innerHTML = renderLazyRowSkeletons(3);
+        if (!_lazyOverviewObserver) {
+            _lazyOverviewObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    const widgetKey = entry.target.dataset.lazyKey;
+                    if (widgetKey && !_lazyOverviewState[widgetKey]) {
+                        _lazyOverviewState[widgetKey] = true;
+                        _lazyOverviewObserver.unobserve(entry.target);
+                        if (widgetKey === 'reporters') renderReporterStats();
+                        if (widgetKey === 'notifs') renderAdminNotifications();
+                    }
+                });
+            }, { rootMargin: '140px 0px' });
+        }
+        el.dataset.lazyKey = key;
+        _lazyOverviewObserver.observe(el);
+    }
+    return false;
+}
+
 const adminPagination = {
     users: 1,
     statsUsers: 1,
@@ -2715,7 +2778,10 @@ const adminPagination = {
     reports: 1,
     gad: 1,
     vaultPersons: 1,
-    vaultItems: 1
+    vaultItems: 1,
+    activeReporters: 1,
+    adminNotifs: 1,
+    recentSosReporters: 1
 };
 
 function paginateList(items = [], key = 'users', pageSize = 10) {
@@ -2762,12 +2828,21 @@ function renderPaginationBar(key, totalItems, pageSize = 10) {
 
 window.setAdminPage = function (key, page) {
     adminPagination[key] = Math.max(1, Number(page) || 1);
+    // (2026-07-13) Route new widget pagination keys; was only reports/vault/users
     if (key === 'reports') {
         if (typeof renderDailyReport === 'function') renderDailyReport();
     } else if (key === 'vaultPersons' || key === 'vaultItems') {
         if (typeof renderAdminVaultGallery === 'function') renderAdminVaultGallery();
     } else if (key === 'users') {
         if (typeof renderManagedUsers === 'function') renderManagedUsers();
+    } else if (key === 'activeReporters') {
+        _lazyOverviewState.reporters = true;
+        if (typeof renderReporterStats === 'function') renderReporterStats();
+    } else if (key === 'adminNotifs') {
+        _lazyOverviewState.notifs = true;
+        if (typeof renderAdminNotifications === 'function') renderAdminNotifications();
+    } else if (key === 'recentSosReporters') {
+        if (typeof renderRecentSosReporters === 'function') renderRecentSosReporters();
     } else {
         if (typeof applyFilters === 'function') applyFilters();
     }
@@ -4605,7 +4680,9 @@ function renderRecentSosReporters() {
     const reporters = Array.from(map.values()).sort((a, b) => b.latestTime - a.latestTime);
     if (countEl) countEl.textContent = `${reporters.length} User${reporters.length === 1 ? '' : 's'}`;
 
-    container.innerHTML = reporters.map((r) => {
+    // (2026-07-13) Paginate Recent SOS Reporters (6/page); was rendering all
+    const { items: pagedReporters } = paginateList(reporters, 'recentSosReporters', 6);
+    container.innerHTML = pagedReporters.map((r) => {
         const loc = r.latestLog?.location || {};
         const hasCoords = typeof loc.lat === 'number' && typeof loc.lng === 'number';
         const timeStr = r.latestTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -4635,7 +4712,7 @@ function renderRecentSosReporters() {
                         </div>
                     </div>
                 `;
-    }).join('');
+    }).join('') + renderPaginationBar('recentSosReporters', reporters.length, 6);
 }
 
 function renderSosTable(logs) {
