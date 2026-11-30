@@ -887,47 +887,46 @@ window.switchParentMode = function(mode) {
                 if (!audioCtx) return;
                 const filter = audioCtx.createBiquadFilter();
                 filter.type = 'lowpass';
-                filter.frequency.value = 2800;
+                filter.frequency.value = 1800;
                 filter.connect(audioCtx.destination);
 
-                // Two crisp 3-note rising warning bursts: urgent notification, not harsh siren
+                // (2026-07-13) Warmer urgent guardian dispatch pulse; was shrill high triad
                 const notes = [
-                    { t: 0.00, f: 880.0, d: 0.16, vol: 0.24 },
-                    { t: 0.16, f: 1108.7, d: 0.16, vol: 0.26 },
-                    { t: 0.32, f: 1318.5, d: 0.26, vol: 0.28 },
-                    { t: 0.74, f: 880.0, d: 0.16, vol: 0.24 },
-                    { t: 0.90, f: 1108.7, d: 0.16, vol: 0.26 },
-                    { t: 1.06, f: 1318.5, d: 0.42, vol: 0.28 }
+                    { t: 0.00, f: 659.25, d: 0.20, vol: 0.18 },
+                    { t: 0.22, f: 880.00, d: 0.28, vol: 0.21 },
+                    { t: 0.66, f: 659.25, d: 0.20, vol: 0.18 },
+                    { t: 0.88, f: 880.00, d: 0.26, vol: 0.21 },
+                    { t: 1.14, f: 987.77, d: 0.42, vol: 0.20 }
                 ];
                 const start = audioCtx.currentTime + 0.02;
                 notes.forEach((n) => {
                     const osc = audioCtx.createOscillator();
-                    const overtone = audioCtx.createOscillator();
+                    const warmth = audioCtx.createOscillator();
                     const gain = audioCtx.createGain();
-                    const overGain = audioCtx.createGain();
+                    const warmGain = audioCtx.createGain();
 
-                    osc.type = 'triangle';
+                    osc.type = 'sine';
                     osc.frequency.setValueAtTime(n.f, start + n.t);
-                    overtone.type = 'sine';
-                    overtone.frequency.setValueAtTime(n.f * 2, start + n.t);
+                    warmth.type = 'triangle';
+                    warmth.frequency.setValueAtTime(n.f * 0.5, start + n.t);
 
                     gain.gain.setValueAtTime(0.0001, start + n.t);
-                    gain.gain.linearRampToValueAtTime(n.vol, start + n.t + 0.015);
+                    gain.gain.linearRampToValueAtTime(n.vol, start + n.t + 0.02);
                     gain.gain.exponentialRampToValueAtTime(0.001, start + n.t + n.d);
 
-                    overGain.gain.setValueAtTime(0.0001, start + n.t);
-                    overGain.gain.linearRampToValueAtTime(n.vol * 0.22, start + n.t + 0.015);
-                    overGain.gain.exponentialRampToValueAtTime(0.001, start + n.t + n.d * 0.85);
+                    warmGain.gain.setValueAtTime(0.0001, start + n.t);
+                    warmGain.gain.linearRampToValueAtTime(n.vol * 0.30, start + n.t + 0.02);
+                    warmGain.gain.exponentialRampToValueAtTime(0.001, start + n.t + n.d);
 
                     osc.connect(gain);
-                    overtone.connect(overGain);
+                    warmth.connect(warmGain);
                     gain.connect(filter);
-                    overGain.connect(filter);
+                    warmGain.connect(filter);
 
                     osc.start(start + n.t);
-                    osc.stop(start + n.t + n.d + 0.02);
-                    overtone.start(start + n.t);
-                    overtone.stop(start + n.t + n.d + 0.02);
+                    osc.stop(start + n.t + n.d + 0.03);
+                    warmth.start(start + n.t);
+                    warmth.stop(start + n.t + n.d + 0.03);
                 });
             } catch (e) {}
         }

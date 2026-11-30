@@ -667,6 +667,7 @@ function unlockAdminAlarmAudio() {
 window.addEventListener('pointerdown', unlockAdminAlarmAudio, { passive: true });
 window.addEventListener('keydown', unlockAdminAlarmAudio, { passive: true });
 
+// (2026-07-13) Warm low-pass urgent dispatch pulse; was harsh sawtooth siren
 function playAdminSosSirenBurst() {
     if (adminSosAlarmMuted) return;
     try {
@@ -675,23 +676,48 @@ function playAdminSosSirenBurst() {
         if (!adminSosAlarmCtx) adminSosAlarmCtx = new AudioCtx();
         if (adminSosAlarmCtx.state === 'suspended') adminSosAlarmCtx.resume().catch(() => {});
 
-        const now = adminSosAlarmCtx.currentTime;
-        const osc = adminSosAlarmCtx.createOscillator();
-        const gain = adminSosAlarmCtx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(880, now);
-        osc.frequency.linearRampToValueAtTime(1240, now + 0.35);
-        osc.frequency.linearRampToValueAtTime(880, now + 0.7);
+        const filter = adminSosAlarmCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1850;
+        filter.connect(adminSosAlarmCtx.destination);
 
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.18, now + 0.04);
-        gain.gain.setValueAtTime(0.18, now + 0.62);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+        const start = adminSosAlarmCtx.currentTime + 0.02;
+        const pulses = [
+            { t: 0.00, f: 659.25, d: 0.22, vol: 0.16 },
+            { t: 0.24, f: 880.00, d: 0.30, vol: 0.19 },
+            { t: 0.68, f: 659.25, d: 0.22, vol: 0.16 },
+            { t: 0.92, f: 880.00, d: 0.38, vol: 0.20 }
+        ];
 
-        osc.connect(gain);
-        gain.connect(adminSosAlarmCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.74);
+        pulses.forEach((p) => {
+            const osc = adminSosAlarmCtx.createOscillator();
+            const body = adminSosAlarmCtx.createOscillator();
+            const gain = adminSosAlarmCtx.createGain();
+            const bodyGain = adminSosAlarmCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(p.f, start + p.t);
+            body.type = 'triangle';
+            body.frequency.setValueAtTime(p.f * 0.5, start + p.t);
+
+            gain.gain.setValueAtTime(0.0001, start + p.t);
+            gain.gain.linearRampToValueAtTime(p.vol, start + p.t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + p.t + p.d);
+
+            bodyGain.gain.setValueAtTime(0.0001, start + p.t);
+            bodyGain.gain.linearRampToValueAtTime(p.vol * 0.35, start + p.t + 0.02);
+            bodyGain.gain.exponentialRampToValueAtTime(0.001, start + p.t + p.d);
+
+            osc.connect(gain);
+            body.connect(bodyGain);
+            gain.connect(filter);
+            bodyGain.connect(filter);
+
+            osc.start(start + p.t);
+            osc.stop(start + p.t + p.d + 0.03);
+            body.start(start + p.t);
+            body.stop(start + p.t + p.d + 0.03);
+        });
     } catch (_) {}
 }
 
@@ -700,7 +726,7 @@ function startAdminSosAlarm() {
     updateSosMuteButtonUI();
     if (adminSosAlarmInterval) clearInterval(adminSosAlarmInterval);
     playAdminSosSirenBurst();
-    adminSosAlarmInterval = setInterval(playAdminSosSirenBurst, 950);
+    adminSosAlarmInterval = setInterval(playAdminSosSirenBurst, 2100);
 }
 
 function stopAdminSosAlarm() {
