@@ -4,6 +4,9 @@ import { getEmergencyPostById, getUserProfile, saveUserProfile, saveUserDirector
 import { onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword, updateProfile } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { Logger, Validation, UI, Permissions, Format, Storage, Network, Device } from '../js/utils.js';
 import { login, signUp, checkAuth, forgotPassword, roleIdToEmail, getPreferredAuthRole, getFriendlyAuthMessage, logout } from '../js/auth.js';
+// (2026-07-13) Import CTU-DB ID OCR verification helpers; was no ID card check
+import { submitUserIdVerification } from '../js/db.js';
+import { createCtuIdUploaderController, isAccountAdminApproved } from '../js/id-verification.js';
 import '../js/install-sw.js';
 
 // (2026-07-13) Use root-absolute .html dashboard paths in native APK; was relative
@@ -512,10 +515,14 @@ const PAGE_CONTROLLERS = {
 
         // (2026-07-13) Bounce logged-in users back to portal on Back; was showing login
         sessionStorage.removeItem('securo_from_role_selection');
+        // (2026-07-13) Keep unverified sessions on login for ID check; was bouncing
         const bounceLoggedInFromLogin = () => {
             const inOnboarding = document.getElementById('onboardingModal')?.classList.contains('active');
+            const inIdVerify = document.getElementById('ctuIdVerifyModal')?.classList.contains('active');
             const isRegistering = sessionStorage.getItem('securo_signup_in_progress') === '1';
-            if (inOnboarding || isRegistering) return false;
+            const needsIdVerify = sessionStorage.getItem('securo_require_id_verify') === '1'
+                || new URLSearchParams(window.location.search).get('verify') === '1';
+            if (inOnboarding || inIdVerify || isRegistering || needsIdVerify) return false;
             const hasSession = Boolean(auth?.currentUser || localStorage.getItem('securo_session_token') || sessionStorage.getItem('securo_authenticated') === '1');
             if (hasSession && sessionStorage.getItem('securo_login_pending') !== '1' && sessionStorage.getItem('securo_just_registered') !== '1') {
                 window.location.replace(getRoleDashboardUrl());
@@ -675,23 +682,57 @@ const PAGE_CONTROLLERS = {
 
         [identifierInput, signupIdInput, modalStudentIdInput].forEach(normalizeStudentIdInput);
 
+        // (2026-07-13) Shared CTU-DB ID card uploader and OCR verifier; was absent
+        const signupFullNameInput = document.getElementById('signupFullName');
+        const ctuIdVerifyModal = document.getElementById('ctuIdVerifyModal');
+        const ctuIdVerifyForm = document.getElementById('ctuIdVerifyForm');
+        const ctuVerifyNotice = document.getElementById('ctuVerifyNotice');
+        const ctuVerifySubtitle = document.getElementById('ctuVerifySubtitle');
+        const ctuVerifyIdLabel = document.getElementById('ctuVerifyIdLabel');
+        const ctuVerifyIdInput = document.getElementById('ctuVerifyIdInput');
+        const ctuVerifyFullNameInput = document.getElementById('ctuVerifyFullNameInput');
+        const ctuVerifyErrorMsg = document.getElementById('ctuVerifyErrorMsg');
+        const ctuVerifySubmitBtn = document.getElementById('ctuVerifySubmitBtn');
+        const ctuVerifySignOutBtn = document.getElementById('ctuVerifySignOutBtn');
+        normalizeStudentIdInput(ctuVerifyIdInput);
+
+        // (2026-07-13) Enforce Terms gate before registration; was direct signup
+        let termsAgreedForSignup = false;
+
+        const signupIdUploader = createCtuIdUploaderController({
+            uploadBtn: document.getElementById('signupUploadIdBtn'),
+            captureBtn: document.getElementById('signupCaptureIdBtn'),
+            fileInput: document.getElementById('signupIdCardInput'),
+            cameraInput: document.getElementById('signupIdCameraInput'),
+            previewWrap: document.getElementById('signupIdPreviewWrap'),
+            previewImg: document.getElementById('signupIdPreviewImg'),
+            statusEl: document.getElementById('signupIdOcrStatus'),
+            checkCtuEl: document.getElementById('signupCheckCtu'),
+            checkIdEl: document.getElementById('signupCheckId'),
+            checkNameEl: document.getElementById('signupCheckName'),
+            getIdNumber: () => signupIdInput?.value?.trim() || '',
+            getFullName: () => signupFullNameInput?.value?.trim() || '',
+            getRole: () => preferredRole
+        });
+        signupIdInput?.addEventListener('input', () => signupIdUploader.refreshLiveMatch());
+        signupFullNameInput?.addEventListener('input', () => signupIdUploader.refreshLiveMatch());
+
         // Toggle between Login and Signup (Date: 2026-05-01)
         const setMode = (mode) => {
             isLoginMode = mode === 'login';
             loginTab.classList.toggle('active', isLoginMode);
             signupTab.classList.toggle('active', !isLoginMode);
 
-            // (2026-07-13) Set all signup fields required in signup mode; was optional
+            // (2026-07-13) Skip hidden file inputs when toggling signup required; was all
             document.querySelectorAll('.signup-only').forEach(el => {
                 el.style.display = isLoginMode ? 'none' : 'block';
-                const field = el.querySelector('input');
-                if (field) {
+                el.querySelectorAll('input:not([data-skip-required])').forEach((field) => {
                     if (isLoginMode) {
                         field.removeAttribute('required');
                     } else {
                         field.setAttribute('required', 'required');
                     }
-                }
+                });
             });
 
             document.getElementById('identifierGroup').style.display = isLoginMode ? 'block' : 'none';
@@ -701,7 +742,7 @@ const PAGE_CONTROLLERS = {
                 document.getElementById('identifier').removeAttribute('required');
             }
             document.getElementById('forgotPassword').style.display = isLoginMode ? 'inline' : 'none';
-            btnText.textContent = isLoginMode ? `Enter ${roleLabel} Hub` : `Register ${roleLabel} Account`;
+            btnText.textContent = isLoginMode ? `Enter ${roleLabel} Hub` : `Submit ${roleLabel} Registration`;
             errorMsg.textContent = '';
             // (2026-07-13) Enforce required email in register mode; was not required attr
             const signupEmailEl = document.getElementById('studentEmailSignup');
@@ -709,11 +750,13 @@ const PAGE_CONTROLLERS = {
             // (2026-07-13) Clear register inputs on mode switch; was unmanaged inputs
             if (!isLoginMode) {
                 if (signupIdInput) signupIdInput.value = '';
+                if (signupFullNameInput) signupFullNameInput.value = '';
                 if (signupEmailEl) signupEmailEl.value = '';
                 const pwd = document.getElementById('password');
                 if (pwd) pwd.value = '';
                 const cpwd = document.getElementById('confirmPasswordSignup');
                 if (cpwd) cpwd.value = '';
+                signupIdUploader.reset();
             }
         };
 
@@ -741,13 +784,32 @@ const PAGE_CONTROLLERS = {
         if (signupIdInput) signupIdInput.placeholder = `Enter 7-digit ${roleLabel} ID`;
         if (identifierInput) identifierInput.placeholder = `Enter 7-digit ${roleLabel} ID`;
 
-        loginTab.addEventListener('click', () => setMode('login'));
-        signupTab.addEventListener('click', () => setMode('signup'));
+        const openTermsBeforeRegister = () => {
+            if (termsAgreedForSignup) {
+                setMode('signup');
+                return;
+            }
+            const modalEl = document.getElementById('termsModal');
+            if (modalEl) {
+                const scrollBox = document.getElementById('termsScrollBox');
+                if (scrollBox) scrollBox.scrollTop = 0;
+                modalEl.classList.add('active');
+            } else {
+                setMode('signup');
+            }
+        };
+
+        loginTab.addEventListener('click', () => {
+            termsAgreedForSignup = false;
+            setMode('login');
+        });
+        signupTab.addEventListener('click', () => openTermsBeforeRegister());
 
         // (2026-07-13) Initialize login mode on boot to clear hidden required; was uncalled
         const authUrlParams = new URLSearchParams(window.location.search);
         if (authUrlParams.get('mode') === 'register' || window.location.hash === '#register') {
-            setMode('signup');
+            setMode('login');
+            openTermsBeforeRegister();
         } else {
             setMode('login');
         }
@@ -1382,6 +1444,185 @@ const PAGE_CONTROLLERS = {
             }
         });
 
+        // (2026-07-13) Enforce CTU-DB ID check on login and signup; was ID number only
+        let pendingIdVerifyContext = null;
+
+        const completePortalEntryRedirect = (activeRole) => {
+            sessionStorage.removeItem('securo_login_in_progress');
+            sessionStorage.removeItem('securo_require_id_verify');
+            try { localStorage.setItem('securo_user_role', activeRole); } catch (_) { }
+            sessionStorage.setItem('securo_authenticated', '1');
+            const isNativeApk = Boolean(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform !== 'web'));
+            const camOk = localStorage.getItem('securo_camera_granted') === 'true';
+            const locOk = localStorage.getItem('securo_location_granted') === 'true';
+            window.location.replace((isNativeApk && (!camOk || !locOk)) ? '../public/permissions-onboarding.html' : getRoleDashboardUrl(activeRole));
+        };
+
+        const modalIdUploader = createCtuIdUploaderController({
+            uploadBtn: document.getElementById('modalUploadIdBtn'),
+            captureBtn: document.getElementById('modalCaptureIdBtn'),
+            fileInput: document.getElementById('modalIdCardInput'),
+            cameraInput: document.getElementById('modalIdCameraInput'),
+            previewWrap: document.getElementById('modalIdPreviewWrap'),
+            previewImg: document.getElementById('modalIdPreviewImg'),
+            statusEl: document.getElementById('modalIdOcrStatus'),
+            checkCtuEl: document.getElementById('modalCheckCtu'),
+            checkIdEl: document.getElementById('modalCheckId'),
+            checkNameEl: document.getElementById('modalCheckName'),
+            getIdNumber: () => ctuVerifyIdInput?.value?.trim() || '',
+            getFullName: () => ctuVerifyFullNameInput?.value?.trim() || '',
+            getRole: () => pendingIdVerifyContext?.role || preferredRole
+        });
+        ctuVerifyIdInput?.addEventListener('input', () => modalIdUploader.refreshLiveMatch());
+        ctuVerifyFullNameInput?.addEventListener('input', () => modalIdUploader.refreshLiveMatch());
+
+        const openCtuIdVerifyModal = (ctx = {}) => {
+            pendingIdVerifyContext = ctx;
+            modalIdUploader.reset();
+            if (ctuVerifyErrorMsg) ctuVerifyErrorMsg.textContent = '';
+            const roleNorm = String(ctx.role || preferredRole || 'student').toLowerCase();
+            const rLabel = roleNorm === 'staff' ? 'Staff' : 'Student';
+            if (ctuVerifyIdLabel) ctuVerifyIdLabel.textContent = `7-Digit CTU-DB ${rLabel} ID Number`;
+            if (ctuVerifyIdInput) {
+                ctuVerifyIdInput.value = String(ctx.studentId || '').replace(/\D/g, '').slice(0, 7);
+                ctuVerifyIdInput.readOnly = Boolean(ctx.studentId && /^\d{7}$/.test(String(ctx.studentId)));
+            }
+            const rawName = String(ctx.name || '').trim();
+            const isGenericName = !rawName || ['student', 'staff member', 'staff', 'user', 'unnamed user'].includes(rawName.toLowerCase());
+            if (ctuVerifyFullNameInput) {
+                ctuVerifyFullNameInput.value = isGenericName ? '' : rawName;
+            }
+            if (ctuVerifySubtitle) {
+                ctuVerifySubtitle.textContent = `Upload or capture your CTU-DB issued ${rLabel} ID card to confirm your identity.`;
+            }
+            const status = String(ctx.idVerificationStatus || '').toLowerCase();
+            if (ctuVerifyNotice) {
+                if (status === 'rejected') {
+                    ctuVerifyNotice.hidden = false;
+                    ctuVerifyNotice.classList.add('is-error');
+                    ctuVerifyNotice.textContent = `Previous ID rejected: ${ctx.idRejectionReason || 'Details did not match your CTU-DB ID.'} Please submit a valid CTU-DB ID card.`;
+                } else if (status === 'pending_review') {
+                    ctuVerifyNotice.hidden = false;
+                    ctuVerifyNotice.classList.remove('is-error');
+                    ctuVerifyNotice.textContent = 'Your ID submission is queued for Admin Review. Re-upload a clear CTU-DB ID photo now for instant OCR verification.';
+                } else {
+                    ctuVerifyNotice.hidden = false;
+                    ctuVerifyNotice.classList.remove('is-error');
+                    ctuVerifyNotice.textContent = 'Exclusive CTU-DB access: Please verify your university-issued ID card before entering the portal.';
+                }
+            }
+            sessionStorage.setItem('securo_require_id_verify', '1');
+            ctuIdVerifyModal?.classList.add('active');
+        };
+
+        ctuVerifySignOutBtn?.addEventListener('click', async () => {
+            sessionStorage.removeItem('securo_require_id_verify');
+            sessionStorage.removeItem('securo_login_in_progress');
+            ctuIdVerifyModal?.classList.remove('active');
+            try { await logout(); } catch (_) { }
+            window.location.replace('../public/login.html');
+        });
+
+        const signOutPendingApprovalUser = async () => {
+            sessionStorage.removeItem('securo_require_id_verify');
+            sessionStorage.removeItem('securo_login_in_progress');
+            sessionStorage.removeItem('securo_login_pending');
+            sessionStorage.removeItem('securo_authenticated');
+            sessionStorage.removeItem('securo_just_registered');
+            localStorage.removeItem('securo_session_token');
+            try { await logout(); } catch (_) { }
+        };
+
+        ctuIdVerifyForm?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (ctuVerifyErrorMsg) ctuVerifyErrorMsg.textContent = '';
+            const uid = pendingIdVerifyContext?.uid || auth.currentUser?.uid;
+            const idNum = ctuVerifyIdInput?.value?.trim() || '';
+            const fullName = ctuVerifyFullNameInput?.value?.trim() || '';
+            const activeRole = pendingIdVerifyContext?.role || preferredRole;
+
+            if (!/^\d{7}$/.test(idNum)) {
+                if (ctuVerifyErrorMsg) ctuVerifyErrorMsg.textContent = 'Please enter a valid 7-digit CTU-DB ID number.';
+                return;
+            }
+            if (fullName.split(/\s+/).filter(Boolean).length < 2) {
+                if (ctuVerifyErrorMsg) ctuVerifyErrorMsg.textContent = 'Please enter your full name (First and Last Name) as printed on your ID.';
+                return;
+            }
+            if (!uid) {
+                if (ctuVerifyErrorMsg) ctuVerifyErrorMsg.textContent = 'Session expired. Please sign in again.';
+                return;
+            }
+
+            setButtonBusy(ctuVerifySubmitBtn, true);
+            try {
+                const scan = await modalIdUploader.ensureVerifiedOnSubmit();
+                await submitUserIdVerification(uid, {
+                    idCardImage: scan.compressedImage,
+                    ocrMatched: Boolean(scan.passed),
+                    matchScore: scan.matchScore,
+                    checks: scan.checks,
+                    detectedIds: scan.detectedIds,
+                    ocrSnippet: scan.ocrSnippet,
+                    ocrAvailable: scan.ocrAvailable,
+                    submittedIdNumber: idNum,
+                    submittedName: fullName,
+                    accountName: fullName,
+                    submittedRole: activeRole
+                });
+
+                await signOutPendingApprovalUser();
+                ctuIdVerifyModal?.classList.remove('active');
+                setMode('login');
+                const emailTarget = pendingIdVerifyContext?.recoveryEmail || 'your registered email';
+                const pendingText = `Your CTU-DB ID has been submitted for Admin verification. Once approved, you will receive an email at ${emailTarget} and can log in with your credentials.`;
+                if (errorMsg) errorMsg.textContent = pendingText;
+                showToast('Submitted for Admin Approval', pendingText, 'info');
+            } catch (err) {
+                const msg = err?.message || 'Could not verify your CTU-DB ID card.';
+                if (ctuVerifyErrorMsg) ctuVerifyErrorMsg.textContent = msg;
+                showToast('Verification failed', msg, 'error');
+            } finally {
+                setButtonBusy(ctuVerifySubmitBtn, false);
+            }
+        });
+
+        // If redirected back from dashboard for ID verification, check approval or open modal
+        if (new URLSearchParams(window.location.search).get('verify') === '1' || sessionStorage.getItem('securo_require_id_verify') === '1') {
+            onAuthStateChanged(auth, async (signedUser) => {
+                if (!signedUser || ctuIdVerifyModal?.classList.contains('active')) return;
+                const prof = await getUserProfile(signedUser.uid).catch(() => null);
+                const roleGuess = (prof?.role || (String(signedUser.email || '').toLowerCase().startsWith('staff.') ? 'staff' : preferredRole));
+                if (roleGuess === 'admin') {
+                    completePortalEntryRedirect(roleGuess);
+                    return;
+                }
+                if (isAccountAdminApproved(prof)) {
+                    completePortalEntryRedirect(roleGuess);
+                    return;
+                }
+                const st = String(prof?.idVerificationStatus || '').toLowerCase();
+                const recoveryEmail = (prof?.email && !prof.email.endsWith('@securo.app')) ? prof.email : (prof?.recoveryEmail || '');
+                if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
+                    await signOutPendingApprovalUser();
+                    const waitMsg = `Your account is awaiting Admin verification of your CTU-DB ID. You will receive an email at ${recoveryEmail || 'your registered email'} once approved.`;
+                    if (errorMsg) errorMsg.textContent = waitMsg;
+                    showToast('Pending Admin Approval', waitMsg, 'info');
+                    return;
+                }
+                openCtuIdVerifyModal({
+                    uid: signedUser.uid,
+                    studentId: prof?.studentId || '',
+                    name: prof?.name || '',
+                    role: roleGuess,
+                    idVerificationStatus: st || 'unverified',
+                    idRejectionReason: prof?.idRejectionReason || '',
+                    recoveryEmail,
+                    profile: prof
+                });
+            });
+        }
+
         // Main Auth Form Submission
         mainAuthForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -1416,32 +1657,47 @@ const PAGE_CONTROLLERS = {
                         sessionStorage.setItem('securo_login_pending', '1');
                     }
 
-                    // Check if profile exists and has completed onboarding
-                    // Wrapped separately so a Firestore error never blocks a valid login
                     let profile = null;
                     try {
                         profile = await getUserProfile(loggedInUser.uid);
                     } catch (_) {
-                        // Profile fetch failed — proceed to dashboard anyway
-                        const activeRole = (preferredRole === 'staff' || loggedEmailLower.startsWith('staff.') || loggedEmailLower.includes('staff@')) ? 'staff' : (profile?.role || preferredRole);
+                        profile = null;
+                    }
+
+                    const isStaffLogin = preferredRole === 'staff' || profile?.role === 'staff' || loggedEmailLower.startsWith('staff.') || loggedEmailLower.includes('staff@');
+                    const activeRole = isStaffLogin ? 'staff' : (profile?.role || preferredRole);
+                    const recoveryEmail = (profile?.email && !profile.email.endsWith('@securo.app')) ? profile.email : (profile?.recoveryEmail || '');
+
+                    // Require Admin approval of CTU-DB ID before granting dashboard access
+                    if ((activeRole === 'student' || activeRole === 'staff') && !isAccountAdminApproved(profile)) {
+                        const st = String(profile?.idVerificationStatus || '').toLowerCase();
+                        setButtonBusy(submitBtn, false);
+                        if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
+                            await signOutPendingApprovalUser();
+                            const waitMsg = `Your account is still waiting for Admin approval of your CTU-DB ID. Once verified, you will receive an email at ${recoveryEmail || 'your registered email'} and can sign in.`;
+                            errorMsg.textContent = waitMsg;
+                            showToast('Pending Admin Approval', waitMsg, 'info');
+                            return;
+                        }
                         sessionStorage.removeItem('securo_login_in_progress');
-                        try { localStorage.setItem('securo_user_role', activeRole); } catch (_) { }
-                        sessionStorage.setItem('securo_authenticated', '1');
-                        // (2026-07-13) Replace history entry on login redirect; was href push
-                        window.location.replace(getRoleDashboardUrl(activeRole));
+                        openCtuIdVerifyModal({
+                            uid: loggedInUser.uid,
+                            studentId: profile?.studentId || identifier,
+                            name: profile?.name || '',
+                            role: activeRole,
+                            idVerificationStatus: st || 'unverified',
+                            idRejectionReason: profile?.idRejectionReason || '',
+                            recoveryEmail,
+                            profile
+                        });
                         return;
                     }
 
-                    // (2026-07-13) Skip onboarding if profile has name/section; was strict
-                    const isStaffLogin = preferredRole === 'staff' || profile?.role === 'staff' || loggedEmailLower.startsWith('staff.') || loggedEmailLower.includes('staff@');
                     const hasValidName = Boolean(profile?.name && profile.name !== 'Student' && profile.name !== 'Staff Member');
                     const hasRequiredProfile = isStaffLogin ? hasValidName : (hasValidName && Boolean(profile?.section));
-                    // (2026-07-13) Never block existing login with onboarding; was strict
                     if (profile && profile.onboardingCompleted === false && !hasRequiredProfile) {
                         sessionStorage.removeItem('securo_login_in_progress');
                         setButtonBusy(submitBtn, false);
-                        // (2026-07-13) Preserve recovery email on onboarding; was auth email
-                        const recoveryEmail = (profile?.email && !profile.email.endsWith('@securo.app')) ? profile.email : (profile?.recoveryEmail || '');
                         openOnboardingModal({
                             uid: loggedInUser.uid,
                             studentId: profile?.studentId || identifier,
@@ -1451,23 +1707,23 @@ const PAGE_CONTROLLERS = {
                         return;
                     }
 
-                    // (2026-07-13) Route staff logins directly to staff hub; was falling to student
-                    const activeRole = isStaffLogin ? 'staff' : (profile?.role || preferredRole);
-                    sessionStorage.removeItem('securo_login_in_progress');
-                    try { localStorage.setItem('securo_user_role', activeRole); } catch (_) { }
-                    sessionStorage.setItem('securo_authenticated', '1');
-                    const isNativeApk = Boolean(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform !== 'web'));
-                    const camOk = localStorage.getItem('securo_camera_granted') === 'true';
-                    const locOk = localStorage.getItem('securo_location_granted') === 'true';
-                    // (2026-07-13) Replace history entry on login redirect; was href push
-                    window.location.replace((isNativeApk && (!camOk || !locOk)) ? '../public/permissions-onboarding.html' : getRoleDashboardUrl(activeRole));
+                    completePortalEntryRedirect(activeRole);
                 } else {
+                    if (!termsAgreedForSignup) {
+                        setButtonBusy(submitBtn, false);
+                        openTermsBeforeRegister();
+                        return;
+                    }
                     const studentId = signupIdInput.value.trim();
+                    const fullName = signupFullNameInput?.value?.trim() || '';
                     const studentEmail = document.getElementById('studentEmailSignup')?.value?.trim();
                     const confirmPassword = document.getElementById('confirmPasswordSignup').value;
 
                     if (!/^\d{7}$/.test(studentId)) {
                         throw new Error(`Please enter a valid 7-digit ${roleLabel} ID number.`);
+                    }
+                    if (fullName.split(/\s+/).filter(Boolean).length < 2) {
+                        throw new Error("Please enter your full name (First and Last Name) as printed on your CTU-DB ID.");
                     }
                     // (2026-07-13) Require valid recovery email on signup; was optional
                     if (!studentEmail || !Validation.email(studentEmail).valid) {
@@ -1480,7 +1736,6 @@ const PAGE_CONTROLLERS = {
                         throw new Error("Passwords do not match.");
                     }
 
-                    // (2026-07-13) Auto-register & log in if ID is not taken; was terms gate
                     let idTaken = await isStudentIdTaken(studentId).catch(() => false);
                     if (!idTaken) {
                         const existingRec = await findStudentUidByStudentId(studentId).catch(() => null);
@@ -1490,8 +1745,15 @@ const PAGE_CONTROLLERS = {
                         throw new Error(`That ${roleLabel} ID is already registered. Please sign in.`);
                     }
 
-                    // (2026-07-13) Set role & signup lock before signUp; was racing to student
+                    // Run CTU-DB ID OCR check before creating Firebase Auth account
                     const activeRole = preferredRole || 'student';
+                    const idScanResult = await signupIdUploader.ensureVerifiedOnSubmit();
+
+                    const nameParts = fullName.split(/\s+/).filter(Boolean);
+                    const firstName = nameParts[0] || fullName;
+                    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
+                    const initials = ((firstName[0] || '') + (lastName[0] || firstName[1] || '')).toUpperCase() || 'CT';
+
                     try { localStorage.setItem('securo_user_role', activeRole); } catch (_) { }
                     sessionStorage.setItem('securo_signup_in_progress', '1');
                     const authEmail = roleIdToEmail(studentId, activeRole);
@@ -1508,18 +1770,32 @@ const PAGE_CONTROLLERS = {
                     }
 
                     const finalAuthEmail = user?.email || authEmail;
-                    if (user?.uid) {
-                        localStorage.setItem('securo_session_token', user.uid);
-                        sessionStorage.setItem('securo_login_pending', '1');
-                    }
                     try {
                         await saveUserProfile(user.uid, {
                             studentId,
+                            name: fullName,
+                            firstName,
+                            lastName,
+                            initials,
                             email: studentEmail || "",
                             recoveryEmail: studentEmail || "",
                             authEmail: finalAuthEmail,
                             role: activeRole,
+                            onboardingCompleted: false,
                             createdAt: new Date().toISOString()
+                        });
+                        await submitUserIdVerification(user.uid, {
+                            idCardImage: idScanResult.compressedImage,
+                            ocrMatched: Boolean(idScanResult.passed),
+                            matchScore: idScanResult.matchScore,
+                            checks: idScanResult.checks,
+                            detectedIds: idScanResult.detectedIds,
+                            ocrSnippet: idScanResult.ocrSnippet,
+                            ocrAvailable: idScanResult.ocrAvailable,
+                            submittedIdNumber: studentId,
+                            submittedName: fullName,
+                            accountName: fullName,
+                            submittedRole: activeRole
                         });
                     } catch (_) { }
                     try {
@@ -1528,20 +1804,19 @@ const PAGE_CONTROLLERS = {
                     try {
                         const raw = localStorage.getItem('securo_user_directory');
                         const dir = raw ? JSON.parse(raw) : {};
-                        dir[user.uid] = { ...(dir[user.uid] || {}), uid: user.uid, studentId, email: studentEmail || "", recoveryEmail: studentEmail || "", authEmail: finalAuthEmail, role: activeRole, updatedAt: new Date().toISOString() };
+                        dir[user.uid] = { ...(dir[user.uid] || {}), uid: user.uid, studentId, name: fullName, email: studentEmail || "", recoveryEmail: studentEmail || "", authEmail: finalAuthEmail, role: activeRole, idVerificationStatus: 'pending_approval', updatedAt: new Date().toISOString() };
                         localStorage.setItem('securo_user_directory', JSON.stringify(dir));
                     } catch (_) { }
 
-                    sessionStorage.setItem('securo_just_registered', '1');
                     sessionStorage.removeItem('securo_signup_in_progress');
-                    try { localStorage.setItem('securo_user_role', activeRole); } catch (_) { }
-                    sessionStorage.setItem('securo_authenticated', '1');
-                    showToast("Registration successful", "Account created! Entering dashboard...", "success");
-                    const isNativeApk = Boolean(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform !== 'web'));
-                    const camOk = localStorage.getItem('securo_camera_granted') === 'true';
-                    const locOk = localStorage.getItem('securo_location_granted') === 'true';
-                    // (2026-07-13) Replace history entry on login redirect; was href push
-                    window.location.replace((isNativeApk && (!camOk || !locOk)) ? '../public/permissions-onboarding.html' : getRoleDashboardUrl(activeRole));
+                    await signOutPendingApprovalUser();
+                    termsAgreedForSignup = false;
+                    setMode('login');
+                    setButtonBusy(submitBtn, false);
+
+                    const approvalNotice = `Registration submitted! Your CTU-DB ID is awaiting Admin approval. Once verified, an email will be sent to ${studentEmail} so you can log in with your credentials.`;
+                    errorMsg.textContent = approvalNotice;
+                    showToast("Waiting for Admin Approval", approvalNotice, "success");
                     return;
                 }
             } catch (error) {
@@ -1552,7 +1827,7 @@ const PAGE_CONTROLLERS = {
             }
         });
 
-        // (2026-07-13) Unlock terms buttons on scroll to bottom; was always enabled
+        // (2026-07-13) Terms modal gates entry to Register form; was post-submit signup
         const termsModalEl = document.getElementById('termsModal');
         const declineTermsBtn = document.getElementById('declineTermsBtn');
         const agreeTermsBtn = document.getElementById('agreeTermsBtn');
@@ -1571,12 +1846,6 @@ const PAGE_CONTROLLERS = {
             }
         }
 
-        // (2026-07-13) Enable terms buttons on modal open; was scroll locked disabled
-        function resetTermsModalScroll() {
-            setTermsButtonsEnabled(true);
-            if (termsScrollBox) termsScrollBox.scrollTop = 0;
-        }
-
         if (termsScrollBox) {
             termsScrollBox.addEventListener('scroll', () => {
                 const atEnd = termsScrollBox.scrollHeight - termsScrollBox.scrollTop <= termsScrollBox.clientHeight + 15;
@@ -1584,112 +1853,29 @@ const PAGE_CONTROLLERS = {
             });
         }
 
-        // (2026-07-13) Show decline terms error; was silent modal dismissal
-        if (declineTermsBtn) {
-            declineTermsBtn.addEventListener('click', () => {
-                if (termsModalEl) termsModalEl.classList.remove('active');
-                const declineMsg = "Can't proceed without agreeing to the terms and conditions.";
-                errorMsg.textContent = declineMsg;
-                showToast("Terms Required", declineMsg, "error");
-            });
-        }
+        const handleDeclineTerms = () => {
+            termsAgreedForSignup = false;
+            if (termsModalEl) termsModalEl.classList.remove('active');
+            setMode('login');
+            const declineMsg = "Can't proceed without agreeing to the terms and conditions.";
+            errorMsg.textContent = declineMsg;
+            showToast("Terms Required", declineMsg, "error");
+        };
+
+        if (declineTermsBtn) declineTermsBtn.addEventListener('click', handleDeclineTerms);
         if (termsModalEl) {
             termsModalEl.addEventListener('click', (e) => {
-                if (e.target === termsModalEl) {
-                    termsModalEl.classList.remove('active');
-                    const declineMsg = "Can't proceed without agreeing to the terms and conditions.";
-                    errorMsg.textContent = declineMsg;
-                    showToast("Terms Required", declineMsg, "error");
-                }
+                if (e.target === termsModalEl) handleDeclineTerms();
             });
         }
 
         if (agreeTermsBtn) {
-            agreeTermsBtn.addEventListener('click', async () => {
-                setButtonBusy(agreeTermsBtn, true);
-                try {
-                    const studentId = signupIdInput.value.trim();
-                    const studentEmail = document.getElementById('studentEmailSignup')?.value?.trim();
-                    const password = document.getElementById('password').value;
-                    const confirmPassword = document.getElementById('confirmPasswordSignup').value;
-
-                    if (!/^\d{7}$/.test(studentId)) {
-                        throw new Error(`Please enter a valid 7-digit ${roleLabel} ID number.`);
-                    }
-                    // (2026-07-13) Require valid recovery email on signup; was optional
-                    if (!studentEmail || !Validation.email(studentEmail).valid) {
-                        throw new Error("Please enter a valid email address.");
-                    }
-                    if (password.length < 8) {
-                        throw new Error("Password must be at least 8 characters.");
-                    }
-                    if (password !== confirmPassword) {
-                        throw new Error("Passwords do not match.");
-                    }
-
-                    // (2026-07-13) Use ID-based authEmail so Gmail never collides; was studentEmail
-                    const authEmail = roleIdToEmail(studentId, preferredRole);
-                    let user;
-                    try {
-                        user = await signUp(authEmail, password);
-                    } catch (signupErr) {
-                        const code = String(signupErr?.code || '');
-                            if (code === 'auth/email-already-in-use') {
-                                throw new Error(`That ${roleLabel} ID is already registered. Please sign in.`);
-                            }
-                            throw signupErr;
-                        }
-                        // (2026-07-13) Verify ID uniqueness while signed in; was blocked by rules
-                        const duplicateInDb = await isStudentIdTaken(studentId, user.uid).catch(() => false);
-                        if (duplicateInDb) {
-                            try { await user.delete(); } catch (_) { }
-                            try { await logout(); } catch (_) { }
-                            throw new Error(`That ${roleLabel} ID is already registered. Please sign in.`);
-                        }
-                        const finalAuthEmail = user?.email || authEmail;
-                        if (user?.uid) {
-                            localStorage.setItem('securo_session_token', user.uid);
-                            sessionStorage.setItem('securo_login_pending', '1');
-                        }
-                        try {
-                            await saveUserProfile(user.uid, {
-                                studentId,
-                                email: studentEmail || "",
-                                recoveryEmail: studentEmail || "",
-                                authEmail: finalAuthEmail,
-                                role: preferredRole,
-                                createdAt: new Date().toISOString()
-                            });
-                        } catch (_) { }
-                        try {
-                            await saveAdminUserPassword(user.uid, finalAuthEmail, password);
-                        } catch (_) { }
-                        try {
-                            const raw = localStorage.getItem('securo_user_directory');
-                            const dir = raw ? JSON.parse(raw) : {};
-                            dir[user.uid] = { ...(dir[user.uid] || {}), uid: user.uid, studentId, email: studentEmail || "", recoveryEmail: studentEmail || "", authEmail: finalAuthEmail, role: preferredRole, updatedAt: new Date().toISOString() };
-                            localStorage.setItem('securo_user_directory', JSON.stringify(dir));
-                        } catch (_) { }
-
-                        if (termsModalEl) termsModalEl.classList.remove('active');
-                        sessionStorage.setItem('securo_just_registered', '1');
-                        const activeRole = preferredRole || 'student';
-                        try { localStorage.setItem('securo_user_role', activeRole); } catch (_) { }
-                        sessionStorage.setItem('securo_authenticated', '1');
-                        const isNativeApk = Boolean(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.platform !== 'web'));
-                        const camOk = localStorage.getItem('securo_camera_granted') === 'true';
-                        const locOk = localStorage.getItem('securo_location_granted') === 'true';
-                        // (2026-07-13) Replace history entry on login redirect; was href push
-                    window.location.replace((isNativeApk && (!camOk || !locOk)) ? '../public/permissions-onboarding.html' : getRoleDashboardUrl(activeRole));
-                    } catch (error) {
-                        const friendlyMessage = getFriendlyAuthMessage(error, "signup", roleLabel);
-                        errorMsg.textContent = friendlyMessage;
-                        showToast("Registration failed", friendlyMessage, "error");
-                        if (termsModalEl) termsModalEl.classList.remove('active');
-                    } finally {
-                        setButtonBusy(agreeTermsBtn, false);
-                    }
-                });
+            agreeTermsBtn.addEventListener('click', () => {
+                termsAgreedForSignup = true;
+                try { localStorage.setItem('securo_terms_agreed', 'true'); } catch (_) { }
+                if (termsModalEl) termsModalEl.classList.remove('active');
+                setMode('signup');
+            });
         }
 
         // (2026-07-13) Prevent image drag across entire application; was draggable

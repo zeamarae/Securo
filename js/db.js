@@ -1011,6 +1011,159 @@ export const getEmergencyPostById = async (postId) => {
         }
     };
 
+// (2026-07-13) Require admin approval, notify admin, and email user on verify; was auto
+    export const submitUserIdVerification = async (uid, verification = {}) => {
+        if (!uid) throw new Error("Missing user ID for verification.");
+        const nowIso = new Date().toISOString();
+        const idCardName = String(verification.submittedName || "").trim();
+        const accountName = String(verification.accountName || idCardName).trim();
+        const roleNorm = String(verification.submittedRole || "student").toLowerCase();
+        const nameParts = accountName.split(/\s+/).filter(Boolean);
+        const payload = {
+            idCardImage: verification.idCardImage || "",
+            idVerificationStatus: "pending_approval",
+            idRejectionReason: "",
+            idVerificationMeta: {
+                matchScore: Number(verification.matchScore || 0),
+                ocrMatched: Boolean(verification.ocrMatched ?? (verification.status === "ocr_verified")),
+                checks: verification.checks || {},
+                detectedIds: Array.isArray(verification.detectedIds) ? verification.detectedIds : [],
+                ocrSnippet: String(verification.ocrSnippet || "").slice(0, 420),
+                ocrAvailable: verification.ocrAvailable !== false,
+                submittedIdNumber: String(verification.submittedIdNumber || ""),
+                submittedName: idCardName,
+                accountName,
+                submittedRole: roleNorm,
+                childStudentId: String(verification.childStudentId || ""),
+                childName: String(verification.childName || ""),
+                submittedAt: nowIso
+            }
+        };
+        if (accountName) {
+            payload.name = accountName;
+            payload.firstName = nameParts[0] || accountName;
+            payload.lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "";
+            payload.initials = ((nameParts[0]?.[0] || "") + (nameParts[nameParts.length - 1]?.[0] || "")).toUpperCase() || "CT";
+        }
+        await updateUserProfile(uid, payload);
+
+        const roleLabel = roleNorm === "guardian" || roleNorm === "parent" ? "Parent / Guardian" : roleNorm === "staff" ? "Staff" : "Student";
+        const idDesc = roleNorm === "guardian" || roleNorm === "parent"
+            ? `Child ID #${payload.idVerificationMeta.submittedIdNumber || "N/A"}`
+            : `ID #${payload.idVerificationMeta.submittedIdNumber || "N/A"}`;
+        sendAccountNotification({
+            recipientUid: "system_admin_securo",
+            userId: "system_admin_securo",
+            recipientEmail: "admin@admin.com",
+            type: "id_verification_request",
+            title: `New ${roleLabel} Registration Pending Verification`,
+            message: `${accountName || roleLabel} (${idDesc}) uploaded a CTU-DB ID for admin approval.`,
+            relatedId: uid,
+            sourceUserId: uid,
+            sourceName: accountName || roleLabel,
+            studentId: payload.idVerificationMeta.submittedIdNumber,
+            priority: "high",
+            metadata: { role: roleNorm, matchScore: payload.idVerificationMeta.matchScore }
+        }).catch(() => { });
+
+        logAuditEvent({
+            userId: uid,
+            action: "id_verification_submitted",
+            details: {
+                status: payload.idVerificationStatus,
+                ocrMatched: payload.idVerificationMeta.ocrMatched,
+                matchScore: payload.idVerificationMeta.matchScore,
+                submittedIdNumber: payload.idVerificationMeta.submittedIdNumber
+            },
+            timestamp: new Date()
+        }).catch(() => { });
+        return payload;
+    };
+
+    const dispatchVerificationDecisionEmail = async ({ email, name, role, decision, reason, studentId }) => {
+        const cleanEmail = String(email || "").trim();
+        if (!cleanEmail || cleanEmail.endsWith("@securo.app") || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+            return { sent: false, reason: "no_personal_email" };
+        }
+        const isApproved = decision === "verified";
+        const roleNorm = String(role || "student").toLowerCase();
+        const roleLabel = roleNorm === "guardian" || roleNorm === "parent" ? "Parent / Guardian" : roleNorm === "staff" ? "CTU-DB Staff" : "CTU-DB Student";
+        const displayName = name || roleLabel;
+        const subject = isApproved
+            ? "Securo Account Verified — Approved by Admin"
+            : "Securo Account Not Verified — Registration Declined";
+        const loginHint = (roleNorm === "guardian" || roleNorm === "parent")
+            ? `Email: ${cleanEmail}`
+            : `ID Number: ${studentId || "(your 7-digit ID)"}`;
+        const message = isApproved
+            ? `Hello ${displayName},\n\nYour Securo account has been VERIFIED and APPROVED by the Administrator.\n\nAccount Role: ${roleLabel}\nSign-In Credential: ${loginHint}\n\nYou can now log in to Securo using your credentials.`
+            : `Hello ${displayName},\n\nYour Securo account verification was DECLINED (Not Verified) by the Administrator.\nReason: ${reason || "Submitted details or university ID could not be verified."}\n\nPlease sign in and submit valid CTU-DB details/ID or contact the campus administrator.`;
+
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 8000);
+            const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(cleanEmail)}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ _subject: subject, _captcha: "false", message }),
+                signal: ctrl.signal
+            });
+            clearTimeout(timer);
+            return { sent: Boolean(res?.ok), email: cleanEmail };
+        } catch (err) {
+            console.warn("Approval email dispatch failed:", err);
+            return { sent: false, email: cleanEmail, reason: err?.message || "network_error" };
+        }
+    };
+
+    export const reviewUserIdVerification = async (uid, decision, adminNote = "", userHint = null) => {
+        if (!uid) throw new Error("Missing user ID for admin review.");
+        const isApproved = decision === "verified";
+        const nowIso = new Date().toISOString();
+        const payload = {
+            idVerificationStatus: isApproved ? "verified" : "rejected",
+            idRejectionReason: isApproved ? "" : String(adminNote || "CTU-DB ID details did not match your account.").trim(),
+            idVerifiedAt: nowIso,
+            idVerifiedBy: auth.currentUser?.email || "admin@admin.com"
+        };
+        await updateUserProfile(uid, payload);
+
+        // (2026-07-13) Merge live Firestore profile to catch personal email; was hint only
+        const liveProfile = await getUserProfile(uid).catch(() => null);
+        const profile = { ...(userHint || {}), ...(liveProfile || {}) };
+        const candidateEmails = [profile.recoveryEmail, profile.personalEmail, profile.email];
+        const targetEmail = candidateEmails.find((em) => em && !String(em).trim().toLowerCase().endsWith("@securo.app")) || "";
+        const emailResult = await dispatchVerificationDecisionEmail({
+            email: targetEmail,
+            name: profile?.name || profile?.idVerificationMeta?.accountName || "",
+            role: profile?.role || profile?.idVerificationMeta?.submittedRole || "student",
+            decision: payload.idVerificationStatus,
+            reason: payload.idRejectionReason,
+            studentId: profile?.studentId || profile?.idVerificationMeta?.submittedIdNumber || ""
+        });
+
+        sendAccountNotification({
+            recipientUid: uid,
+            userId: uid,
+            recipientEmail: targetEmail,
+            type: isApproved ? "id_verification_approved" : "id_verification_rejected",
+            title: isApproved ? "Account Verified by Admin" : "ID Verification Rejected",
+            message: isApproved
+                ? "Your CTU-DB ID has been approved. You can now sign in with your credentials."
+                : `Your ID verification was rejected: ${payload.idRejectionReason}`,
+            relatedId: uid,
+            priority: "high"
+        }).catch(() => { });
+
+        logAuditEvent({
+            userId: uid,
+            action: isApproved ? "id_verification_approved" : "id_verification_rejected",
+            details: { decision: payload.idVerificationStatus, note: payload.idRejectionReason, emailSent: emailResult.sent },
+            timestamp: new Date()
+        }).catch(() => { });
+        return { ...payload, emailResult };
+    };
+
     /**
      * Fetch campus markers (Map Page)
      */

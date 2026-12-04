@@ -3811,6 +3811,17 @@ onAuthStateChanged(auth, async (user) => {
             return;
         }
 
+        // (2026-07-13) Redirect unverified staff sessions to CTU-DB ID gate; was open
+        const idVerifyStatus = String(profile?.idVerificationStatus || '').toLowerCase();
+        if (!profileTimedOut && idVerifyStatus !== 'verified') {
+            try {
+                localStorage.setItem('securo_preferred_role', 'staff');
+                sessionStorage.setItem('securo_require_id_verify', '1');
+            } catch (_) { }
+            window.location.replace("../public/login.html?verify=1");
+            return;
+        }
+
         // (2026-07-13) Skip onboarding if staff already has valid name; was checking flag
         const isStaff = true;
         const rawName = String(profile?.name || '').trim();

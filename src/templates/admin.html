@@ -74,6 +74,21 @@
                         <span class="material-symbols-outlined adm-u10">info</span>
                         <span>About Us</span>
                     </a>
+                    <!-- (2026-07-13) Add notification bell left of Log Out button; was absent -->
+                    <div class="adm-notif-bell-wrap" id="adminNotifBellWrap">
+                        <button type="button" class="adm-notif-bell-btn" id="adminNotifBellBtn" aria-label="Admin Notifications" title="Notifications">
+                            <span class="material-symbols-outlined">notifications</span>
+                            <span class="adm-notif-bell-badge" id="adminNotifBellBadge" hidden>0</span>
+                        </button>
+                        <!-- Popover showing recent registration and safety alerts -->
+                        <div class="adm-notif-dropdown" id="adminNotifDropdown">
+                            <div class="adm-notif-dropdown-head">
+                                <strong>Notifications</strong>
+                                <span class="adm-notif-dropdown-count" id="adminNotifDropdownCount">0 pending</span>
+                            </div>
+                            <div class="adm-notif-dropdown-list" id="adminNotifDropdownList"></div>
+                        </div>
+                    </div>
                     <!-- (2026-07-13) Soft red rounded logout button from images 3 & 4; was square grey -->
                     <button class="action-btn adm-u11" id="topbarDirectLogoutBtn" type="button" title="Sign out of command center">
                         <span class="material-symbols-outlined adm-u12">logout</span>
@@ -130,6 +145,8 @@
                             <button class="tab-btn" data-tab="users">
                                 <span class="material-symbols-outlined">manage_accounts</span>
                                 <span>User Directory</span>
+                                <!-- (2026-07-13) Add pending ID review badge on directory nav; was absent -->
+                                <span id="sidebarUsersReviewCounter" class="capsule adm-u18">0</span>
                             </button>
                             <!-- (2026-07-13) Add Digital Vault tab button in sidebar; was absent -->
                             <button class="tab-btn" data-tab="vault">
@@ -409,6 +426,8 @@
                                         <button type="button" class="user-filter-btn" data-user-filter="student">Students</button>
                                         <button type="button" class="user-filter-btn" data-user-filter="guardian">Parents</button>
                                         <button type="button" class="user-filter-btn" data-user-filter="staff">Staff</button>
+                                        <!-- (2026-07-13) Add Pending verification queue filter chip; was ID Review -->
+                                        <button type="button" class="user-filter-btn" data-user-filter="id_review">Pending (<span id="idReviewQueueCount">0</span>)</button>
                                     </div>
                                     <!-- (2026-07-13) Add bulk user import button; was single user create only -->
                                     <button class="ghost-btn adm-u47" id="bulkImportUsersBtn" type="button">
@@ -421,13 +440,38 @@
                                     </button>
                                 </div>
                             </div>
-                            <div class="users-table-head adm-u17">
-                                <span>User</span>
-                                <span>Role</span>
-                                <span>Email / ID</span>
-                                <span class="adm-u42">More</span>
+
+                            <!-- (2026-07-13) Add dedicated Pending verification section; was mixed list -->
+                            <div class="pending-users-section" id="pendingUsersSection">
+                                <div class="pending-users-head">
+                                    <div>
+                                        <h3 class="pending-users-title">Pending Verification</h3>
+                                        <p class="pending-users-copy">Review unverified or newly registered accounts below. Approve or decline to send an email notice.</p>
+                                    </div>
+                                    <span class="id-verify-pill is-pending" id="pendingUsersCountPill">0 pending</span>
+                                </div>
+                                <div class="users-table-head adm-u17 pending-users-head-cols">
+                                    <span>User</span>
+                                    <span>Role &amp; Status</span>
+                                    <span>Email / ID</span>
+                                    <span class="adm-u42">Actions</span>
+                                </div>
+                                <div class="users-table" id="pendingUsersList"></div>
                             </div>
-                            <div class="users-table" id="managementUserList"></div>
+
+                            <!-- Verified accounts directory section -->
+                            <div class="verified-directory-wrap" id="verifiedDirectoryWrap">
+                                <div class="verified-directory-head">
+                                    <h3 class="pending-users-title">Verified Directory</h3>
+                                </div>
+                                <div class="users-table-head adm-u17">
+                                    <span>User</span>
+                                    <span>Role</span>
+                                    <span>Email / ID</span>
+                                    <span class="adm-u42">More</span>
+                                </div>
+                                <div class="users-table" id="managementUserList"></div>
+                            </div>
                         </div>
                     </section>
 
@@ -863,6 +907,30 @@
 
                 <div class="editor-note" id="userEditorMeta">
                     Parent or guardian relationships will appear here once a saved profile is selected.
+                </div>
+
+                <!-- (2026-07-13) Add CTU-DB ID review panel in user modal; was absent -->
+                <div class="panel-card readable-card adm-id-review-card" id="userIdVerificationCard" hidden>
+                    <div class="adm-id-review-head">
+                        <div>
+                            <div class="eyebrow">University ID Verification</div>
+                            <h3 class="chart-title adm-u135" id="adminUserIdTitle">CTU-DB ID Check</h3>
+                        </div>
+                        <span class="id-verify-pill" id="adminUserIdStatusPill">Unverified</span>
+                    </div>
+                    <p class="chart-copy adm-u136" id="adminUserIdSummary">No CTU-DB ID uploaded yet.</p>
+                    <div class="adm-id-checks-row" id="adminUserIdChecks"></div>
+                    <img id="adminUserIdPhotoImg" src="" alt="Submitted CTU-DB ID Card" class="adm-id-photo-preview" hidden>
+                    <div class="adm-id-review-actions" id="adminUserIdActions">
+                        <button class="primary-btn" id="approveUserIdBtn" type="button">
+                            <span class="material-symbols-outlined">verified</span>
+                            <span>Approve CTU-DB ID</span>
+                        </button>
+                        <button class="danger-btn" id="rejectUserIdBtn" type="button">
+                            <span class="material-symbols-outlined">gpp_bad</span>
+                            <span>Reject ID</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="panel-card readable-card adm-u134">

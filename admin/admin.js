@@ -2,8 +2,8 @@
 import { Logger, UI, Permissions, Validation, Format, Storage, Network, Device } from '../js/utils.js';
 import { auth, app, firebaseConfig } from '../js/firebase-config.js';
 import { logout, roleIdToEmail, login, checkAuth } from '../js/auth.js';
-// (2026-07-13) Import real-time vault listener for GAD visibility; was one-shot
-import { getGADPosts, saveGADPost, deleteGADPost, updateGADPost, getAllUsers, getUserProfile, saveUserProfile, updateUserProfile, isStudentIdTaken, sendChatMessage, subscribeToMessages, getAllChatThreads, getAllChatThreadsOnce, getAllGuardianLinksAdmin, deleteConversationThread, deleteChatMessage, deleteUserRecord, getAllSOSLogs, subscribeToLiveSOSLogs, acknowledgeSOSLog, getAllEmergencyPosts, subscribeToAllEmergencyPosts, getStudentLiveLocationOnce, subscribeToAccountNotifications, subscribeToMessagesByThread, subscribeToGADMessages, replyToGADMessage, saveCampusMapConfig, logAttendance, updateStudentLiveLocation, notifyGuardiansOfGeofenceEvent, getAttendanceHistory, getAllAttendance, subscribeToCampusMapConfig, removeGuardianLink, createGuardianLinkRequest, getUserSOSLogs, saveAdminUserPassword, syncGuardianLinksForGuardian, markThreadMessagesSeen, getAttendanceStats, getSOSStats, getAllAuditLogs, subscribeToAllUsersPresence, startUserPresenceHeartbeat, updateUserPresence, playMessagePing } from '../js/db.js';
+// (2026-07-13) Import real-time vault & ID verification helpers; was one-shot
+import { getGADPosts, saveGADPost, deleteGADPost, updateGADPost, getAllUsers, getUserProfile, saveUserProfile, updateUserProfile, isStudentIdTaken, sendChatMessage, subscribeToMessages, getAllChatThreads, getAllChatThreadsOnce, getAllGuardianLinksAdmin, deleteConversationThread, deleteChatMessage, deleteUserRecord, getAllSOSLogs, subscribeToLiveSOSLogs, acknowledgeSOSLog, getAllEmergencyPosts, subscribeToAllEmergencyPosts, getStudentLiveLocationOnce, subscribeToAccountNotifications, subscribeToMessagesByThread, subscribeToGADMessages, replyToGADMessage, saveCampusMapConfig, logAttendance, updateStudentLiveLocation, notifyGuardiansOfGeofenceEvent, getAttendanceHistory, getAllAttendance, subscribeToCampusMapConfig, removeGuardianLink, createGuardianLinkRequest, getUserSOSLogs, saveAdminUserPassword, syncGuardianLinksForGuardian, markThreadMessagesSeen, getAttendanceStats, getSOSStats, getAllAuditLogs, subscribeToAllUsersPresence, startUserPresenceHeartbeat, updateUserPresence, playMessagePing, reviewUserIdVerification } from '../js/db.js';
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import '../js/install-sw.js';
@@ -576,6 +576,16 @@ const manageUserEmailBlock = document.getElementById('manageUserEmailBlock');
 const manageUserEmailLabel = document.getElementById('manageUserEmailLabel');
 const manageUserRole = document.getElementById('manageUserRole');
 const manageUserPassword = document.getElementById('manageUserPassword');
+// (2026-07-13) Cache Admin ID verification review UI elements; was absent
+const sidebarUsersReviewCounter = document.getElementById('sidebarUsersReviewCounter');
+const idReviewQueueCount = document.getElementById('idReviewQueueCount');
+const userIdVerificationCard = document.getElementById('userIdVerificationCard');
+const adminUserIdStatusPill = document.getElementById('adminUserIdStatusPill');
+const adminUserIdSummary = document.getElementById('adminUserIdSummary');
+const adminUserIdChecks = document.getElementById('adminUserIdChecks');
+const adminUserIdPhotoImg = document.getElementById('adminUserIdPhotoImg');
+const approveUserIdBtn = document.getElementById('approveUserIdBtn');
+const rejectUserIdBtn = document.getElementById('rejectUserIdBtn');
 
 // (2026-07-13) Add password eye toggle; was password input without toggle
 document.querySelectorAll('[data-password-target]').forEach(btn => {
@@ -1190,20 +1200,49 @@ function renderAdminNotifications(notifications = []) {
     const notifItems = [];
 
     // 1. Account / Firestore notifications
+    const seenPendingUserIds = new Set();
     (cachedAdminNotifications || []).forEach((item, idx) => {
         const date = item.createdAt?.toDate?.() || (item.createdAt ? new Date(item.createdAt) : new Date());
+        const isIdReq = item.type === 'id_verification_request';
+        const targetUid = item.relatedId || item.sourceUserId || '';
+        if (isIdReq && targetUid) seenPendingUserIds.add(String(targetUid));
         notifItems.push({
             id: item.id || `notif_${idx}`,
-            type: 'system',
-            icon: 'notifications',
-            color: '#3b82f6',
-            bg: '#eff6ff',
+            type: isIdReq ? 'id_review' : 'system',
+            icon: isIdReq ? 'verified_user' : 'notifications',
+            color: isIdReq ? '#d97706' : '#3b82f6',
+            bg: isIdReq ? '#fffbeb' : '#eff6ff',
             title: item.title || 'System Notification',
             message: item.message || 'Notification recorded.',
             time: date,
             rawTime: date.getTime() || 0,
-            unread: false,
-            onClick: null
+            unread: isIdReq && !item.isRead,
+            onClick: isIdReq ? `window.openAdminIdReviewFromNotif('${escapeHtml(targetUid)}')` : null
+        });
+    });
+
+    // 1b. Pending CTU-DB ID verifications from user directory
+    (cachedUsers || []).forEach((u) => {
+        const st = String(u?.idVerificationStatus || '').toLowerCase();
+        if (!['pending_approval', 'pending_review', 'ocr_verified'].includes(st)) return;
+        const uid = String(u.id || u.uid || '');
+        if (!uid || seenPendingUserIds.has(uid)) return;
+        const roleLabel = getRoleLabel(u);
+        const submittedAt = u.idVerificationMeta?.submittedAt || u.updatedAt || u.createdAt;
+        const date = submittedAt?.toDate?.() || (submittedAt ? new Date(submittedAt) : new Date());
+        const idNum = u.idVerificationMeta?.childStudentId || u.studentId || u.idVerificationMeta?.submittedIdNumber || '';
+        notifItems.push({
+            id: `pending_id_${uid}`,
+            type: 'id_review',
+            icon: 'verified_user',
+            color: '#d97706',
+            bg: '#fffbeb',
+            title: `ID Review: ${u.name || roleLabel}`,
+            message: `${roleLabel} (${idNum ? 'ID #' + idNum : u.email || 'Pending'}) awaiting CTU-DB ID verification.`,
+            time: date,
+            rawTime: date.getTime() || 0,
+            unread: true,
+            onClick: `window.openAdminIdReviewFromNotif('${escapeHtml(uid)}')`
         });
     });
 
@@ -1618,10 +1657,85 @@ function setUserEditorState(user = null, options = {}) {
     }
     if (deleteManagedUserBtn) deleteManagedUserBtn.disabled = creating || !user?.id;
 
+    // (2026-07-13) Populate CTU-DB ID review panel in user modal; was absent
+    renderAdminUserIdPanel(creating ? null : user);
     renderRelationList(creating ? null : user);
     loadManagedUserLocation(creating ? null : user).catch(() => { });
     updateManagedUserRoleFields(creating ? 'student' : roleKey, { creating });
     renderManagedUsers();
+}
+
+function getIdVerifyDisplay(user) {
+    const st = String(user?.idVerificationStatus || '').toLowerCase();
+    if (st === 'verified') return { key: 'verified', label: 'CTU Verified', cls: 'is-verified', needsReview: false };
+    if (st === 'rejected') return { key: 'rejected', label: 'ID Rejected', cls: 'is-rejected', needsReview: true };
+    if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
+        const ocrOk = Boolean(user?.idVerificationMeta?.ocrMatched || st === 'ocr_verified');
+        return {
+            key: 'pending_approval',
+            label: ocrOk ? 'OCR Matched · Pending' : 'Pending Approval',
+            cls: 'is-pending',
+            needsReview: true
+        };
+    }
+    return { key: 'unverified', label: 'Unverified', cls: '', needsReview: Boolean(user?.idCardImage) };
+}
+
+function renderAdminUserIdPanel(user) {
+    if (!userIdVerificationCard) return;
+    if (!user || getRoleKey(user) === 'admin') {
+        userIdVerificationCard.hidden = true;
+        return;
+    }
+    userIdVerificationCard.hidden = false;
+    const info = getIdVerifyDisplay(user);
+    const meta = user.idVerificationMeta || {};
+    const checks = meta.checks || {};
+    const isParent = getRoleKey(user) === 'guardian';
+
+    if (adminUserIdStatusPill) {
+        adminUserIdStatusPill.textContent = info.label;
+        adminUserIdStatusPill.className = `id-verify-pill ${info.cls}`;
+    }
+
+    if (adminUserIdSummary) {
+        if (!user.idCardImage && info.key === 'unverified') {
+            adminUserIdSummary.textContent = 'No CTU-DB university ID card submitted yet.';
+        } else if (isParent) {
+            const cId = meta.childStudentId || user.childStudentId || meta.submittedIdNumber || 'N/A';
+            const cName = meta.childName || user.childName || meta.submittedName || 'N/A';
+            adminUserIdSummary.textContent = `Parent uploaded child CTU-DB ID · Child: ${cName} (ID #${cId}) · OCR Match: ${Number(meta.matchScore || 0)}%`;
+        } else {
+            const sId = meta.submittedIdNumber || user.studentId || 'N/A';
+            const sName = meta.submittedName || user.name || 'N/A';
+            adminUserIdSummary.textContent = `Submitted Name: ${sName} · ID #${sId} · OCR Match: ${Number(meta.matchScore || 0)}%`;
+        }
+    }
+
+    if (adminUserIdChecks) {
+        if (meta && (meta.submittedAt || Object.keys(checks).length)) {
+            adminUserIdChecks.innerHTML = `
+                <span class="adm-id-check-pill ${checks.ctuBranding ? 'is-pass' : 'is-fail'}">${checks.ctuBranding ? 'CTU-DB Markings OK' : 'No CTU Markings'}</span>
+                <span class="adm-id-check-pill ${checks.idNumberMatch ? 'is-pass' : 'is-fail'}">${checks.idNumberMatch ? 'ID Number Match' : 'ID Mismatch'}</span>
+                <span class="adm-id-check-pill ${checks.nameMatch ? 'is-pass' : 'is-fail'}">${checks.nameMatch ? 'Name Match' : 'Name Mismatch'}</span>
+            `;
+        } else {
+            adminUserIdChecks.innerHTML = '';
+        }
+    }
+
+    if (adminUserIdPhotoImg) {
+        if (user.idCardImage) {
+            adminUserIdPhotoImg.src = user.idCardImage;
+            adminUserIdPhotoImg.hidden = false;
+        } else {
+            adminUserIdPhotoImg.src = '';
+            adminUserIdPhotoImg.hidden = true;
+        }
+    }
+
+    if (approveUserIdBtn) approveUserIdBtn.disabled = !user.id || info.key === 'verified';
+    if (rejectUserIdBtn) rejectUserIdBtn.disabled = !user.id;
 }
 
 function updateManagedUserRoleFields(roleValue = 'student', options = {}) {
@@ -1666,19 +1780,29 @@ function updateManagedUserRoleFields(roleValue = 'student', options = {}) {
 
 let currentManagementRoleFilter = 'all';
 
-// (2026-07-13) Filter directory by user and parent roles; was text search only
+// (2026-07-13) Filter directory by roles & ID review queue; was text search only
 function renderManagedUsers() {
     if (!managementUserList) return;
+    const reviewQueueUsers = cachedUsers.filter((u) => getRoleKey(u) !== 'admin' && getIdVerifyDisplay(u).needsReview);
+    const reviewCount = reviewQueueUsers.length;
+    if (idReviewQueueCount) idReviewQueueCount.textContent = String(reviewCount);
+    if (sidebarUsersReviewCounter) {
+        sidebarUsersReviewCounter.textContent = String(reviewCount);
+        sidebarUsersReviewCounter.style.display = reviewCount > 0 ? 'inline-flex' : 'none';
+    }
+
     const term = (managementUserSearch?.value || '').trim().toLowerCase();
     const users = cachedUsers.filter((user) => {
         if (getRoleKey(user) === 'admin') return false;
         const roleKey = getRoleKey(user);
+        if (currentManagementRoleFilter === 'id_review' && !getIdVerifyDisplay(user).needsReview) return false;
         if (currentManagementRoleFilter === 'student' && roleKey !== 'student') return false;
         if (currentManagementRoleFilter === 'guardian' && roleKey !== 'guardian') return false;
         if (currentManagementRoleFilter === 'staff' && roleKey !== 'staff') return false;
 
         const roleAliases = roleKey === 'guardian' ? 'guardian parent ' : (roleKey === 'student' ? 'student user ' : '');
-        const haystack = `${user.name || ''} ${user.email || ''} ${user.studentId || ''} ${roleKey} ${roleAliases}`.toLowerCase();
+        const idStatusLabel = getIdVerifyDisplay(user).label;
+        const haystack = `${user.name || ''} ${user.email || ''} ${user.studentId || ''} ${user.childStudentId || ''} ${idStatusLabel} ${roleKey} ${roleAliases}`.toLowerCase();
         return haystack.includes(term);
     });
 
@@ -1693,6 +1817,7 @@ function renderManagedUsers() {
     managementUserList.innerHTML = pagedUsers.map((user) => {
         const roleKey = getRoleKey(user);
         const relations = buildUserRelations(user);
+        const idInfo = getIdVerifyDisplay(user);
         const isMenuOpen = openUserActionMenuId === user.id;
         const relationLabel = roleKey === 'guardian'
             ? `${relations.length} child link${relations.length === 1 ? '' : 's'}`
@@ -1712,12 +1837,13 @@ function renderManagedUsers() {
                                 <div class="row-sub">${escapeHtml(relationLabel)}</div>
                             </div>
                         </div>
-                        <div>
+                        <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
                             <span class="role-pill ${roleKey}">${getRoleLabel(user)}</span>
+                            <span class="id-verify-pill ${idInfo.cls}">${escapeHtml(idInfo.label)}</span>
                         </div>
                         <div>
                             <div class="row-sub">${escapeHtml(user.email || 'No email saved')}</div>
-                            <div class="row-sub">${escapeHtml(user.studentId ? `ID: ${user.studentId}` : 'ID: N/A')}</div>
+                            <div class="row-sub">${escapeHtml(user.studentId ? `ID: ${user.studentId}` : (user.childStudentId ? `Child ID: ${user.childStudentId}` : 'ID: N/A'))}</div>
                         </div>
                         <div class="user-table-actions">
                             <button class="icon-ghost-btn" type="button" data-user-action-trigger="${escapeHtml(user.id)}" aria-label="More actions for ${escapeHtml(user.name || 'user')}">
@@ -1726,8 +1852,8 @@ function renderManagedUsers() {
                             ${isMenuOpen ? `
                                 <div class="row-action-menu">
                                     <button class="row-action-item" type="button" data-user-action="edit" data-user-id="${escapeHtml(user.id)}">
-                                        <span class="material-symbols-outlined">edit</span>
-                                        <span>Edit User</span>
+                                        <span class="material-symbols-outlined">verified_user</span>
+                                        <span>${idInfo.needsReview ? 'Review ID & Edit' : 'Edit User'}</span>
                                     </button>
                                     <button class="row-action-item delete" type="button" data-user-action="delete" data-user-id="${escapeHtml(user.id)}" data-user-name="${escapeHtml(user.name || 'this user')}">
                                         <span class="material-symbols-outlined">delete</span>
@@ -3420,7 +3546,28 @@ window._triggerAdminDashboardLoad = () => {
         }
 
         if (unsubscribeAdminNotifications) unsubscribeAdminNotifications();
-        unsubscribeAdminNotifications = subscribeToAccountNotifications(user.uid, renderAdminNotifications);
+        let _seenIdNotifIds = new Set();
+        let _notifBooted = false;
+        const handleAdminNotifUpdate = (items = []) => {
+            renderAdminNotifications(items);
+            const idReqs = (items || []).filter((n) => n?.type === 'id_verification_request' && !n?.isRead);
+            if (_notifBooted) {
+                idReqs.forEach((n) => {
+                    if (!_seenIdNotifIds.has(n.id)) {
+                        showToast('New CTU-DB Registration', n.message || 'New account awaiting ID verification.', 'info');
+                        loadAllData(true).catch(() => { });
+                    }
+                });
+            }
+            idReqs.forEach((n) => _seenIdNotifIds.add(n.id));
+            _notifBooted = true;
+        };
+        const unsubOwnNotifs = subscribeToAccountNotifications(user.uid, handleAdminNotifUpdate, user.email || 'admin@admin.com');
+        const unsubDeskNotifs = subscribeToAccountNotifications(ADMIN_ID, handleAdminNotifUpdate, 'admin@admin.com');
+        unsubscribeAdminNotifications = () => {
+            try { unsubOwnNotifs?.(); } catch (_) { }
+            try { unsubDeskNotifs?.(); } catch (_) { }
+        };
         // (2026-07-13) Start live SOS alarm watcher on admin auth; was missing
         startAdminSosWatcher();
     } catch (error) {
@@ -6393,6 +6540,9 @@ if (saveManagedUserBtn) {
             role,
             studentId: (role === 'student' || role === 'staff') ? studentId : ''
         };
+        if (isCreatingManagedUser) {
+            payload.idVerificationStatus = 'verified';
+        }
         if (password && password.length >= 8) {
             payload.password = password;
         }
@@ -6483,6 +6633,69 @@ if (deleteManagedUserBtn) {
         await window.handleDeleteUser(user.id, user.name || 'this user');
     });
 }
+
+// (2026-07-13) Handle Admin CTU-DB ID approve/reject & notif jump; was absent
+const handleAdminIdDecision = async (decision) => {
+    const user = getManagedUserById(selectedManagedUserId);
+    if (!user?.id) return;
+    let rejectNote = '';
+    if (decision === 'rejected') {
+        rejectNote = window.prompt('Enter reason for rejecting this CTU-DB ID (sent to user):', 'ID image unclear or details do not match a CTU-DB ID card.');
+        if (rejectNote === null) return;
+    }
+    const targetBtn = decision === 'verified' ? approveUserIdBtn : rejectUserIdBtn;
+    setModalButtonLoading(targetBtn, true, decision === 'verified' ? 'Approving...' : 'Rejecting...');
+    if (approveUserIdBtn) approveUserIdBtn.disabled = true;
+    if (rejectUserIdBtn) rejectUserIdBtn.disabled = true;
+    try {
+        const res = await reviewUserIdVerification(user.id, decision, rejectNote, user);
+        const updatedUser = {
+            ...user,
+            idVerificationStatus: res.idVerificationStatus,
+            idRejectionReason: res.idRejectionReason,
+            idVerifiedAt: res.idVerifiedAt
+        };
+        cachedUsers = dedupeUsersList((cachedUsers || []).map((u) =>
+            (String(u.id) === String(user.id) || String(u.uid || '') === String(user.id)) ? updatedUser : u
+        ));
+        renderAdminUserIdPanel(updatedUser);
+        renderManagedUsers();
+        renderAdminNotifications();
+        saveToLocalCache();
+        const emailNote = res?.emailResult?.sent
+            ? ` Email sent to ${res.emailResult.email}.`
+            : ' (No personal email on file or offline.)';
+        showToast(
+            decision === 'verified' ? 'CTU-DB Account Approved' : 'CTU-DB ID Rejected',
+            `${user.name || 'User'} marked as ${decision === 'verified' ? 'verified' : 'rejected'}.${emailNote}`,
+            decision === 'verified' ? 'success' : 'info'
+        );
+    } catch (err) {
+        showToast('Review failed', err?.message || 'Could not update ID verification status.', 'error');
+    } finally {
+        setModalButtonLoading(targetBtn, false);
+        renderAdminUserIdPanel(getManagedUserById(selectedManagedUserId));
+    }
+};
+
+approveUserIdBtn?.addEventListener('click', () => handleAdminIdDecision('verified'));
+rejectUserIdBtn?.addEventListener('click', () => handleAdminIdDecision('rejected'));
+
+window.openAdminIdReviewFromNotif = function (uid) {
+    setTab('users');
+    document.querySelectorAll('.user-filter-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.userFilter === 'id_review');
+    });
+    currentManagementRoleFilter = 'id_review';
+    renderManagedUsers();
+    if (uid) {
+        const target = getManagedUserById(uid);
+        if (target) {
+            setUserEditorState(target);
+            openUserEditorModal();
+        }
+    }
+};
 
 // (2026-07-13) Add mobile back button listener for thread list; was absent
 const btnMobileBack = document.getElementById('btnMobileBackToThreads');

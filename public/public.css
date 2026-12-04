@@ -4871,6 +4871,108 @@ body.page-role-selection {
             box-shadow: 0 0 0 4px rgba(90, 31, 224, 0.14) !important;
         }
 
+        /* (2026-07-13) Style CTU-DB ID card uploader and OCR badges; was absent */
+        :where(body.page-login) .ctu-id-upload-box {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1.5px dashed rgba(90, 31, 224, 0.34);
+            border-radius: 14px;
+            padding: 12px;
+        }
+        :where(body.page-login) .ctu-id-upload-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        :where(body.page-login) .ctu-id-action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(90, 31, 224, 0.22);
+            background: rgba(255, 255, 255, 0.92);
+            color: var(--primary);
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+        :where(body.page-login) .ctu-id-action-btn:hover {
+            background: var(--primary-soft);
+        }
+        :where(body.page-login) .ctu-id-action-btn .material-symbols-outlined {
+            font-size: 18px;
+        }
+        :where(body.page-login) .ctu-id-preview-wrap {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        :where(body.page-login) .ctu-id-preview-wrap[hidden] {
+            display: none;
+        }
+        :where(body.page-login) .ctu-id-preview-img {
+            width: 100%;
+            max-height: 150px;
+            object-fit: contain;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+        }
+        :where(body.page-login) .ctu-id-ocr-status {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-align: center;
+        }
+        :where(body.page-login) .ctu-id-ocr-status.is-match { color: #0f9b67; }
+        :where(body.page-login) .ctu-id-ocr-status.is-mismatch { color: #dc2626; }
+        :where(body.page-login) .ctu-id-check-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+        }
+        :where(body.page-login) .ctu-check-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+        :where(body.page-login) .ctu-check-pill.is-pass {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #a7f3d0;
+        }
+        :where(body.page-login) .ctu-check-pill.is-fail {
+            background: #fef2f2;
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+        :where(body.page-login) .ctu-verify-notice {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        :where(body.page-login) .ctu-verify-notice.is-error {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #b91c1c;
+        }
+        :where(body.page-login) .ctu-verify-signout-btn {
+            margin-top: 10px;
+        }
+
 /* (2026-07-13) Extracted inline styles for pub-login; was style attrs */
 .pub-login-u1 { position: relative; }
 .pub-login-u2 { background:none; border:none; color:var(--muted); padding:0; }

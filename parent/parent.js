@@ -1,11 +1,12 @@
 // (2026-07-13) Consolidated Parent JS (auth + dashboard); was 2 files
 import { Logger, UI, Permissions, Validation, Format, Storage, Network, Device } from '../js/utils.js';
 import { auth, db, firebaseConfig } from '../js/firebase-config.js';
-import { onAuthStateChanged, getAuth, signInWithEmailAndPassword, updatePassword, createUserWithEmailAndPassword, confirmPasswordReset } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+import { onAuthStateChanged, getAuth, signInWithEmailAndPassword, signOut, updatePassword, createUserWithEmailAndPassword, confirmPasswordReset } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { doc, onSnapshot, collection, query, where, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
-// (2026-07-13) Import real-time shared vault listener; was one-shot fetch only
-import { getUserProfile, getAcceptedLinksForGuardian, getAllLinksForGuardian, subscribeToGuardianLinks, getAllUsers, getStudentBootstrapProfile, subscribeToStudentLocation, subscribeToStudentAttendance, logAttendance, getAttendanceHistory, getGADPosts, getAllEmergencyPosts, readLocalEmergencyPosts, getUserEmergencyPosts, getGuardianSharedEmergencyPosts, subscribeToGuardianSharedEmergencyPosts, findStudentUidByStudentId, createGuardianLinkRequest, respondToGuardianLink, removeGuardianLink, updateGuardianLinkStudentId, toggleLikeGADPost, sendAccountNotification, subscribeToAccountNotifications, markAccountNotificationRead, sendChatMessage, subscribeToMessagesByThread, deleteChatMessage, markThreadMessagesSeen, subscribeToAdminPresence, updateUserPresence, sendGuardianLocationReminder, subscribeToCampusMapConfig, subscribeToStudentSOS, deleteCurrentUserAccount, findUserByEmail, syncGuardianLinksForGuardian, saveUserProfile, saveAdminUserPassword, getAdminUserPassword, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
+// (2026-07-13) Import CTU-DB ID verifier & approval helpers; was no ID verification
+import { getUserProfile, getAcceptedLinksForGuardian, getAllLinksForGuardian, subscribeToGuardianLinks, getAllUsers, getStudentBootstrapProfile, subscribeToStudentLocation, subscribeToStudentAttendance, logAttendance, getAttendanceHistory, getGADPosts, getAllEmergencyPosts, readLocalEmergencyPosts, getUserEmergencyPosts, getGuardianSharedEmergencyPosts, subscribeToGuardianSharedEmergencyPosts, findStudentUidByStudentId, createGuardianLinkRequest, respondToGuardianLink, removeGuardianLink, updateGuardianLinkStudentId, toggleLikeGADPost, sendAccountNotification, subscribeToAccountNotifications, markAccountNotificationRead, sendChatMessage, subscribeToMessagesByThread, deleteChatMessage, markThreadMessagesSeen, subscribeToAdminPresence, updateUserPresence, sendGuardianLocationReminder, subscribeToCampusMapConfig, subscribeToStudentSOS, deleteCurrentUserAccount, findUserByEmail, syncGuardianLinksForGuardian, saveUserProfile, saveAdminUserPassword, getAdminUserPassword, startUserPresenceHeartbeat, playMessagePing, submitUserIdVerification } from '../js/db.js';
 import { login, signUp, forgotPassword, getFriendlyAuthMessage } from '../js/auth.js';
+import { createCtuIdUploaderController, isAccountAdminApproved } from '../js/id-verification.js';
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import '../js/install-sw.js';
 // (2026-07-13) Import Messenger-style GAD popover & back button helper; was modal
@@ -17,7 +18,7 @@ window.switchParentMode = function(mode) {
     const dashShell = document.getElementById('parentDashboardShell');
     if (authSec) authSec.classList.toggle('is-hidden', mode !== 'auth');
     if (dashShell) dashShell.classList.toggle('is-hidden', mode !== 'dashboard');
-    ['guardianOtpModal', 'guardianTermsModal', 'guardianNotifDropdown'].forEach(id => {
+    ['guardianOtpModal', 'guardianTermsModal', 'parentIdVerifyModal', 'guardianNotifDropdown'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
     });
@@ -103,6 +104,152 @@ window.switchParentMode = function(mode) {
             button.disabled = isBusy;
         }
 
+        // (2026-07-13) Require Terms & Child CTU-DB ID before guardian login; was open
+        let termsAgreedForGuardianSignup = false;
+        let pendingParentVerifyContext = null;
+
+        const fullNameSignupEl = document.getElementById('fullNameSignup');
+        const parentChildIdSignupEl = document.getElementById('parentChildIdSignup');
+        const parentChildNameSignupEl = document.getElementById('parentChildNameSignup');
+        const parentIdVerifyModal = document.getElementById('parentIdVerifyModal');
+        const closeParentVerifyBtn = document.getElementById('closeParentVerifyBtn');
+        const parentIdVerifyForm = document.getElementById('parentIdVerifyForm');
+        const parentVerifyNotice = document.getElementById('parentVerifyNotice');
+        const modalParentChildIdInput = document.getElementById('modalParentChildIdInput');
+        const modalParentChildNameInput = document.getElementById('modalParentChildNameInput');
+        const parentVerifyErrorMsg = document.getElementById('parentVerifyErrorMsg');
+        const parentVerifySubmitBtn = document.getElementById('parentVerifySubmitBtn');
+
+        [parentChildIdSignupEl, modalParentChildIdInput].forEach((inp) => {
+            inp?.addEventListener('input', () => {
+                inp.value = inp.value.replace(/\D/g, '').slice(0, 7);
+            });
+        });
+
+        const parentIdUploader = createCtuIdUploaderController({
+            uploadBtn: document.getElementById('parentUploadIdBtn'),
+            captureBtn: document.getElementById('parentCaptureIdBtn'),
+            fileInput: document.getElementById('parentChildIdInput'),
+            cameraInput: document.getElementById('parentChildCameraInput'),
+            previewWrap: document.getElementById('parentIdPreviewWrap'),
+            previewImg: document.getElementById('parentIdPreviewImg'),
+            statusEl: document.getElementById('parentIdOcrStatus'),
+            checkCtuEl: document.getElementById('parentCheckCtu'),
+            checkIdEl: document.getElementById('parentCheckId'),
+            checkNameEl: document.getElementById('parentCheckName'),
+            getIdNumber: () => parentChildIdSignupEl?.value?.trim() || '',
+            getFullName: () => parentChildNameSignupEl?.value?.trim() || '',
+            getRole: () => 'student',
+            missingImageMessage: "Please upload or capture your daughter/son's CTU-DB ID card."
+        });
+        parentChildIdSignupEl?.addEventListener('input', () => parentIdUploader.refreshLiveMatch());
+        parentChildNameSignupEl?.addEventListener('input', () => parentIdUploader.refreshLiveMatch());
+
+        const modalParentIdUploader = createCtuIdUploaderController({
+            uploadBtn: document.getElementById('modalParentUploadBtn'),
+            captureBtn: document.getElementById('modalParentCaptureBtn'),
+            fileInput: document.getElementById('modalParentIdInput'),
+            cameraInput: document.getElementById('modalParentCameraInput'),
+            previewWrap: document.getElementById('modalParentPreviewWrap'),
+            previewImg: document.getElementById('modalParentPreviewImg'),
+            statusEl: document.getElementById('modalParentOcrStatus'),
+            checkCtuEl: document.getElementById('modalParentCheckCtu'),
+            checkIdEl: document.getElementById('modalParentCheckId'),
+            checkNameEl: document.getElementById('modalParentCheckName'),
+            getIdNumber: () => modalParentChildIdInput?.value?.trim() || '',
+            getFullName: () => modalParentChildNameInput?.value?.trim() || '',
+            getRole: () => 'student',
+            missingImageMessage: "Please upload or capture your daughter/son's CTU-DB ID card."
+        });
+        modalParentChildIdInput?.addEventListener('input', () => modalParentIdUploader.refreshLiveMatch());
+        modalParentChildNameInput?.addEventListener('input', () => modalParentIdUploader.refreshLiveMatch());
+
+        const signOutPendingParent = async () => {
+            localStorage.removeItem('securo_session_token');
+            sessionStorage.removeItem('securo_authenticated');
+            sessionStorage.removeItem('securo_just_registered');
+            sessionStorage.removeItem('securo_signup_in_progress');
+            try { await signOut(auth); } catch (_) { }
+        };
+
+        const openParentIdVerifyModal = (ctx = {}) => {
+            pendingParentVerifyContext = ctx;
+            modalParentIdUploader.reset();
+            if (parentVerifyErrorMsg) parentVerifyErrorMsg.textContent = '';
+            if (modalParentChildIdInput) modalParentChildIdInput.value = String(ctx.childStudentId || '').replace(/\D/g, '').slice(0, 7);
+            if (modalParentChildNameInput) modalParentChildNameInput.value = String(ctx.childName || '');
+            if (parentVerifyNotice) {
+                const st = String(ctx.idVerificationStatus || '').toLowerCase();
+                if (st === 'rejected') {
+                    parentVerifyNotice.classList.add('is-error');
+                    parentVerifyNotice.textContent = `Previous ID rejected: ${ctx.idRejectionReason || 'Details did not match your child CTU-DB ID.'} Please upload a valid CTU-DB ID.`;
+                } else {
+                    parentVerifyNotice.classList.remove('is-error');
+                    parentVerifyNotice.textContent = "Upload your daughter/son's CTU-DB ID card for Admin approval before entering the Guardian portal.";
+                }
+            }
+            if (parentIdVerifyModal) parentIdVerifyModal.style.display = 'flex';
+        };
+        window._openParentIdVerifyModal = openParentIdVerifyModal;
+
+        const closeParentVerifyModal = async () => {
+            if (parentIdVerifyModal) parentIdVerifyModal.style.display = 'none';
+            await signOutPendingParent();
+        };
+        closeParentVerifyBtn?.addEventListener('click', closeParentVerifyModal);
+
+        parentIdVerifyForm?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (parentVerifyErrorMsg) parentVerifyErrorMsg.textContent = '';
+            const uid = pendingParentVerifyContext?.uid || auth.currentUser?.uid;
+            const childId = modalParentChildIdInput?.value?.trim() || '';
+            const childName = modalParentChildNameInput?.value?.trim() || '';
+            if (!/^\d{7}$/.test(childId)) {
+                if (parentVerifyErrorMsg) parentVerifyErrorMsg.textContent = "Please enter your daughter/son's valid 7-digit ID number.";
+                return;
+            }
+            if (childName.split(/\s+/).filter(Boolean).length < 2) {
+                if (parentVerifyErrorMsg) parentVerifyErrorMsg.textContent = "Please enter your daughter/son's full name as printed on their ID.";
+                return;
+            }
+            if (!uid) {
+                if (parentVerifyErrorMsg) parentVerifyErrorMsg.textContent = 'Session expired. Please sign in again.';
+                return;
+            }
+            setButtonBusy(parentVerifySubmitBtn, true);
+            try {
+                const scan = await modalParentIdUploader.ensureVerifiedOnSubmit();
+                await submitUserIdVerification(uid, {
+                    idCardImage: scan.compressedImage,
+                    ocrMatched: Boolean(scan.passed),
+                    matchScore: scan.matchScore,
+                    checks: scan.checks,
+                    detectedIds: scan.detectedIds,
+                    ocrSnippet: scan.ocrSnippet,
+                    ocrAvailable: scan.ocrAvailable,
+                    submittedIdNumber: childId,
+                    submittedName: childName,
+                    accountName: pendingParentVerifyContext?.name || '',
+                    submittedRole: 'guardian',
+                    childStudentId: childId,
+                    childName
+                });
+                if (parentIdVerifyModal) parentIdVerifyModal.style.display = 'none';
+                await signOutPendingParent();
+                setMode('login');
+                const emailTarget = pendingParentVerifyContext?.email || 'your registered email';
+                const pendingText = `Your daughter/son's CTU-DB ID has been submitted for Admin approval. Once verified, an email will be sent to ${emailTarget} so you can log in.`;
+                if (errorMsg) errorMsg.textContent = pendingText;
+                showToast('Submitted for Admin Approval', pendingText, 'info');
+            } catch (err) {
+                const msg = err?.message || 'Could not verify the CTU-DB ID card.';
+                if (parentVerifyErrorMsg) parentVerifyErrorMsg.textContent = msg;
+                showToast('Verification failed', msg, 'error');
+            } finally {
+                setButtonBusy(parentVerifySubmitBtn, false);
+            }
+        });
+
         const setMode = (mode) => {
             isLoginMode = mode === 'login';
             loginTab.classList.toggle('active', isLoginMode);
@@ -110,33 +257,52 @@ window.switchParentMode = function(mode) {
 
             document.querySelectorAll('.signup-only').forEach((el) => {
                 el.style.display = isLoginMode ? 'none' : 'block';
-                const field = el.querySelector('input');
-                if (field) {
+                el.querySelectorAll('input:not([data-skip-required])').forEach((field) => {
                     if (isLoginMode) field.removeAttribute('required');
                     else field.setAttribute('required', 'required');
-                }
+                });
             });
             document.querySelectorAll('.login-only').forEach((el) => {
                 el.style.display = isLoginMode ? 'block' : 'none';
             });
 
             emailInput.setAttribute('required', 'required');
-            btnText.textContent = isLoginMode ? 'Enter Guardian Hub' : 'Create Guardian Account';
+            btnText.textContent = isLoginMode ? 'Enter Guardian Hub' : 'Submit Guardian Registration';
             errorMsg.textContent = '';
             // (2026-07-13) Blank register inputs on switch; was persistent inputs
             if (!isLoginMode) {
-                const fn = document.getElementById('fullNameSignup');
-                if (fn) fn.value = '';
+                if (fullNameSignupEl) fullNameSignupEl.value = '';
+                if (parentChildIdSignupEl) parentChildIdSignupEl.value = '';
+                if (parentChildNameSignupEl) parentChildNameSignupEl.value = '';
                 if (emailInput) emailInput.value = '';
                 const pwd = document.getElementById('passwordInput');
                 if (pwd) pwd.value = '';
                 const cpwd = document.getElementById('confirmPasswordSignup');
                 if (cpwd) cpwd.value = '';
+                parentIdUploader.reset();
             }
         };
 
-        loginTab.addEventListener('click', () => setMode('login'));
-        signupTab.addEventListener('click', () => setMode('signup'));
+        const openGuardianTermsBeforeRegister = () => {
+            if (termsAgreedForGuardianSignup) {
+                setMode('signup');
+                return;
+            }
+            const guardianTermsModal = document.getElementById('guardianTermsModal');
+            if (guardianTermsModal) {
+                const box = document.getElementById('guardianTermsScrollBox');
+                if (box) box.scrollTop = 0;
+                guardianTermsModal.style.display = 'flex';
+            } else {
+                setMode('signup');
+            }
+        };
+
+        loginTab.addEventListener('click', () => {
+            termsAgreedForGuardianSignup = false;
+            setMode('login');
+        });
+        signupTab.addEventListener('click', () => openGuardianTermsBeforeRegister());
 
         // (2026-07-13) Password reset link modal handler; was 3-step OTP flow
         const openOtpModalBtn = document.getElementById('openOtpModalBtn');
@@ -274,9 +440,39 @@ window.switchParentMode = function(mode) {
                     if (!email || !password) {
                         throw new Error('Please enter your guardian email and password.');
                     }
-                    // (2026-07-13) Pass guardian role and sanitize email on login; was omitted
-                    const loggedInUser = await login(email, password, 'guardian');
-                    // (2026-07-13) Cache guardian role on login; was missing role key
+                    sessionStorage.setItem('securo_login_in_progress', '1');
+                    let loggedInUser;
+                    try {
+                        loggedInUser = await login(email, password, 'guardian');
+                    } catch (loginErr) {
+                        sessionStorage.removeItem('securo_login_in_progress');
+                        throw loginErr;
+                    }
+                    const profile = await getUserProfile(loggedInUser.uid).catch(() => null);
+                    if (!isAccountAdminApproved(profile)) {
+                        sessionStorage.removeItem('securo_login_in_progress');
+                        setButtonBusy(submitBtn, false);
+                        const st = String(profile?.idVerificationStatus || '').toLowerCase();
+                        if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
+                            await signOutPendingParent();
+                            const waitMsg = `Your guardian account is awaiting Admin approval of your daughter/son's CTU-DB ID. Once verified, you will receive an email at ${email} and can log in.`;
+                            errorMsg.textContent = waitMsg;
+                            showToast('Pending Admin Approval', waitMsg, 'info');
+                            return;
+                        }
+                        openParentIdVerifyModal({
+                            uid: loggedInUser.uid,
+                            email,
+                            name: profile?.name || '',
+                            childStudentId: profile?.childStudentId || profile?.idVerificationMeta?.childStudentId || '',
+                            childName: profile?.childName || profile?.idVerificationMeta?.childName || '',
+                            idVerificationStatus: st || 'unverified',
+                            idRejectionReason: profile?.idRejectionReason || ''
+                        });
+                        return;
+                    }
+
+                    sessionStorage.removeItem('securo_login_in_progress');
                     if (loggedInUser?.uid) {
                         localStorage.setItem('securo_session_token', loggedInUser.uid);
                     }
@@ -286,8 +482,26 @@ window.switchParentMode = function(mode) {
                     return;
                 }
 
-                // (2026-07-13) Remove full name check during guardian signup; moved to onboarding
+                if (!termsAgreedForGuardianSignup) {
+                    setButtonBusy(submitBtn, false);
+                    openGuardianTermsBeforeRegister();
+                    return;
+                }
+
+                const parentFullName = fullNameSignupEl?.value?.trim() || '';
+                const childId = parentChildIdSignupEl?.value?.trim() || '';
+                const childName = parentChildNameSignupEl?.value?.trim() || '';
                 const confirmPassword = document.getElementById('confirmPasswordSignup').value;
+
+                if (parentFullName.split(/\s+/).filter(Boolean).length < 2) {
+                    throw new Error('Please enter your full name (First and Last Name).');
+                }
+                if (!/^\d{7}$/.test(childId)) {
+                    throw new Error("Please enter your daughter/son's valid 7-digit CTU-DB Student ID.");
+                }
+                if (childName.split(/\s+/).filter(Boolean).length < 2) {
+                    throw new Error("Please enter your daughter/son's full name as printed on their CTU-DB ID.");
+                }
                 if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
                     throw new Error('Please enter a valid email address.');
                 }
@@ -310,11 +524,55 @@ window.switchParentMode = function(mode) {
                     throw new Error('That guardian email is already registered. Please sign in.');
                 }
 
+                // Scan and verify daughter/son's CTU-DB ID card before account creation
+                const idScanResult = await parentIdUploader.ensureVerifiedOnSubmit();
+
+                sessionStorage.setItem('securo_signup_in_progress', '1');
+                const user = await signUp(email, password);
+                await saveUserProfile(user.uid, {
+                    name: parentFullName,
+                    email,
+                    recoveryEmail: email,
+                    role: 'guardian',
+                    childStudentId: childId,
+                    childName,
+                    onboardingCompleted: true,
+                    createdAt: new Date().toISOString()
+                });
+                await submitUserIdVerification(user.uid, {
+                    idCardImage: idScanResult.compressedImage,
+                    ocrMatched: Boolean(idScanResult.passed),
+                    matchScore: idScanResult.matchScore,
+                    checks: idScanResult.checks,
+                    detectedIds: idScanResult.detectedIds,
+                    ocrSnippet: idScanResult.ocrSnippet,
+                    ocrAvailable: idScanResult.ocrAvailable,
+                    submittedIdNumber: childId,
+                    submittedName: childName,
+                    accountName: parentFullName,
+                    submittedRole: 'guardian',
+                    childStudentId: childId,
+                    childName
+                });
+                await saveAdminUserPassword(user.uid, email, password);
+
+                try {
+                    const raw = localStorage.getItem('securo_user_directory');
+                    const dir = raw ? JSON.parse(raw) : {};
+                    dir[user.uid] = { ...(dir[user.uid] || {}), name: parentFullName, email, role: 'guardian', childStudentId: childId, childName, idVerificationStatus: 'pending_approval', updatedAt: new Date().toISOString() };
+                    localStorage.setItem('securo_user_directory', JSON.stringify(dir));
+                } catch (_) {}
+
+                await signOutPendingParent();
+                termsAgreedForGuardianSignup = false;
+                setMode('login');
                 setButtonBusy(submitBtn, false);
-                // (2026-07-13) Open terms modal on register; was direct submit signup
-                const guardianTermsModal = document.getElementById('guardianTermsModal');
-                if (guardianTermsModal) guardianTermsModal.style.display = 'flex';
+
+                const approvalMsg = `Registration submitted! Your daughter/son's CTU-DB ID is awaiting Admin approval. Once verified, an email will be sent to ${email} so you can log in with your credentials.`;
+                errorMsg.textContent = approvalMsg;
+                showToast('Waiting for Admin Approval', approvalMsg, 'success');
             } catch (error) {
+                sessionStorage.removeItem('securo_signup_in_progress');
                 const message = getFriendlyAuthMessage(error, isLoginMode ? 'login' : 'signup', 'guardian');
                 errorMsg.textContent = message;
                 showToast(isLoginMode ? 'Login failed' : 'Registration failed', message, 'error');
@@ -322,7 +580,7 @@ window.switchParentMode = function(mode) {
             }
         });
 
-        // (2026-07-13) Register guardian on Terms agree; prev: direct form signup
+        // (2026-07-13) Terms modal gates entry to Guardian Register form; was post-submit
         const guardianTermsModal = document.getElementById('guardianTermsModal');
         const declineGuardianTermsBtn = document.getElementById('declineGuardianTermsBtn');
         const agreeGuardianTermsBtn = document.getElementById('agreeGuardianTermsBtn');
@@ -334,7 +592,9 @@ window.switchParentMode = function(mode) {
 
         // (2026-07-13) Show decline terms error; was silent modal dismissal
         const handleGuardianTermsDecline = () => {
+            termsAgreedForGuardianSignup = false;
             closeGuardianTerms();
+            setMode('login');
             const declineMsg = "Can't proceed without agreeing to the terms and conditions.";
             errorMsg.textContent = declineMsg;
             showToast("Terms Required", declineMsg, "error");
@@ -349,53 +609,10 @@ window.switchParentMode = function(mode) {
         }
 
         if (agreeGuardianTermsBtn) {
-            agreeGuardianTermsBtn.addEventListener('click', async () => {
-                setButtonBusy(agreeGuardianTermsBtn, true);
-                try {
-                    // (2026-07-13) Register guardian without name; prompt simple onboarding next
-                    const email = emailInput.value.trim();
-                    const password = document.getElementById('passwordInput').value;
-                    const confirmPassword = document.getElementById('confirmPasswordSignup').value;
-
-                    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Please enter a valid email address.');
-                    if (password.length < 8) throw new Error('Password must be at least 8 characters.');
-                    if (password !== confirmPassword) throw new Error('Passwords do not match.');
-
-                    const user = await signUp(email, password);
-                    await saveUserProfile(user.uid, {
-                        name: '',
-                        email,
-                        role: 'guardian',
-                        onboardingCompleted: false
-                    });
-                    // (2026-07-13) Save admin password on register; was profile only save
-                    await saveAdminUserPassword(user.uid, email, password);
-                    // (2026-07-13) Cache guardian role on signup; was missing role key
-                    localStorage.setItem('securo_session_token', user.uid);
-                    localStorage.setItem('securo_user_role', 'guardian');
-                    sessionStorage.setItem('securo_authenticated', '1');
-                    sessionStorage.setItem('securo_just_registered', '1');
-
-                    try {
-                        const raw = localStorage.getItem('securo_user_directory');
-                        const dir = raw ? JSON.parse(raw) : {};
-                        dir[user.uid] = { ...(dir[user.uid] || {}), name: '', email, role: 'guardian', onboardingCompleted: false, updatedAt: new Date().toISOString() };
-                        localStorage.setItem('securo_user_directory', JSON.stringify(dir));
-                    } catch (_) {}
-
-                    closeGuardianTerms();
-                    showToast('Account created', 'Your guardian account is ready. Add your child’s Student ID next in the dashboard.', 'success');
-                    setTimeout(() => {
-                        window.history.replaceState({}, '', 'parent.html'); window.switchParentMode('dashboard'); if (auth.currentUser) { window.location.reload(); }
-                    }, 1200);
-                } catch (error) {
-                    const message = getFriendlyAuthMessage(error, 'signup', 'guardian');
-                    errorMsg.textContent = message;
-                    showToast('Registration failed', message, 'error');
-                    closeGuardianTerms();
-                } finally {
-                    setButtonBusy(agreeGuardianTermsBtn, false);
-                }
+            agreeGuardianTermsBtn.addEventListener('click', () => {
+                termsAgreedForGuardianSignup = true;
+                closeGuardianTerms();
+                setMode('signup');
             });
         }
         // (2026-07-13) Auto-open password reset modal from email link; was unhandled
@@ -3715,10 +3932,38 @@ window.switchParentMode = function(mode) {
             } catch (_) { }
         };
 
-        onAuthStateChanged(auth, (user) => {
+        // (2026-07-13) Gate guardian dashboard on Admin ID approval; was immediate entry
+        onAuthStateChanged(auth, async (user) => {
             const reqView = new URLSearchParams(window.location.search).get('view');
-            // (2026-07-13) Broadcast live guardian presence heartbeat; was partial
             if (user) {
+                if (sessionStorage.getItem('securo_signup_in_progress') === '1' || sessionStorage.getItem('securo_login_in_progress') === '1') {
+                    return;
+                }
+                const profile = await getUserProfile(user.uid).catch(() => null);
+                if (!isAccountAdminApproved(profile)) {
+                    window.switchParentMode('auth');
+                    const st = String(profile?.idVerificationStatus || '').toLowerCase();
+                    if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
+                        try { await signOut(auth); } catch (_) { }
+                        const errEl = document.getElementById('errorMsg');
+                        if (errEl) {
+                            errEl.textContent = "Your account is awaiting Admin verification of your daughter/son's CTU-DB ID. You will receive an email once approved.";
+                        }
+                        return;
+                    }
+                    if (typeof window._openParentIdVerifyModal === 'function') {
+                        window._openParentIdVerifyModal({
+                            uid: user.uid,
+                            email: profile?.email || user.email || '',
+                            name: profile?.name || '',
+                            childStudentId: profile?.childStudentId || profile?.idVerificationMeta?.childStudentId || '',
+                            childName: profile?.childName || profile?.idVerificationMeta?.childName || '',
+                            idVerificationStatus: st || 'unverified',
+                            idRejectionReason: profile?.idRejectionReason || ''
+                        });
+                    }
+                    return;
+                }
                 if (reqView === 'auth') {
                     try { window.history.replaceState({ securoLocked: true }, '', 'parent.html'); } catch (_) { }
                 }

@@ -56,6 +56,43 @@
                 </div>
             </div>
 
+            <!-- (2026-07-13) Require full name & CTU-DB ID card upload on signup; was ID only -->
+            <div class="form-group signup-only">
+                <label class="form-label">Full Name (As Printed on CTU-DB ID)</label>
+                <div class="input-wrapper">
+                    <span class="material-symbols-outlined input-icon">person</span>
+                    <input type="text" id="signupFullName" placeholder="e.g. Juan Dela Cruz" autocomplete="name">
+                </div>
+            </div>
+
+            <div class="form-group signup-only" id="signupIdCardGroup">
+                <label class="form-label">CTU-Daanbantayan University ID Card</label>
+                <!-- Upload and preview card for CTU-DB ID verification -->
+                <div class="ctu-id-upload-box" id="signupIdUploadBox">
+                    <input type="file" id="signupIdCardInput" accept="image/*" data-skip-required="true" hidden>
+                    <input type="file" id="signupIdCameraInput" accept="image/*" capture="environment" data-skip-required="true" hidden>
+                    <div class="ctu-id-upload-actions">
+                        <button type="button" class="ctu-id-action-btn" id="signupUploadIdBtn">
+                            <span class="material-symbols-outlined">upload_file</span>
+                            <span>Upload CTU-DB ID</span>
+                        </button>
+                        <button type="button" class="ctu-id-action-btn" id="signupCaptureIdBtn">
+                            <span class="material-symbols-outlined">photo_camera</span>
+                            <span>Capture ID</span>
+                        </button>
+                    </div>
+                    <div class="ctu-id-preview-wrap" id="signupIdPreviewWrap" hidden>
+                        <img id="signupIdPreviewImg" src="" alt="CTU-DB ID Preview" class="ctu-id-preview-img">
+                        <div class="ctu-id-ocr-status" id="signupIdOcrStatus">Ready to scan CTU-DB ID...</div>
+                        <div class="ctu-id-check-list" id="signupIdCheckList">
+                            <span class="ctu-check-pill" id="signupCheckCtu">CTU-DB Markings</span>
+                            <span class="ctu-check-pill" id="signupCheckId">7-Digit ID Match</span>
+                            <span class="ctu-check-pill" id="signupCheckName">Full Name Match</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- (2026-07-13) General required email placeholder on signup; was OTP only -->
             <div class="form-group signup-only">
                 <label class="form-label">Email Address</label>
@@ -302,6 +339,77 @@
                 <span>Save and Continue</span>
                 <span class="material-symbols-outlined">check_circle</span>
             </button>
+        </div>
+    </div>
+
+    <!-- (2026-07-13) Add CTU-DB ID verification modal for unverified logins; was open -->
+    <div id="ctuIdVerifyModal" class="onboarding-modal-backdrop">
+        <div class="onboarding-modal-card">
+            <div class="onboarding-header">
+                <div class="onboarding-badge-icon">
+                    <span class="material-symbols-outlined pub-login-u23">verified_user</span>
+                </div>
+                <h3 class="onboarding-title">CTU-DB ID Verification</h3>
+                <p class="onboarding-subtitle" id="ctuVerifySubtitle">Verify your CTU-Daanbantayan issued ID card to unlock exclusive campus access.</p>
+            </div>
+
+            <div class="ctu-verify-notice" id="ctuVerifyNotice" hidden></div>
+
+            <form id="ctuIdVerifyForm" class="onboarding-fields-form">
+                <div class="form-group pub-login-u12">
+                    <label class="form-label" id="ctuVerifyIdLabel">7-Digit University ID Number</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">badge</span>
+                        <input type="text" id="ctuVerifyIdInput" maxlength="7" pattern="\d*" inputmode="numeric" required>
+                    </div>
+                </div>
+
+                <div class="form-group pub-login-u12">
+                    <label class="form-label">Full Name (As Printed on CTU-DB ID)</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">person</span>
+                        <input type="text" id="ctuVerifyFullNameInput" placeholder="e.g. Juan Dela Cruz" required>
+                    </div>
+                </div>
+
+                <div class="form-group pub-login-u12">
+                    <label class="form-label">Upload or Capture CTU-DB ID Card</label>
+                    <!-- Existing user CTU-DB ID upload card -->
+                    <div class="ctu-id-upload-box">
+                        <input type="file" id="modalIdCardInput" accept="image/*" hidden>
+                        <input type="file" id="modalIdCameraInput" accept="image/*" capture="environment" hidden>
+                        <div class="ctu-id-upload-actions">
+                            <button type="button" class="ctu-id-action-btn" id="modalUploadIdBtn">
+                                <span class="material-symbols-outlined">upload_file</span>
+                                <span>Upload CTU-DB ID</span>
+                            </button>
+                            <button type="button" class="ctu-id-action-btn" id="modalCaptureIdBtn">
+                                <span class="material-symbols-outlined">photo_camera</span>
+                                <span>Capture ID</span>
+                            </button>
+                        </div>
+                        <div class="ctu-id-preview-wrap" id="modalIdPreviewWrap" hidden>
+                            <img id="modalIdPreviewImg" src="" alt="CTU-DB ID Preview" class="ctu-id-preview-img">
+                            <div class="ctu-id-ocr-status" id="modalIdOcrStatus">Ready to scan CTU-DB ID...</div>
+                            <div class="ctu-id-check-list">
+                                <span class="ctu-check-pill" id="modalCheckCtu">CTU-DB Markings</span>
+                                <span class="ctu-check-pill" id="modalCheckId">7-Digit ID Match</span>
+                                <span class="ctu-check-pill" id="modalCheckName">Full Name Match</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ctuVerifyErrorMsg" class="error-msg pub-login-u21"></div>
+
+                <button type="submit" class="btn-action pub-login-u22" id="ctuVerifySubmitBtn">
+                    <span id="ctuVerifySubmitText">Verify CTU-DB ID &amp; Continue</span>
+                    <span class="material-symbols-outlined">verified</span>
+                </button>
+                <button type="button" class="pub-login-u30 ctu-verify-signout-btn" id="ctuVerifySignOutBtn">
+                    Sign Out / Switch Account
+                </button>
+            </form>
         </div>
     </div>
 

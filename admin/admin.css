@@ -2356,6 +2356,71 @@ body {
     border-color: #dc2626 !important;
 }
 
+/* (2026-07-13) Style Admin ID review queue filter, pills, & modal; was absent */
+.user-filter-btn[data-user-filter="id_review"]:hover,
+.user-filter-btn[data-user-filter="id_review"].active {
+    background: #d97706 !important;
+    color: #ffffff !important;
+    border-color: #d97706 !important;
+}
+
+.id-verify-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+.id-verify-pill.is-verified { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.id-verify-pill.is-pending { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.id-verify-pill.is-rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+.adm-id-review-card[hidden] { display: none; }
+.adm-id-review-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+.adm-id-checks-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 10px;
+}
+.adm-id-check-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+}
+.adm-id-check-pill.is-pass { background: #ecfdf5; color: #047857; }
+.adm-id-check-pill.is-fail { background: #fef2f2; color: #b91c1c; }
+.adm-id-photo-preview {
+    width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    margin-bottom: 10px;
+}
+.adm-id-photo-preview[hidden] { display: none; }
+.adm-id-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .messages-canned-bar {
     padding: 8px 18px;
     background: #f8fafc;

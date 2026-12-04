@@ -2314,3 +2314,87 @@
 .gad-msg-del-btn:hover,
 .gad-msg-del-btn.menu-open { color: #1e293b; background: rgba(15, 23, 42, 0.08); }
 .gad-msg-del-btn .material-symbols-outlined { font-size: 18px; }
+
+/* (2026-07-13) Style parent child CTU-DB ID card uploader; was absent */
+.ctu-id-upload-box {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1.5px dashed rgba(225, 29, 72, 0.35);
+    border-radius: 14px;
+    padding: 12px;
+}
+.ctu-id-upload-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.ctu-id-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(225, 29, 72, 0.24);
+    background: #ffffff;
+    color: #e11d48;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.ctu-id-action-btn:hover { background: #fff1f2; }
+.ctu-id-action-btn .material-symbols-outlined { font-size: 18px; }
+.ctu-id-preview-wrap {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ctu-id-preview-wrap[hidden] { display: none; }
+.ctu-id-preview-img {
+    width: 100%;
+    max-height: 150px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.ctu-id-ocr-status {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: center;
+}
+.ctu-id-ocr-status.is-match { color: #0f9b67; }
+.ctu-id-ocr-status.is-mismatch { color: #dc2626; }
+.ctu-id-check-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+}
+.ctu-check-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+}
+.ctu-check-pill.is-pass { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.ctu-check-pill.is-fail { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.ctu-verify-notice {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+.ctu-verify-notice.is-error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}

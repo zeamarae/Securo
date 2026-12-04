@@ -26,7 +26,58 @@
                 </div>
             </div>
 
-            <!-- (2026-07-13) Remove full name from guardian signup; moved to post-login onboarding -->
+            <!-- (2026-07-13) Add parent & child details plus CTU-DB ID upload; was email only -->
+            <div class="form-group signup-only">
+                <label class="form-label">Parent / Guardian Full Name</label>
+                <div class="input-wrapper">
+                    <span class="material-symbols-outlined input-icon">person</span>
+                    <input type="text" id="fullNameSignup" placeholder="e.g. Maria Dela Cruz" autocomplete="name">
+                </div>
+            </div>
+
+            <div class="form-group signup-only">
+                <label class="form-label">Daughter / Son's 7-Digit CTU-DB ID</label>
+                <div class="input-wrapper">
+                    <span class="material-symbols-outlined input-icon">badge</span>
+                    <input type="text" id="parentChildIdSignup" placeholder="Enter child's 7-digit ID" maxlength="7" pattern="\d*" inputmode="numeric" autocomplete="off">
+                </div>
+            </div>
+
+            <div class="form-group signup-only">
+                <label class="form-label">Daughter / Son's Full Name (On CTU-DB ID)</label>
+                <div class="input-wrapper">
+                    <span class="material-symbols-outlined input-icon">school</span>
+                    <input type="text" id="parentChildNameSignup" placeholder="e.g. Juan Dela Cruz" autocomplete="off">
+                </div>
+            </div>
+
+            <div class="form-group signup-only" id="parentChildIdCardGroup">
+                <label class="form-label">Upload Daughter / Son's CTU-DB ID Card</label>
+                <!-- Child CTU-DB ID card uploader -->
+                <div class="ctu-id-upload-box" id="parentChildIdUploadBox">
+                    <input type="file" id="parentChildIdInput" accept="image/*" data-skip-required="true" hidden>
+                    <input type="file" id="parentChildCameraInput" accept="image/*" capture="environment" data-skip-required="true" hidden>
+                    <div class="ctu-id-upload-actions">
+                        <button type="button" class="ctu-id-action-btn" id="parentUploadIdBtn">
+                            <span class="material-symbols-outlined">upload_file</span>
+                            <span>Upload Child's ID</span>
+                        </button>
+                        <button type="button" class="ctu-id-action-btn" id="parentCaptureIdBtn">
+                            <span class="material-symbols-outlined">photo_camera</span>
+                            <span>Capture ID</span>
+                        </button>
+                    </div>
+                    <div class="ctu-id-preview-wrap" id="parentIdPreviewWrap" hidden>
+                        <img id="parentIdPreviewImg" src="" alt="Child CTU-DB ID Preview" class="ctu-id-preview-img">
+                        <div class="ctu-id-ocr-status" id="parentIdOcrStatus">Ready to scan CTU-DB ID...</div>
+                        <div class="ctu-id-check-list">
+                            <span class="ctu-check-pill" id="parentCheckCtu">CTU-DB Markings</span>
+                            <span class="ctu-check-pill" id="parentCheckId">Child ID Match</span>
+                            <span class="ctu-check-pill" id="parentCheckName">Child Name Match</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <div class="form-group">
                 <label class="form-label">Password</label>
@@ -59,7 +110,7 @@
 
             <div id="errorMsg" class="error-msg"></div>
             <div class="signup-only par-u4">
-                You will enter your child’s Student ID after registration inside the guardian dashboard.
+                Your child's CTU-DB ID will be verified by the Admin. Once approved, you will receive an email so you can log in.
             </div>
 
             <button type="submit" class="btn-action" id="submitBtn">
@@ -180,6 +231,74 @@
                     </button>
                 </form>
             </div>
+        </div>
+    </div>
+
+    <!-- (2026-07-13) Add child CTU-DB ID modal for unverified parents; was absent -->
+    <div id="parentIdVerifyModal" class="otp-modal-backdrop par-u6">
+        <div class="otp-modal-card">
+            <div class="otp-modal-header">
+                <div class="par-u7">
+                    <div class="otp-icon-bubble">
+                        <span class="material-symbols-outlined">verified_user</span>
+                    </div>
+                    <div>
+                        <h3 class="par-u8">Verify Child's CTU-DB ID</h3>
+                        <p class="par-u9">Admin Approval Required</p>
+                    </div>
+                </div>
+                <button type="button" id="closeParentVerifyBtn" class="otp-close-btn" aria-label="Close">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="ctu-verify-notice" id="parentVerifyNotice">Upload your daughter/son's CTU-DB ID card for Admin approval before entering the Guardian portal.</div>
+            <form id="parentIdVerifyForm">
+                <div class="form-group">
+                    <label class="form-label">Daughter / Son's 7-Digit CTU-DB ID</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">badge</span>
+                        <input type="text" id="modalParentChildIdInput" placeholder="Enter child's 7-digit ID" maxlength="7" pattern="\d*" inputmode="numeric" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Daughter / Son's Full Name (On CTU-DB ID)</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">school</span>
+                        <input type="text" id="modalParentChildNameInput" placeholder="e.g. Juan Dela Cruz" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Upload Daughter / Son's CTU-DB ID Card</label>
+                    <div class="ctu-id-upload-box">
+                        <input type="file" id="modalParentIdInput" accept="image/*" hidden>
+                        <input type="file" id="modalParentCameraInput" accept="image/*" capture="environment" hidden>
+                        <div class="ctu-id-upload-actions">
+                            <button type="button" class="ctu-id-action-btn" id="modalParentUploadBtn">
+                                <span class="material-symbols-outlined">upload_file</span>
+                                <span>Upload Child's ID</span>
+                            </button>
+                            <button type="button" class="ctu-id-action-btn" id="modalParentCaptureBtn">
+                                <span class="material-symbols-outlined">photo_camera</span>
+                                <span>Capture ID</span>
+                            </button>
+                        </div>
+                        <div class="ctu-id-preview-wrap" id="modalParentPreviewWrap" hidden>
+                            <img id="modalParentPreviewImg" src="" alt="Child CTU-DB ID Preview" class="ctu-id-preview-img">
+                            <div class="ctu-id-ocr-status" id="modalParentOcrStatus">Ready to scan CTU-DB ID...</div>
+                            <div class="ctu-id-check-list">
+                                <span class="ctu-check-pill" id="modalParentCheckCtu">CTU-DB Markings</span>
+                                <span class="ctu-check-pill" id="modalParentCheckId">Child ID Match</span>
+                                <span class="ctu-check-pill" id="modalParentCheckName">Child Name Match</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="parentVerifyErrorMsg" class="error-msg"></div>
+                <button type="submit" class="btn-action" id="parentVerifySubmitBtn">
+                    <span>Submit ID for Admin Approval</span>
+                    <span class="material-symbols-outlined">verified</span>
+                </button>
+            </form>
         </div>
     </div>
 

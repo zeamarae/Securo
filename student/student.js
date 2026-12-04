@@ -3849,6 +3849,17 @@ const initStudentSwipeToClose = () => {
                     return;
                 }
 
+                // (2026-07-13) Redirect unverified student sessions to CTU-DB ID gate; was open
+                const idVerifyStatus = String(profile?.idVerificationStatus || '').toLowerCase();
+                if (!profileTimedOut && idVerifyStatus !== 'verified') {
+                    try {
+                        localStorage.setItem('securo_preferred_role', 'student');
+                        sessionStorage.setItem('securo_require_id_verify', '1');
+                    } catch (_) { }
+                    window.location.replace("../public/login.html?verify=1");
+                    return;
+                }
+
                 // (2026-07-13) Skip onboarding if student already has name & section; was checking flag
                 const isStaff = false;
                 const rawName = String(profile?.name || '').trim();
