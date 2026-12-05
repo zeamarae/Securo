@@ -7141,3 +7141,67 @@ html.role-staff body.page-login .photo-action-btn:not(.secondary) {
 /* (2026-07-13) Login onboarding department classes; was inline HTML style */
 .login-dept-group-hidden { display: none; }
 .login-optional-hint { opacity: 0.6; font-weight: 500; }
+
+/* (2026-07-13) Emergency contact form & list inside Parents/Guardians card; was absent */
+.profile-emergency-box {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+}
+.profile-emergency-box.is-hidden {
+    display: none;
+}
+.profile-emergency-head h3 {
+    margin: 0 0 3px;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--ink);
+}
+.profile-emergency-head p {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+.profile-emergency-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.profile-emergency-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+.profile-emergency-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+@media (max-width: 640px) {
+    .profile-emergency-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* (2026-07-13) Sub-section spacing for Emergency Contact & Linked Parents/Guardians; was separate */
+.profile-emergency-form-block,
+.profile-guardian-request-block {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+}
+.profile-guardian-request-block.is-hidden {
+    display: none;
+}
+.profile-subcard-title {
+    margin: 0 0 10px;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--ink);
+}

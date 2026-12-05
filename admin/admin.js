@@ -1799,10 +1799,11 @@ function buildUserRelations(user) {
         const gEmail = getDisplayUserEmail(guardianUser) || link.guardianEmail || 'No email saved';
         const gPhone = guardianUser?.phone || guardianUser?.contactNumber || guardianUser?.mobile || link.guardianPhone || '';
         return {
+            kind: 'guardian_link',
             title: gName,
             email: gEmail,
             phone: gPhone,
-            roleTag: 'Emergency Contact · Parent / Guardian',
+            roleTag: 'Linked Parent / Guardian',
             idText: '',
             status: link.status || 'pending'
         };
@@ -1812,6 +1813,7 @@ function buildUserRelations(user) {
     savedContacts.forEach((c) => {
         if (!c || (!c.name && !c.phone && !c.number && !c.email)) return;
         results.push({
+            kind: 'emergency_contact',
             title: c.name || 'Emergency Contact',
             email: c.email || '',
             phone: c.phone || c.number || '',
@@ -1827,10 +1829,11 @@ function buildUserRelations(user) {
 function renderRelationList(user) {
     const relations = buildUserRelations(user);
     const cardTitleEl = document.getElementById('userGuardianCardTitle');
+    const isGuardian = getRoleKey(user) === 'guardian';
     if (cardTitleEl) {
-        cardTitleEl.textContent = getRoleKey(user) === 'guardian'
+        cardTitleEl.textContent = isGuardian
             ? 'Linked Student Details'
-            : 'Linked Guardian & Emergency Contact';
+            : 'Linked Guardians & Emergency Contacts';
     }
     if (!managementRelationList) return;
 
@@ -1839,22 +1842,12 @@ function renderRelationList(user) {
         return;
     }
 
-    if (!relations.length) {
-        managementRelationList.innerHTML = `
-                    <div class="empty-state" style="padding:18px 12px;">
-                        <span class="material-symbols-outlined" style="font-size:28px; opacity:0.35;">family_restroom</span>
-                        <p style="margin:6px 0 0;">No linked guardian or emergency contact saved yet.</p>
-                    </div>
-                `;
-        return;
-    }
-
-    managementRelationList.innerHTML = relations.map((relation) => `
+    const renderChip = (relation) => `
                 <div class="relation-chip">
                     <div class="adm-guardian-contact-meta">
                         <div class="row-title">${escapeHtml(relation.title)}</div>
                         <div class="adm-guardian-contact-line">
-                            <span class="material-symbols-outlined">shield_person</span>
+                            <span class="material-symbols-outlined">${relation.kind === 'emergency_contact' ? 'contact_phone' : 'shield_person'}</span>
                             <span>${escapeHtml(relation.roleTag || 'Emergency Contact')}</span>
                         </div>
                         ${relation.email ? `
@@ -1878,7 +1871,34 @@ function renderRelationList(user) {
                     </div>
                     <span class="relation-status">${escapeHtml(relation.status)}</span>
                 </div>
-            `).join('');
+            `;
+
+    if (isGuardian) {
+        if (!relations.length) {
+            managementRelationList.innerHTML = `
+                <div class="empty-state" style="padding:18px 12px;">
+                    <span class="material-symbols-outlined" style="font-size:28px; opacity:0.35;">family_restroom</span>
+                    <p style="margin:6px 0 0;">No linked student saved yet.</p>
+                </div>`;
+            return;
+        }
+        managementRelationList.innerHTML = relations.map(renderChip).join('');
+        return;
+    }
+
+    // (2026-07-13) Separate Linked Parents/Guardians from Emergency Contacts; was mixed
+    const guardianLinks = relations.filter((r) => r.kind === 'guardian_link');
+    const emergencyContacts = relations.filter((r) => r.kind === 'emergency_contact');
+    managementRelationList.innerHTML = `
+        <div style="margin-bottom:10px;">
+            <div style="font-size:0.72rem; font-weight:800; text-transform:uppercase; color:var(--muted); margin-bottom:6px;">Linked Parents / Guardians (${guardianLinks.length})</div>
+            ${guardianLinks.length ? guardianLinks.map(renderChip).join('') : '<div class="row-sub" style="padding:6px 2px;">No linked parent/guardian account.</div>'}
+        </div>
+        <div>
+            <div style="font-size:0.72rem; font-weight:800; text-transform:uppercase; color:var(--muted); margin-bottom:6px;">Emergency Contacts (${emergencyContacts.length})</div>
+            ${emergencyContacts.length ? emergencyContacts.map(renderChip).join('') : '<div class="row-sub" style="padding:6px 2px;">No emergency contact saved yet.</div>'}
+        </div>
+    `;
 }
 
 function setUserEditorState(user = null, options = {}) {
@@ -1918,11 +1938,22 @@ function setUserEditorState(user = null, options = {}) {
     }
     if (deleteManagedUserBtn) deleteManagedUserBtn.disabled = creating || !user?.id;
 
-    // (2026-07-13) Label action button Approve & Save Account for pending users; was Save User
+    // (2026-07-13) Disable Save User for already-saved accounts until admin edits a field; was always enabled
     const saveBtnTextEl = document.getElementById('saveManagedUserBtnText');
+    const isPendingUser = !creating && user && getIdVerifyDisplay(user).needsReview;
     if (saveBtnTextEl) {
-        const isPendingUser = !creating && user && getIdVerifyDisplay(user).needsReview;
         saveBtnTextEl.textContent = creating ? 'Create User' : (isPendingUser ? 'Approve & Save Account' : 'Save User');
+    }
+    window._initialUserEditorState = (!creating && !isPendingUser && user)
+        ? {
+            name: (manageUserName?.value || '').trim(),
+            email: (manageUserEmail?.value || '').trim(),
+            role: manageUserRole?.value || 'student',
+            studentId: (manageUserStudentId?.value || '').trim()
+        }
+        : null;
+    if (saveManagedUserBtn) {
+        saveManagedUserBtn.disabled = Boolean(window._initialUserEditorState);
     }
 
     // (2026-07-13) Populate CTU-DB ID review panel in user modal; was absent
@@ -2219,9 +2250,14 @@ function renderManagedUsers() {
         const idInfo = getIdVerifyDisplay(user);
         const isMenuOpen = openUserActionMenuId === user.id;
         const checked = selectedUserIdsForDelete.has(String(user.id)) ? 'checked' : '';
+        const guardianCount = relations.filter((r) => r.kind === 'guardian_link').length;
+        const emergencyCount = relations.filter((r) => r.kind === 'emergency_contact').length;
+        const relationParts = [];
+        if (guardianCount > 0) relationParts.push(`${guardianCount} guardian link${guardianCount === 1 ? '' : 's'}`);
+        if (emergencyCount > 0) relationParts.push(`${emergencyCount} emergency contact${emergencyCount === 1 ? '' : 's'}`);
         const relationLabel = roleKey === 'guardian'
             ? `${relations.length} child link${relations.length === 1 ? '' : 's'}`
-            : `${relations.length} parent/guardian link${relations.length === 1 ? '' : 's'}`;
+            : (relationParts.length ? relationParts.join(' · ') : '0 guardian links');
         return `
                     <!-- (2026-07-13) Elevate row z-index when action menu is open; was covered -->
                     <div class="user-table-row${isMenuOpen ? ' has-open-menu' : ''}">
@@ -3400,7 +3436,11 @@ function dedupeUsersList(users = []) {
             ...prev,
             ...u,
             id: (u.id && !String(u.id).startsWith('student_')) ? u.id : (prev.id || u.id || uid),
-            name: !isGenericReporterName(u.name) ? u.name : (!isGenericReporterName(prev.name) ? prev.name : (u.name || prev.name || '')),
+            name: !isGenericReporterName(u.name)
+                ? u.name
+                : (!isGenericReporterName(prev.name)
+                    ? prev.name
+                    : ([u.idVerificationMeta?.accountName, u.idVerificationMeta?.submittedName, prev.idVerificationMeta?.accountName, (u.firstName && u.lastName) ? `${u.firstName} ${u.lastName}` : ''].find((n) => n && !isGenericReporterName(n)) || u.name || prev.name || '')),
             email: getDisplayUserEmail(u) || getDisplayUserEmail(prev) || '',
             recoveryEmail: (u.recoveryEmail && !String(u.recoveryEmail).endsWith('@securo.app')) ? u.recoveryEmail : (prev.recoveryEmail || ''),
             personalEmail: (u.personalEmail && !String(u.personalEmail).endsWith('@securo.app')) ? u.personalEmail : (prev.personalEmail || ''),
@@ -7055,6 +7095,23 @@ window.handleDeleteUser = async (userId, userName) => {
         if (saveManagedUserBtn) saveManagedUserBtn.disabled = false;
     }
 };
+
+// (2026-07-13) Keep Save User disabled for verified users until a field changes; was always enabled
+const syncUserEditorDirtyState = () => {
+    if (!saveManagedUserBtn || !window._initialUserEditorState) return;
+    const snap = window._initialUserEditorState;
+    const isDirty =
+        (manageUserName?.value.trim() || '') !== snap.name ||
+        (manageUserEmail?.value.trim() || '') !== snap.email ||
+        (manageUserRole?.value || 'student') !== snap.role ||
+        (manageUserStudentId?.value.trim() || '') !== snap.studentId ||
+        Boolean(manageUserPassword?.value);
+    saveManagedUserBtn.disabled = !isDirty;
+};
+[manageUserName, manageUserEmail, manageUserRole, manageUserStudentId, manageUserPassword].forEach((el) => {
+    el?.addEventListener('input', syncUserEditorDirtyState);
+    el?.addEventListener('change', syncUserEditorDirtyState);
+});
 
 if (saveManagedUserBtn) {
     saveManagedUserBtn.addEventListener('click', async () => {

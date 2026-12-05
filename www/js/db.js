@@ -2806,78 +2806,100 @@ const markUserIdDeletedLocally = (userId) => {
     } catch (_) { }
 };
 
-export const deleteUserRecord = async (userId) => {
+export const deleteUserRecord = async (userId, extraHint = null) => {
     if (!userId) return false;
     const profile = await getUserProfile(userId).catch(() => null);
     markUserIdDeletedLocally(userId);
 
+    // (2026-07-13) Await full credential & history cleanup in Firestore; was unawaited & partial
+    const emailCandidates = new Set(
+        [
+            profile?.authEmail,
+            profile?.email,
+            profile?.personalEmail,
+            profile?.recoveryEmail,
+            extraHint?.email,
+            profile?.studentId ? `student.${String(profile.studentId).trim()}@securo.app` : "",
+            profile?.studentId ? `staff.${String(profile.studentId).trim()}@securo.app` : ""
+        ]
+            .map((e) => String(e || "").trim().toLowerCase())
+            .filter(Boolean)
+    );
+
     try {
         try {
             await deleteDoc(doc(db, "users", userId));
-        } catch (_) {
+        } catch (delDocErr) {
+            if (isPermissionDeniedError(delDocErr)) throw delDocErr;
             await setDoc(doc(db, "users", userId), {
                 isDeleted: true,
                 deletedAt: new Date().toISOString()
             }, { merge: true });
         }
 
-        // Clean up related student_locations, guardian_links, & user_passwords
+        const pwdQuerySnaps = await Promise.all([
+            getDocs(query(collection(db, "user_passwords"), where("uid", "==", userId))).catch(() => null),
+            getDocs(query(collection(db, "user_passwords"), where("userId", "==", userId))).catch(() => null)
+        ]);
+        const pwdDocDeletes = Array.from(emailCandidates).map((em) => deleteDoc(doc(db, "user_passwords", em)).catch(() => { }));
+        pwdQuerySnaps.forEach((snap) => {
+            snap?.docs?.forEach((entry) => pwdDocDeletes.push(deleteDoc(doc(db, "user_passwords", entry.id)).catch(() => { })));
+        });
+
         await Promise.allSettled([
             deleteDoc(doc(db, "student_locations", userId)),
-            profile?.authEmail ? deleteDoc(doc(db, "user_passwords", String(profile.authEmail).toLowerCase())) : Promise.resolve(),
-            profile?.email ? deleteDoc(doc(db, "user_passwords", String(profile.email).toLowerCase())) : Promise.resolve()
+            ...pwdDocDeletes
         ]);
 
-        (async () => {
-            try {
-                const guardianLinkSnapshots = await Promise.all([
-                    getDocs(query(collection(db, "guardian_links"), where("guardianId", "==", userId))).catch(() => null),
-                    getDocs(query(collection(db, "guardian_links"), where("studentUid", "==", userId))).catch(() => null),
-                    profile?.studentId
-                        ? getDocs(query(collection(db, "guardian_links"), where("studentId", "==", profile.studentId))).catch(() => null)
-                        : Promise.resolve(null)
-                ]);
+        try {
+            const guardianLinkSnapshots = await Promise.all([
+                getDocs(query(collection(db, "guardian_links"), where("guardianId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "guardian_links"), where("studentUid", "==", userId))).catch(() => null),
+                profile?.studentId
+                    ? getDocs(query(collection(db, "guardian_links"), where("studentId", "==", profile.studentId))).catch(() => null)
+                    : Promise.resolve(null)
+            ]);
 
-                const guardianLinkIds = new Set();
-                guardianLinkSnapshots.forEach((snapshot) => {
-                    snapshot?.docs?.forEach((entry) => guardianLinkIds.add(entry.id));
-                });
-                await Promise.all(Array.from(guardianLinkIds).map((id) => deleteDoc(doc(db, "guardian_links", id)).catch(() => { })));
+            const guardianLinkIds = new Set();
+            guardianLinkSnapshots.forEach((snapshot) => {
+                snapshot?.docs?.forEach((entry) => guardianLinkIds.add(entry.id));
+            });
+            await Promise.all(Array.from(guardianLinkIds).map((id) => deleteDoc(doc(db, "guardian_links", id)).catch(() => { })));
 
-                // (2026-07-13) Clean up stale notifications & bootstrap docs for deleted user; was left behind
-                const notifSnapshots = await Promise.all([
-                    getDocs(query(collection(db, "notifications"), where("relatedId", "==", userId))).catch(() => null),
-                    getDocs(query(collection(db, "notifications"), where("sourceUserId", "==", userId))).catch(() => null)
-                ]);
-                const notifIds = new Set();
-                notifSnapshots.forEach((snapshot) => {
-                    snapshot?.docs?.forEach((entry) => notifIds.add(entry.id));
-                });
-                await Promise.all(Array.from(notifIds).map((id) => deleteDoc(doc(db, "notifications", id)).catch(() => { })));
-                // (2026-07-13) Delete user history (attendance, SOS, vault, messages) in DB; was partial
-                const [attSnap, sosUserSnap, sosStudentSnap, vaultSnap] = await Promise.all([
-                    getDocs(query(collection(db, "attendance"), where("userId", "==", userId))).catch(() => null),
-                    getDocs(query(collection(db, "sos_logs"), where("userId", "==", userId))).catch(() => null),
-                    getDocs(query(collection(db, "sos_logs"), where("studentUid", "==", userId))).catch(() => null),
-                    getDocs(query(collection(db, "emergency_posts"), where("userId", "==", userId))).catch(() => null)
-                ]);
-                const historyDeletes = [];
-                attSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "attendance", d.id)).catch(() => { })));
-                sosUserSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
-                sosStudentSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
-                vaultSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "emergency_posts", d.id)).catch(() => { })));
-                await Promise.all(historyDeletes);
+            const notifSnapshots = await Promise.all([
+                getDocs(query(collection(db, "notifications"), where("relatedId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "notifications"), where("sourceUserId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "notifications"), where("userId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "notifications"), where("recipientUid", "==", userId))).catch(() => null)
+            ]);
+            const notifIds = new Set();
+            notifSnapshots.forEach((snapshot) => {
+                snapshot?.docs?.forEach((entry) => notifIds.add(entry.id));
+            });
+            await Promise.all(Array.from(notifIds).map((id) => deleteDoc(doc(db, "notifications", id)).catch(() => { })));
 
-                const messagesSnapshot = await getDocs(collection(db, "messages")).catch(() => null);
-                const messageIds = (messagesSnapshot?.docs || [])
-                    .filter((entry) => {
-                        const data = entry.data();
-                        return String(data.senderId) === String(userId) || String(data.receiverId) === String(userId);
-                    })
-                    .map((entry) => entry.id);
-                await Promise.all(messageIds.map((id) => deleteDoc(doc(db, "messages", id)).catch(() => { })));
-            } catch (_) { }
-        })();
+            const [attSnap, sosUserSnap, sosStudentSnap, vaultSnap] = await Promise.all([
+                getDocs(query(collection(db, "attendance"), where("userId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "sos_logs"), where("userId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "sos_logs"), where("studentUid", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "emergency_posts"), where("userId", "==", userId))).catch(() => null)
+            ]);
+            const historyDeletes = [];
+            attSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "attendance", d.id)).catch(() => { })));
+            sosUserSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
+            sosStudentSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
+            vaultSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "emergency_posts", d.id)).catch(() => { })));
+            await Promise.all(historyDeletes);
+
+            const [sentMsgsSnap, recvMsgsSnap] = await Promise.all([
+                getDocs(query(collection(db, "messages"), where("senderId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "messages"), where("receiverId", "==", userId))).catch(() => null)
+            ]);
+            const msgIds = new Set();
+            sentMsgsSnap?.docs?.forEach((d) => msgIds.add(d.id));
+            recvMsgsSnap?.docs?.forEach((d) => msgIds.add(d.id));
+            await Promise.all(Array.from(msgIds).map((id) => deleteDoc(doc(db, "messages", id)).catch(() => { })));
+        } catch (_) { }
 
         return true;
     } catch (error) {
@@ -2926,7 +2948,7 @@ export const deleteCurrentUserAccount = async (password = "") => {
 
     const uid = user.uid;
     await updateUserPresence(uid, false).catch(() => { });
-    await deleteUserRecord(uid).catch((err) => {
+    await deleteUserRecord(uid, { email: user.email || "" }).catch((err) => {
         console.warn("deleteUserRecord partial failure during account deletion:", err);
     });
 

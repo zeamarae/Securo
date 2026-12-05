@@ -923,8 +923,8 @@ const PAGE_CONTROLLERS = {
                                 }
                             }
                         } catch (profileErr) {
-                        console.warn('Registration profile write issue:', profileErr);
-                    }
+                            console.warn('Registration profile write issue:', profileErr);
+                        }
                     }
                 }
 
@@ -1227,17 +1227,19 @@ const PAGE_CONTROLLERS = {
             showToast("Photo captured", "Profile picture updated from camera.", "success");
         });
 
-        // (2026-07-13) Toggle Program/Sex for students & Department for staff; was Year & Section
+        // (2026-07-13) Require Program (student) or Department (staff) + Sex; was student-only
         function openOnboardingModal(userContext) {
             onboardingUserContext = userContext;
             onboardingErrorMsg.textContent = '';
             const isStaff = (userContext?.role || preferredRole) === 'staff';
-            const programSexGroup = document.getElementById('onboardingProgramSexGroup');
+            const programGroup = document.getElementById('onboardingProgramGroup');
             const deptGroup = document.getElementById('onboardingDepartmentGroup');
-            if (programSexGroup) programSexGroup.style.display = isStaff ? 'none' : 'block';
+            const deptInput = document.getElementById('onboardingDepartment');
+            if (programGroup) programGroup.style.display = isStaff ? 'none' : 'block';
             if (deptGroup) deptGroup.style.display = isStaff ? 'block' : 'none';
             if (onboardingProgram) onboardingProgram.required = !isStaff;
-            if (onboardingSex) onboardingSex.required = !isStaff;
+            if (deptInput) deptInput.required = isStaff;
+            if (onboardingSex) onboardingSex.required = true;
             const subtitleEl = document.querySelector('#onboardingModal .onboarding-subtitle');
             if (subtitleEl) {
                 subtitleEl.textContent = isStaff
@@ -1265,24 +1267,28 @@ const PAGE_CONTROLLERS = {
                 return;
             }
 
-            // (2026-07-13) Validate & save student Program and Sex; was Year & Section
+            // (2026-07-13) Validate & save Program/Department and Sex for student & staff; was student-only Sex
             const isStaff = (onboardingUserContext?.role || preferredRole) === 'staff';
             const department = isStaff ? (document.getElementById('onboardingDepartment')?.value?.trim() || '') : '';
+            const sex = (onboardingSex?.value || '').trim();
             let program = '';
-            let sex = '';
             let section = '';
-            if (!isStaff) {
+            if (isStaff) {
+                if (department.length < 2) {
+                    onboardingErrorMsg.textContent = "Please enter your department or office.";
+                    return;
+                }
+            } else {
                 program = (onboardingProgram?.value || '').trim();
-                sex = (onboardingSex?.value || '').trim();
                 if (!program) {
                     onboardingErrorMsg.textContent = "Please select your degree program.";
                     return;
                 }
-                if (!sex) {
-                    onboardingErrorMsg.textContent = "Please select your sex.";
-                    return;
-                }
                 section = program;
+            }
+            if (!sex) {
+                onboardingErrorMsg.textContent = "Please select your sex.";
+                return;
             }
 
             const fullName = `${firstName} ${lastName}`;
@@ -1681,7 +1687,10 @@ const PAGE_CONTROLLERS = {
                     }
 
                     const hasValidName = Boolean(profile?.name && profile.name !== 'Student' && profile.name !== 'Staff Member');
-                    const hasRequiredProfile = isStaffLogin ? hasValidName : (hasValidName && Boolean(profile?.program || profile?.section) && Boolean(profile?.sex));
+                    // (2026-07-13) Require first-login Department & Sex for staff too; was student-only onboarding
+                    const hasRequiredProfile = isStaffLogin
+                        ? (hasValidName && Boolean(profile?.department) && Boolean(profile?.sex))
+                        : (hasValidName && Boolean(profile?.program || profile?.section) && Boolean(profile?.sex));
                     if (profile && profile.onboardingCompleted === false && !hasRequiredProfile) {
                         sessionStorage.removeItem('securo_login_in_progress');
                         setButtonBusy(submitBtn, false);
@@ -2372,7 +2381,16 @@ const PAGE_CONTROLLERS = {
         const cancelPersonalEmailBtn = document.getElementById('cancelPersonalEmailBtn');
         const profileStudentId = document.getElementById('profileStudentId');
         const profileSectionValue = document.getElementById('profileSectionValue');
+        const profileSexValue = document.getElementById('profileSexValue');
         const sectionRow = document.getElementById('sectionRow');
+        const sexRow = document.getElementById('sexRow');
+        const studentEmergencyContactBox = document.getElementById('studentEmergencyContactBox');
+        const profileEmergencyContactsList = document.getElementById('profileEmergencyContactsList');
+        const profileEmergencyName = document.getElementById('profileEmergencyName');
+        const profileEmergencyRelation = document.getElementById('profileEmergencyRelation');
+        const profileEmergencyPhone = document.getElementById('profileEmergencyPhone');
+        const profileEmergencyEmail = document.getElementById('profileEmergencyEmail');
+        const saveProfileEmergencyContactBtn = document.getElementById('saveProfileEmergencyContactBtn');
         const profileRoleValue = document.getElementById('profileRoleValue');
         const studentIdRow = document.getElementById('studentIdRow');
         const emailRow = document.getElementById('emailRow');
@@ -2408,6 +2426,9 @@ const PAGE_CONTROLLERS = {
             personalEmail: '',
             studentId: '',
             section: '',
+            program: '',
+            sex: '',
+            emergencyContacts: [],
             name: '',
             photoURL: '',
             nameEditing: false,
@@ -2665,34 +2686,39 @@ const PAGE_CONTROLLERS = {
             });
         }
 
+        // (2026-07-13) Guard optional DOM nodes in setNameEditing; was unguarded
         function setNameEditing(isEditing) {
             state.nameEditing = isEditing;
-            profileNameInput.disabled = !isEditing;
-            saveNameBtn.disabled = !isEditing;
-            editNameBtn.querySelector('.material-symbols-outlined').textContent = isEditing ? 'close' : 'edit';
-            if (isEditing) {
+            if (profileNameInput) profileNameInput.disabled = !isEditing;
+            if (saveNameBtn) saveNameBtn.disabled = !isEditing;
+            const icon = editNameBtn?.querySelector('.material-symbols-outlined');
+            if (icon) icon.textContent = isEditing ? 'close' : 'edit';
+            if (isEditing && profileNameInput) {
                 profileNameInput.focus();
                 profileNameInput.select();
-            } else {
+            } else if (profileNameInput) {
                 profileNameInput.value = state.name;
             }
         }
 
+        // (2026-07-13) Guard optional DOM nodes in setPasswordEditing; was unguarded
         function setPasswordEditing(isEditing) {
             state.passwordEditing = isEditing;
-            passwordPanel.classList.toggle('disabled', !isEditing);
-            currentPasswordInput.disabled = !isEditing;
-            newPasswordInput.disabled = !isEditing;
-            confirmPasswordInput.disabled = !isEditing;
-            savePasswordBtn.disabled = !isEditing;
-            togglePasswordEditBtn.querySelector('span:last-child').textContent = isEditing ? 'Cancel' : 'Edit';
-            togglePasswordEditBtn.querySelector('.material-symbols-outlined').textContent = isEditing ? 'close' : 'lock_reset';
+            if (passwordPanel) passwordPanel.classList.toggle('disabled', !isEditing);
+            if (currentPasswordInput) currentPasswordInput.disabled = !isEditing;
+            if (newPasswordInput) newPasswordInput.disabled = !isEditing;
+            if (confirmPasswordInput) confirmPasswordInput.disabled = !isEditing;
+            if (savePasswordBtn) savePasswordBtn.disabled = !isEditing;
+            const labelEl = togglePasswordEditBtn?.querySelector('span:last-child');
+            if (labelEl) labelEl.textContent = isEditing ? 'Cancel' : 'Edit';
+            const iconEl = togglePasswordEditBtn?.querySelector('.material-symbols-outlined');
+            if (iconEl) iconEl.textContent = isEditing ? 'close' : 'lock_reset';
 
             if (!isEditing) {
-                currentPasswordInput.value = '';
-                newPasswordInput.value = '';
-                confirmPasswordInput.value = '';
-            } else {
+                if (currentPasswordInput) currentPasswordInput.value = '';
+                if (newPasswordInput) newPasswordInput.value = '';
+                if (confirmPasswordInput) confirmPasswordInput.value = '';
+            } else if (currentPasswordInput) {
                 currentPasswordInput.focus();
             }
         }
@@ -2721,7 +2747,12 @@ const PAGE_CONTROLLERS = {
             state.email = profile?.email || auth.currentUser?.email || '';
             state.personalEmail = getDisplayEmail(profile);
             state.department = profile?.department || '';
-            state.section = profile?.section || (profile?.course && profile?.yearLevel ? `${profile.course} ${profile.yearLevel}` : '');
+            state.program = profile?.program || profile?.section || (profile?.course && profile?.yearLevel ? `${profile.course} ${profile.yearLevel}` : '');
+            state.section = state.program;
+            state.sex = profile?.sex || '';
+            state.emergencyContacts = Array.isArray(profile?.emergencyContacts)
+                ? profile.emergencyContacts
+                : (profile?.emergencyContact ? [profile.emergencyContact] : []);
             state.photoURL = profile?.photoURL || auth.currentUser?.photoURL || '';
 
             const profileDashboardBtn = document.getElementById('profileDashboardBtn');
@@ -2732,13 +2763,15 @@ const PAGE_CONTROLLERS = {
             profileEmailValue.textContent = state.personalEmail || 'No email registered';
             if (personalEmailInput) personalEmailInput.value = state.personalEmail || '';
             profileStudentId.textContent = studentIdLabel;
-            if (profileSectionValue) profileSectionValue.textContent = state.role === 'staff' ? (state.department || 'Not set') : (state.section || 'Not set');
+            if (profileSectionValue) profileSectionValue.textContent = state.role === 'staff' ? (state.department || 'Not set') : (state.program || 'Not set');
+            if (profileSexValue) profileSexValue.textContent = state.sex || 'Not set';
             profileRoleValue.textContent = roleLabel;
             roleBadge.textContent = `${roleLabel} Account`;
             myIdLabel.textContent = state.studentId ? `ID: ${state.studentId}` : 'ID: Not linked';
             renderProfileAvatar();
             studentIdRow.classList.remove('is-hidden');
             if (sectionRow) sectionRow.classList.remove('is-hidden');
+            if (sexRow) sexRow.classList.remove('is-hidden');
             emailRow.classList.remove('is-hidden');
             roleRow.classList.remove('is-hidden');
             guardianOfRow.classList.add('is-hidden');
@@ -2762,6 +2795,8 @@ const PAGE_CONTROLLERS = {
                 connectionsCopy.textContent = 'Your linked child and any pending requests appear here.';
                 connectionsHelper.textContent = 'Guardian accounts can track one child at a time. Students can approve up to three guardians.';
                 heroNote.textContent = 'Only your display name and password are editable here. Your guardian profile centers on the child you monitor.';
+                if (studentEmergencyContactBox) studentEmergencyContactBox.classList.add('is-hidden');
+                if (sexRow) sexRow.classList.add('is-hidden');
                 guardianRequestCard.classList.add('is-hidden');
                 studentIdRow.classList.add('is-hidden');
                 emailRow.classList.add('is-hidden');
@@ -2788,6 +2823,11 @@ const PAGE_CONTROLLERS = {
                         sectionRow.classList.add('is-hidden');
                     }
                 }
+                if (sexRow) {
+                    if (state.role === 'staff') sexRow.classList.remove('is-hidden');
+                    else sexRow.classList.add('is-hidden');
+                }
+                if (studentEmergencyContactBox) studentEmergencyContactBox.classList.add('is-hidden');
                 const staffIdLabel = studentIdRow?.querySelector('.info-label');
                 if (staffIdLabel) staffIdLabel.textContent = state.role === 'staff' ? 'Staff ID' : 'Admin ID';
                 heroNote.textContent = state.role === 'admin'
@@ -2803,15 +2843,103 @@ const PAGE_CONTROLLERS = {
                 if (connectionsCard) connectionsCard.classList.remove('is-hidden');
                 const studentIdLabelEl = studentIdRow?.querySelector('.info-label');
                 if (studentIdLabelEl) studentIdLabelEl.textContent = 'Student ID';
-                if (sectionRowLabel) sectionRowLabel.textContent = 'Section';
+                if (sectionRowLabel) sectionRowLabel.textContent = 'Program';
                 if (sectionRow) sectionRow.classList.remove('is-hidden');
-                connectionsTitle.textContent = 'Parents / Guardians';
-                connectionsCopy.textContent = 'Pending requests and approved family links appear here.';
+                if (sexRow) sexRow.classList.remove('is-hidden');
+                if (studentEmergencyContactBox) studentEmergencyContactBox.classList.remove('is-hidden');
+                renderProfileEmergencyContacts();
+                connectionsTitle.textContent = 'Linked Parents / Guardians';
+                connectionsCopy.textContent = 'Approved family links and pending parent/guardian requests appear here.';
                 connectionsHelper.textContent = 'Students can have up to three parents or guardians. Guardian accounts can track one child at a time.';
                 heroNote.textContent = 'Your student ID stays locked after signup. Only your display name and password can be updated here.';
                 guardianRequestCard.classList.remove('is-hidden');
             }
         }
+
+        // (2026-07-13) Define escapeHtml helper; was missing and threw Profile Error
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // (2026-07-13) Save & display manual emergency contacts without parent linking; was link only
+        function renderProfileEmergencyContacts() {
+            if (!profileEmergencyContactsList) return;
+            const list = Array.isArray(state.emergencyContacts) ? state.emergencyContacts : [];
+            if (!list.length) {
+                profileEmergencyContactsList.innerHTML = '<div class="empty-state" style="padding:10px 12px;">No manual emergency contact saved yet.</div>';
+                return;
+            }
+            profileEmergencyContactsList.innerHTML = list.map((c, idx) => `
+                <div class="profile-emergency-item">
+                    <div style="min-width:0;">
+                        <div style="font-weight:800; font-size:0.88rem; color:var(--ink);">${escapeHtml(c.name || 'Emergency Contact')}</div>
+                        <div style="font-size:0.78rem; color:var(--muted);">${escapeHtml([c.relation, c.phone || c.number, c.email].filter(Boolean).join(' · '))}</div>
+                    </div>
+                    <button type="button" class="btn-secondary" data-remove-emergency-idx="${idx}" style="padding:6px 10px; font-size:0.76rem;">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        profileEmergencyContactsList?.addEventListener('click', async (event) => {
+            const btn = event.target.closest('[data-remove-emergency-idx]');
+            if (!btn || !state.uid) return;
+            const idx = Number(btn.dataset.removeEmergencyIdx);
+            const nextList = (state.emergencyContacts || []).filter((_, i) => i !== idx);
+            try {
+                await saveUserProfile(state.uid, {
+                    emergencyContacts: nextList,
+                    emergencyContact: nextList[0] || null
+                });
+                state.emergencyContacts = nextList;
+                renderProfileEmergencyContacts();
+                showToast('Emergency contact removed.');
+            } catch (err) {
+                showToast(err?.message || 'Could not remove emergency contact.', true);
+            }
+        });
+
+        saveProfileEmergencyContactBtn?.addEventListener('click', async () => {
+            if (!state.uid) return;
+            const name = (profileEmergencyName?.value || '').trim();
+            const relation = (profileEmergencyRelation?.value || '').trim();
+            const phone = (profileEmergencyPhone?.value || '').trim();
+            const email = (profileEmergencyEmail?.value || '').trim();
+            if (!name || !phone) {
+                showToast('Please enter the emergency contact name and phone number.', true);
+                return;
+            }
+            if (email && !Validation.email(email).valid) {
+                showToast('Please enter a valid emergency contact email address.', true);
+                return;
+            }
+            saveProfileEmergencyContactBtn.disabled = true;
+            try {
+                const nextList = [
+                    ...(Array.isArray(state.emergencyContacts) ? state.emergencyContacts : []),
+                    { name, relation: relation || 'Guardian', phone, email }
+                ];
+                await saveUserProfile(state.uid, {
+                    emergencyContacts: nextList,
+                    emergencyContact: nextList[0]
+                });
+                state.emergencyContacts = nextList;
+                if (profileEmergencyName) profileEmergencyName.value = '';
+                if (profileEmergencyRelation) profileEmergencyRelation.value = '';
+                if (profileEmergencyPhone) profileEmergencyPhone.value = '';
+                if (profileEmergencyEmail) profileEmergencyEmail.value = '';
+                renderProfileEmergencyContacts();
+                showToast('Emergency contact saved!');
+            } catch (err) {
+                showToast(err?.message || 'Could not save emergency contact.', true);
+            } finally {
+                saveProfileEmergencyContactBtn.disabled = false;
+            }
+        });
 
         function renderConnections(links = []) {
             const visibleLinks = links.filter((link) => ['accepted', 'pending', 'rejected'].includes(link.status));
@@ -3363,10 +3491,16 @@ const PAGE_CONTROLLERS = {
                 const currentAuthEmail = (user.email || '').toLowerCase().trim();
                 const profileEmailNorm = (profile?.email || '').toLowerCase().trim();
 
-                // (2026-07-13) Fix mismatched guardian profile on login; was stale email
-                if (currentAuthEmail && profileEmailNorm && currentAuthEmail !== profileEmailNorm) {
+                // (2026-07-13) Only sync guardian email mismatch, never overwrite student/staff name; was corrupting name
+                if (
+                    currentAuthEmail &&
+                    !currentAuthEmail.endsWith('@securo.app') &&
+                    profile?.role === 'guardian' &&
+                    profileEmailNorm &&
+                    currentAuthEmail !== profileEmailNorm
+                ) {
                     const matchedUser = await findUserByEmail(currentAuthEmail);
-                    const fixedName = matchedUser?.name || user.displayName || currentAuthEmail.split('@')[0];
+                    const fixedName = matchedUser?.name || user.displayName || profile?.name || currentAuthEmail.split('@')[0];
                     profile = {
                         ...(profile || {}),
                         ...(matchedUser || {}),
@@ -3381,23 +3515,40 @@ const PAGE_CONTROLLERS = {
                     }).catch(() => { });
                 }
 
+                // (2026-07-13) Recover real name if previously overwritten by student.<id>; was stuck
+                const rawProfName = String(profile?.name || '').trim();
+                const isSyntheticName = !rawProfName || /^(student|staff)\.\d+/i.test(rawProfName);
+                const recoveredName = [
+                    profile?.idVerificationMeta?.accountName,
+                    profile?.idVerificationMeta?.submittedName,
+                    (profile?.firstName && profile?.lastName) ? `${profile.firstName} ${profile.lastName}`.trim() : '',
+                    user.displayName
+                ].find((cand) => cand && !/^(student|staff)\.\d+/i.test(String(cand).trim()));
+                if (isSyntheticName && recoveredName) {
+                    profile = { ...(profile || {}), name: recoveredName };
+                    updateUserProfile(user.uid, { name: recoveredName }).catch(() => { });
+                }
+
                 if ((profile?.role || '') === 'admin' || user.email === 'admin@admin.com') {
                     window.location.replace('../admin/admin.html');
                     return;
                 }
+                const displayPersonalEmail = [profile?.email, profile?.recoveryEmail, profile?.personalEmail, currentAuthEmail]
+                    .find((em) => em && !String(em).trim().toLowerCase().endsWith('@securo.app')) || currentAuthEmail || '';
                 renderIdentity({
                     ...profile,
-                    email: currentAuthEmail || profile?.email || '',
-                    name: profile?.name || user.displayName || 'Securo User'
+                    email: displayPersonalEmail,
+                    name: profile?.name || recoveredName || user.displayName || 'Securo User'
                 });
                 setNameEditing(false);
                 setPasswordEditing(false);
                 await loadGuardianDirectory();
                 await loadConnections();
             } catch (error) {
-                // (2026-10-07) Replace console.warn with Logger; was bare console.warn
+                // (2026-07-13) Surface profile error details; was hiding exception message
                 Logger.warn("Profile", "Profile load failed", error);
-                await showStatus('Profile Error', 'Could not load your profile details right now.', 'error');
+                console.error("[Profile] Load failed:", error);
+                await showStatus('Profile Error', error?.message ? `Could not load your profile details: ${error.message}` : 'Could not load your profile details right now.', 'error');
             }
         });
 

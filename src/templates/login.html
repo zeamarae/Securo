@@ -229,48 +229,46 @@
                     </div>
                 </div>
 
-                <!-- (2026-07-13) Full CTU-DB program list & sex selector; was short code input -->
-                <div id="onboardingProgramSexGroup">
-                    <div class="form-group pub-login-u13">
-                        <label class="form-label pub-login-u14" for="onboardingProgram">Program</label>
-                        <div class="input-wrapper">
-                            <span class="material-symbols-outlined input-icon">school</span>
-                            <select id="onboardingProgram" required class="onboarding-select">
-                                <option value="">Select your program</option>
-                                <option value="Bachelor of Science in Information Technology (BSIT)">Bachelor of Science in Information Technology (BSIT)</option>
-                                <option value="Bachelor of Science in Industrial Technology (BSIE)">Bachelor of Science in Industrial Technology (BSIE)</option>
-                                <option value="Bachelor of Science in Fisheries (BSFi)">Bachelor of Science in Fisheries (BSFi)</option>
-                                <option value="Bachelor of Science in Hospitality Management (BSHM)">Bachelor of Science in Hospitality Management (BSHM)</option>
-                                <option value="Bachelor of Industrial Technology - Major in Computer Technology (BIT-CompTech)">Bachelor of Industrial Technology - Major in Computer Technology (BIT-CompTech)</option>
-                                <option value="Bachelor of Industrial Technology - Major in Automotive (BIT-Auto)">Bachelor of Industrial Technology - Major in Automotive (BIT-Auto)</option>
-                                <option value="Bachelor of Industrial Technology - Major in Electronics (BIT-Elex)">Bachelor of Industrial Technology - Major in Electronics (BIT-Elex)</option>
-                                <option value="Bachelor of Secondary Education - Major in Mathematics (BSEd-Math)">Bachelor of Secondary Education - Major in Mathematics (BSEd-Math)</option>
-                                <option value="Bachelor of Technology and Livelihood Education - Major in Home Economics (BTLEd-HE)">Bachelor of Technology and Livelihood Education - Major in Home Economics (BTLEd-HE)</option>
-                                <option value="Bachelor in Elementary Education (BEED)">Bachelor in Elementary Education (BEED)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-group pub-login-u13">
-                        <label class="form-label pub-login-u14" for="onboardingSex">Sex</label>
-                        <div class="input-wrapper">
-                            <span class="material-symbols-outlined input-icon">wc</span>
-                            <select id="onboardingSex" required class="onboarding-select">
-                                <option value="">Select sex</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
-                                <option value="Prefer not to say">Prefer not to say</option>
-                            </select>
-                        </div>
+                <!-- (2026-07-13) Separate Program (student) & Department (staff) while sharing Sex; was bundled -->
+                <div class="form-group pub-login-u13" id="onboardingProgramGroup">
+                    <label class="form-label pub-login-u14" for="onboardingProgram">Program</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">school</span>
+                        <select id="onboardingProgram" required class="onboarding-select">
+                            <option value="">Select your program</option>
+                            <option value="Bachelor of Science in Information Technology (BSIT)">Bachelor of Science in Information Technology (BSIT)</option>
+                            <option value="Bachelor of Science in Industrial Technology (BSIE)">Bachelor of Science in Industrial Technology (BSIE)</option>
+                            <option value="Bachelor of Science in Fisheries (BSFi)">Bachelor of Science in Fisheries (BSFi)</option>
+                            <option value="Bachelor of Science in Hospitality Management (BSHM)">Bachelor of Science in Hospitality Management (BSHM)</option>
+                            <option value="Bachelor of Industrial Technology - Major in Computer Technology (BIT-CompTech)">Bachelor of Industrial Technology - Major in Computer Technology (BIT-CompTech)</option>
+                            <option value="Bachelor of Industrial Technology - Major in Automotive (BIT-Auto)">Bachelor of Industrial Technology - Major in Automotive (BIT-Auto)</option>
+                            <option value="Bachelor of Industrial Technology - Major in Electronics (BIT-Elex)">Bachelor of Industrial Technology - Major in Electronics (BIT-Elex)</option>
+                            <option value="Bachelor of Secondary Education - Major in Mathematics (BSEd-Math)">Bachelor of Secondary Education - Major in Mathematics (BSEd-Math)</option>
+                            <option value="Bachelor of Technology and Livelihood Education - Major in Home Economics (BTLEd-HE)">Bachelor of Technology and Livelihood Education - Major in Home Economics (BTLEd-HE)</option>
+                            <option value="Bachelor in Elementary Education (BEED)">Bachelor in Elementary Education (BEED)</option>
+                        </select>
                     </div>
                 </div>
 
-                <!-- (2026-07-13) Staff Department field for onboarding; was absent -->
-                <!-- (2026-07-13) Move onboarding dept inline styles to CSS; was inline -->
+                <!-- (2026-07-13) Staff Department field for onboarding; was optional/hidden -->
                 <div class="form-group pub-login-u13 login-dept-group-hidden" id="onboardingDepartmentGroup">
-                    <label class="form-label pub-login-u14">Department <span class="login-optional-hint">(Optional)</span></label>
+                    <label class="form-label pub-login-u14" for="onboardingDepartment">Department / Office</label>
                     <div class="input-wrapper">
                         <span class="material-symbols-outlined input-icon">apartment</span>
                         <input type="text" id="onboardingDepartment" placeholder="e.g. Faculty, Admin Office, Security" autocomplete="organization">
+                    </div>
+                </div>
+
+                <div class="form-group pub-login-u13" id="onboardingSexGroup">
+                    <label class="form-label pub-login-u14" for="onboardingSex">Sex</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">wc</span>
+                        <select id="onboardingSex" required class="onboarding-select">
+                            <option value="">Select sex</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
                     </div>
                 </div>
 

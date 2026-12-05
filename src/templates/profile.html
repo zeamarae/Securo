@@ -68,10 +68,14 @@
                         <div class="info-label">Student ID</div>
                         <div class="info-value" id="profileStudentId">Not linked</div>
                     </div>
-                    <!-- (2026-07-13) Add id to section label for staff Department; was static -->
+                    <!-- (2026-07-13) Display Program & Sex in My Profile; was Section only -->
                     <div class="info-row" id="sectionRow">
-                        <div class="info-label" id="sectionRowLabel">Section</div>
+                        <div class="info-label" id="sectionRowLabel">Program</div>
                         <div class="info-value" id="profileSectionValue">--</div>
+                    </div>
+                    <div class="info-row" id="sexRow">
+                        <div class="info-label">Sex</div>
+                        <div class="info-value" id="profileSexValue">--</div>
                     </div>
                     <!-- (2026-07-13) Support personal email input and hide synthetic auth email; was static text -->
                     <div class="info-row" id="emailRow">
@@ -101,11 +105,37 @@
                 </div>
             </section>
 
-            <section class="profile-card">
+            <!-- (2026-07-13) Dedicated Emergency Contact & Linked Parents/Guardians cards; was split -->
+            <section class="profile-card" id="studentEmergencyContactBox">
                 <div class="card-head">
                     <div>
-                        <h2 class="card-title" id="connectionsTitle">Parents / Guardians</h2>
-                        <p class="card-copy" id="connectionsCopy">Pending requests and approved family links appear here.</p>
+                        <h2 class="card-title">Emergency Contact</h2>
+                        <p class="card-copy">Saved emergency contacts and details for Admin &amp; safety reference (no account link needed).</p>
+                    </div>
+                </div>
+                <div id="profileEmergencyContactsList" class="profile-emergency-list"></div>
+                <div class="profile-emergency-form-block">
+                    <h3 class="profile-subcard-title">Add Emergency Contact</h3>
+                    <div class="profile-emergency-grid">
+                        <input id="profileEmergencyName" class="input-field" type="text" placeholder="Contact Full Name (e.g. Maria Dela Cruz)">
+                        <input id="profileEmergencyRelation" class="input-field" type="text" placeholder="Relationship (e.g. Mother, Father, Guardian)">
+                        <input id="profileEmergencyPhone" class="input-field" type="tel" placeholder="Phone Number (e.g. 09171234567)">
+                        <input id="profileEmergencyEmail" class="input-field" type="email" placeholder="Email Address (Optional)">
+                    </div>
+                    <div class="section-actions pub-profile-u10">
+                        <button id="saveProfileEmergencyContactBtn" class="btn-primary" type="button">
+                            <span class="material-symbols-outlined">contact_phone</span>
+                            <span>Save Emergency Contact</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="profile-card" id="linkedGuardiansCard">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title" id="connectionsTitle">Linked Parents / Guardians</h2>
+                        <p class="card-copy" id="connectionsCopy">Approved family links and pending parent/guardian requests appear here.</p>
                     </div>
                 </div>
                 <div id="connectionsList" class="info-grid">
@@ -114,29 +144,27 @@
                 <p class="helper-copy" id="connectionsHelper">
                     Students can have up to three parents or guardians. Guardian accounts can track one child at a time.
                 </p>
-            </section>
 
-            <section class="profile-card" id="guardianRequestCard">
-                <div class="card-head">
-                    <div>
-                        <h2 class="card-title">Request a Parent / Guardian</h2>
-                        <p class="card-copy">Enter the registered guardian name and email to link them to your account.</p>
+                <div class="profile-guardian-request-block" id="guardianRequestCard">
+                    <div class="profile-emergency-head">
+                        <h3>Request to Link Parents / Guardians</h3>
+                        <p>Search or enter a registered guardian name and email to link them to your account.</p>
                     </div>
-                </div>
-                <div class="input-stack">
-                    <div class="search-field-wrap">
-                        <input id="guardianRequestName" class="input-field" type="text" placeholder="Parent / Guardian full name" autocomplete="off">
-                        <div id="guardianSearchResults" class="guardian-search-results is-hidden"></div>
+                    <div class="input-stack">
+                        <div class="search-field-wrap">
+                            <input id="guardianRequestName" class="input-field" type="text" placeholder="Parent / Guardian full name" autocomplete="off">
+                            <div id="guardianSearchResults" class="guardian-search-results is-hidden"></div>
+                        </div>
+                        <input id="guardianRequestEmail" class="input-field" type="email" placeholder="Registered guardian email">
                     </div>
-                    <input id="guardianRequestEmail" class="input-field" type="email" placeholder="Registered guardian email">
+                    <div class="section-actions pub-profile-u10">
+                        <button id="guardianRequestBtn" class="btn-primary" type="button">
+                            <span class="material-symbols-outlined">person_add</span>
+                            <span>Send Parent Request</span>
+                        </button>
+                    </div>
+                    <p class="helper-copy" id="guardianSearchHint">Search registered guardian names, then tap a result to fill the correct email.</p>
                 </div>
-                <div class="section-actions pub-profile-u10">
-                    <button id="guardianRequestBtn" class="btn-primary" type="button">
-                        <span class="material-symbols-outlined">person_add</span>
-                        <span>Send Parent Request</span>
-                    </button>
-                </div>
-                <p class="helper-copy" id="guardianSearchHint">Search registered guardian names, then tap a result to fill the correct email.</p>
             </section>
 
             <section class="profile-card">
