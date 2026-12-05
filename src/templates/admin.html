@@ -154,11 +154,10 @@
                                 <span class="material-symbols-outlined">monitoring</span>
                                 <span>Command Stats</span>
                             </button>
+                            <!-- (2026-07-13) Rename Live SOS Queue to Incident Hotspots; was duplicate spans -->
                             <button class="tab-btn" data-tab="sos">
-                                <span class="material-symbols-outlined">crisis_alert</span>
-                                <span>Live SOS Queue</span>
-                                <span class="material-symbols-outlined">assignment_late</span>
-                                <span>Incident Reports</span>
+                                <span class="material-symbols-outlined">where_to_vote</span>
+                                <span>Incident Hotspots</span>
                                 <span id="sidebarSosCounter" class="capsule adm-u16">0</span>
                             </button>
                             <button class="tab-btn" data-tab="reports">
@@ -431,19 +430,7 @@
                         <!-- (2026-07-13) Inline cache hydration for stats; was delayed blank DOM -->
 
 
-                        <div class="panel-card">
-                            <div class="accounts-head">
-                                <div>
-                                    <div class="eyebrow">Accounts</div>
-                                    <h2 class="chart-title">Account Snapshot</h2>
-                                    <p class="chart-copy">Quick account overview. Use the Users tab for editing, adding,
-                                        and deleting profiles.</p>
-                                </div>
-                                <input type="search" id="statsUserSearch" class="glass-input search-input"
-                                    placeholder="Search users, IDs, or email">
-                            </div>
-                            <div class="table-list adm-u24" id="statsUserList"></div>
-                        </div>
+                        <!-- (2026-07-13) Remove Account Snapshot container; was #statsUserList card -->
                     </section>
 
                     <!-- (2026-07-13) Add dedicated SOS Triggers tab and table; was stats map only -->
@@ -453,13 +440,11 @@
                             <div class="panel-card chart-card adm-u26">
                                 <div class="adm-u27">
                                     <div>
-                                        <div class="eyebrow adm-u28">INCIDENT INTELLIGENCE</div>
-                                        <h2 class="chart-title adm-u29">Campus SOS Hotspots & Incident Map</h2>
-                                        <p class="chart-copy">Real-time emergency signal visualization with campus
-                                            geofence perimeter and facilities.</p>
-                                        <h2 class="chart-title adm-u29">Campus Incident Map &amp; Reports</h2>
-                                        <p class="chart-copy">Submitted incident locations with campus geofence
-                                            perimeter and facilities.</p>
+                                        <!-- (2026-07-13) Rename to Campus Incident Hotspots Map; was duplicate Live SOS -->
+                                        <div class="eyebrow adm-u28">INCIDENT HOTSPOTS</div>
+                                        <h2 class="chart-title adm-u29">Campus Incident Hotspots Map</h2>
+                                        <p class="chart-copy">Spots where students and staff report incidents most
+                                            frequently, with campus geofence perimeter.</p>
                                     </div>
                                     <div class="adm-u30">
                                         <button class="action-btn adm-u31" id="btnEditGeofence" type="button">
@@ -474,9 +459,14 @@
                                             <span class="material-symbols-outlined adm-u34">restart_alt</span>
                                             <span>Reset</span>
                                         </button>
+                                        <button class="action-btn adm-u35" id="btnPurgeLegacySos" type="button"
+                                            style="color:#dc2626; border-color:#fecaca;">
+                                            <span class="material-symbols-outlined adm-u34">delete_sweep</span>
+                                            <span>Clear Legacy SOS</span>
+                                        </button>
                                         <span class="capsule adm-u36">
-                                            <span class="material-symbols-outlined adm-u10">crisis_alert</span>
-                                            <span id="adminSosCountBadge">0 SOS Triggers</span>
+                                            <span class="material-symbols-outlined adm-u10">where_to_vote</span>
+                                            <span id="adminSosCountBadge">0 Incident Spots</span>
                                         </span>
                                     </div>
                                 </div>
@@ -486,12 +476,13 @@
                             <div class="panel-card chart-card adm-u26">
                                 <div class="adm-u38">
                                     <div>
-                                        <div class="eyebrow adm-u28">ACTIVE SIGNALS</div>
-                                        <h2 class="chart-title adm-u29">Recent SOS Reporters</h2>
-                                        <p class="chart-copy">Students & staff distress logs with report frequencies.
+                                        <div class="eyebrow adm-u28">TOP INCIDENT SPOTS</div>
+                                        <h2 class="chart-title adm-u29">Frequent Incident Locations</h2>
+                                        <p class="chart-copy">Campus spots ranked by where incidents are reported most
+                                            often.
                                         </p>
                                     </div>
-                                    <span class="capsule adm-u39" id="adminRecentReportersCount">0 Users</span>
+                                    <span class="capsule adm-u39" id="adminRecentReportersCount">0 Spots</span>
                                 </div>
                                 <div id="adminRecentSosReporters" class="adm-u40"></div>
                             </div>
@@ -500,25 +491,21 @@
                         <div class="panel-card">
                             <div class="accounts-head">
                                 <div>
-                                    <div class="eyebrow adm-u28">INCIDENT LOGS</div>
-                                    <h2 class="chart-title">SOS Triggers & Emergency History</h2>
-                                    <p class="chart-copy">Verified reporter identities, student numbers, incident
-                                        coordinates, and map links.</p>
-                                    <div class="eyebrow adm-u28">INVESTIGATION LOGS</div>
-                                    <h2 class="chart-title">Incident Reports &amp; GAD Investigation Logs</h2>
+                                    <div class="eyebrow adm-u28">INCIDENT HOTSPOT LOGS</div>
+                                    <h2 class="chart-title">Submitted Incident Reports &amp; Locations</h2>
                                     <p class="chart-copy">Submitted incident titles, descriptions, categories, evidence
-                                        photos, and campus locations.</p>
+                                        photos, and reported campus spots.</p>
                                 </div>
                                 <div class="section-actions">
                                     <input type="search" id="sosLogSearch" class="glass-input search-input"
-                                        placeholder="Search reporter name, ID, or location">
+                                        placeholder="Search reporter, title, or location spot">
                                 </div>
                             </div>
                             <div class="users-table-head adm-u41">
                                 <span>Reporter</span>
                                 <span>Role / ID</span>
-                                <span>Location & GPS</span>
-                                <span>Time Triggered</span>
+                                <span>Location Spot &amp; GPS</span>
+                                <span>Time Reported</span>
                                 <span class="adm-u42">Actions</span>
                             </div>
                             <div class="table-list adm-u43" id="sosLogsTable"></div>
@@ -725,6 +712,11 @@
                                                 title="Refresh conversations">
                                                 <span class="material-symbols-outlined adm-u10">refresh</span>
                                             </button>
+                                            <!-- (2026-07-13) Add Clear All Convos button; was single-thread delete only -->
+                                            <button id="btnClearAllConvos" class="icon-btn adm-u54" type="button"
+                                                title="Delete all past conversations" style="color:#dc2626;">
+                                                <span class="material-symbols-outlined adm-u10">delete_sweep</span>
+                                            </button>
                                         </div>
                                     </div>
                                     <div class="messages-search-box">
@@ -895,14 +887,21 @@
                         <div class="panel-card">
                             <div class="card-head adm-u79">
                                 <div>
-                                    <!-- (2026-07-13) Switch Admin Vault to Incident Reports; was SOS media -->
+                                    <!-- (2026-07-13) Repurpose Admin Evidence Vault to incident reports; was SOS media -->
                                     <div class="capsule adm-u80">INCIDENT REPORTS VAULT</div>
-                                    <h2 class="adm-u81">Incident Reports &amp; Evidence Compilation</h2>
-                                    <p class="adm-u82">All submitted incident reports, investigation status, locations, and attached evidence</p>
+                                    <h2 class="adm-u81">Submitted Incident Reports &amp; Evidence</h2>
+                                    <p class="adm-u82">All incident reports submitted by students and staff, grouped by
+                                        reporter with attached evidence</p>
                                 </div>
-                                <div class="adm-u83">
+                                <div class="adm-u83" style="display:flex; gap:8px; flex-wrap:wrap;">
+                                    <button class="ghost-btn adm-u77" id="btnPurgeLegacyVault" type="button"
+                                        title="Delete old SOS vault records from database"
+                                        style="color:#dc2626; border-color:#fecaca;">
+                                        <span class="material-symbols-outlined">delete_sweep</span>
+                                        <span>Clear Old Vault DB</span>
+                                    </button>
                                     <button class="ghost-btn adm-u77" id="btnRefreshVault" type="button"
-                                        title="Synchronize incident reports vault">
+                                        title="Synchronize incident reports">
                                         <span class="material-symbols-outlined">sync</span>
                                         <span>Sync Vault</span>
                                     </button>
@@ -925,7 +924,7 @@
                                         type="button">Sent to GAD</button>
                                 </div>
                                 <div class="adm-u89">
-                                    Showing <strong id="vaultCountLabel" class="adm-u90">0</strong> reports
+                                    Showing <strong id="vaultCountLabel" class="adm-u90">0</strong> items
                                 </div>
                             </div>
 

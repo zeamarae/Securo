@@ -812,6 +812,65 @@ export const deleteEmergencyPost = async (postId) => {
     }
 };
 
+// (2026-07-13) Purge all legacy SOS emergency_posts from DB & cache; was persistent
+export const purgeLegacyEmergencyPosts = async () => {
+    let deletedCount = 0;
+    try {
+        writeLocalEmergencyPosts([]);
+        Object.keys(localStorage).forEach((k) => {
+            if (k.startsWith("securo_vault_cache") || k === "securo_emergency_posts") {
+                localStorage.removeItem(k);
+            }
+        });
+    } catch (_) { }
+
+    try {
+        const snap = await getDocs(collection(db, "emergency_posts"));
+        const docs = snap?.docs || [];
+        if (docs.length > 0) {
+            await Promise.all(docs.map(async (d) => {
+                try {
+                    await deleteDoc(doc(db, "emergency_posts", d.id));
+                    deletedCount += 1;
+                } catch (err) {
+                    console.warn("Failed to delete emergency_posts doc:", d.id, err);
+                }
+            }));
+        }
+    } catch (error) {
+        console.warn("Purge emergency_posts failed:", error);
+    }
+    return { deletedCount };
+};
+
+// (2026-07-13) Delete legacy live SOS logs (non-incident reports) from DB; was kept
+export const purgeLegacySosOnlyLogs = async () => {
+    let deletedCount = 0;
+    const isIncident = (d) => Boolean(d && (d.emergencyType === "incident_report" || d.reportTitle || d.description));
+    try {
+        const local = readLocalSosLogs().filter(isIncident);
+        writeLocalSosLogs(local);
+    } catch (_) { }
+
+    try {
+        const snap = await getDocs(collection(db, "sos_logs"));
+        const legacyDocs = (snap?.docs || []).filter((d) => !isIncident(d.data()));
+        if (legacyDocs.length > 0) {
+            await Promise.all(legacyDocs.map(async (d) => {
+                try {
+                    await deleteDoc(doc(db, "sos_logs", d.id));
+                    deletedCount += 1;
+                } catch (err) {
+                    console.warn("Failed to delete legacy sos_logs doc:", d.id, err);
+                }
+            }));
+        }
+    } catch (error) {
+        console.warn("Purge legacy sos_logs failed:", error);
+    }
+    return { deletedCount };
+};
+
 /**
  * Update an emergency post's attachments
  * @param {string} postId
@@ -2753,6 +2812,18 @@ export const deleteGADMessage = async (inquiryId) => {
  */
 export const deleteConversationThread = async (threadId) => {
     if (!threadId) return false;
+    // (2026-07-13) Purge deleted thread from memory, localStorage & IDB; was remote-only
+    try {
+        const remaining = readLocalChatMessages().filter((m) => String(m?.threadId || "") !== String(threadId));
+        _memChatCache = remaining;
+        localStorage.setItem(LOCAL_CHAT_MESSAGES_KEY, JSON.stringify(remaining.slice(-1500)));
+        scheduleMsgIdbPut("chat_messages", remaining);
+        try {
+            const ch = new BroadcastChannel('securo_chat_channel');
+            ch.postMessage({ type: 'chat_deleted', threadId });
+            ch.close();
+        } catch (_) { }
+    } catch (_) { }
     try {
         const q = query(collection(db, "messages"), where("threadId", "==", threadId));
         const snapshot = await getDocs(q);
@@ -2762,6 +2833,44 @@ export const deleteConversationThread = async (threadId) => {
         console.warn("Error deleting conversation thread:", error);
         throw error;
     }
+};
+
+// (2026-07-13) Purge all past chat & GAD message history incl. IDB; keeps chat intact
+export const purgeAllChatHistory = async () => {
+    let deletedCount = 0;
+    try {
+        _memChatCache = [];
+        localStorage.removeItem(LOCAL_CHAT_MESSAGES_KEY);
+        scheduleMsgIdbPut("chat_messages", []);
+        if (typeof indexedDB !== "undefined") {
+            indexedDB.deleteDatabase(MSG_IDB_NAME);
+        }
+        Object.keys(localStorage).forEach((k) => {
+            if (k.startsWith("securo_messages") || k.startsWith("securo_chat") || k.startsWith("securo_gad_messages")) {
+                localStorage.removeItem(k);
+            }
+        });
+    } catch (_) { }
+
+    for (const colName of ["messages", "gad_messages"]) {
+        try {
+            const snap = await getDocs(collection(db, colName));
+            const docs = snap?.docs || [];
+            if (docs.length > 0) {
+                await Promise.all(docs.map(async (d) => {
+                    try {
+                        await deleteDoc(doc(db, colName, d.id));
+                        deletedCount += 1;
+                    } catch (err) {
+                        console.warn(`Failed to delete ${colName} doc:`, d.id, err);
+                    }
+                }));
+            }
+        } catch (error) {
+            console.warn(`Purge ${colName} failed:`, error);
+        }
+    }
+    return { deletedCount };
 };
 
 /**
@@ -4741,6 +4850,80 @@ export const deleteAccountNotification = async (notificationId) => {
             read: true
         }).catch(() => { });
     }
+};
+
+// (2026-07-13) Delete other admin accounts not matching current admin; was kept
+export const purgeOtherAdminAccounts = async (currentUid = "", currentEmail = "") => {
+    const normEmail = String(currentEmail || "").trim().toLowerCase();
+    let deletedCount = 0;
+    try {
+        const snap = await getDocs(query(collection(db, "users"), where("role", "==", "admin")));
+        const toDelete = (snap?.docs || []).filter((d) => {
+            const data = d.data() || {};
+            const email = String(data.email || "").trim().toLowerCase();
+            if (currentUid && String(d.id) === String(currentUid)) return false;
+            if (normEmail && email === normEmail) return false;
+            return true;
+        });
+        for (const d of toDelete) {
+            try {
+                await deleteUserRecord(d.id, d.data()?.email || "");
+                deletedCount += 1;
+            } catch (_) {
+                await deleteDoc(doc(db, "users", d.id)).catch(() => { });
+            }
+        }
+    } catch (error) {
+        console.warn("Purge other admin accounts failed:", error);
+    }
+    try {
+        const kept = readLocalUsers().filter((u) => {
+            if (u?.role !== "admin") return true;
+            const email = String(u.email || "").trim().toLowerCase();
+            if (currentUid && String(u.id || u.uid || "") === String(currentUid)) return true;
+            if (normEmail && email === normEmail) return true;
+            return false;
+        });
+        writeLocalUsers(kept);
+    } catch (_) { }
+    return { deletedCount };
+};
+
+// (2026-07-13) Purge admin notifications except 1 New Student Registration; was all
+export const purgeAdminNotificationsExceptPendingReg = async (adminUid = "", adminEmail = "") => {
+    let deletedCount = 0;
+    const normEmail = String(adminEmail || "ctudbsecuro@gmail.com").trim().toLowerCase();
+    try {
+        const snap = await getDocs(collection(db, "notifications"));
+        const adminDocs = (snap?.docs || []).filter((d) => {
+            const data = d.data() || {};
+            const uid = String(data.userId || data.recipientUid || "");
+            const em = String(data.recipientEmail || data.email || "").trim().toLowerCase();
+            return data.targetRole === "admin" || uid === "system_admin_securo" || (adminUid && uid === String(adminUid)) || (normEmail && em === normEmail);
+        });
+        let keptOne = false;
+        const sorted = adminDocs.sort((a, b) => {
+            const ta = a.data()?.createdAt?.seconds ? a.data().createdAt.seconds * 1000 : 0;
+            const tb = b.data()?.createdAt?.seconds ? b.data().createdAt.seconds * 1000 : 0;
+            return tb - ta;
+        });
+        for (const d of sorted) {
+            const data = d.data() || {};
+            const txt = `${data.title || ""} ${data.message || ""}`.toLowerCase();
+            const isPendingReg = txt.includes("new student registration pending verification");
+            if (isPendingReg && !keptOne) {
+                keptOne = true;
+                continue;
+            }
+            try {
+                await deleteDoc(doc(db, "notifications", d.id));
+                deletedCount += 1;
+            } catch (_) { }
+        }
+    } catch (error) {
+        console.warn("Purge admin notifications failed:", error);
+    }
+    return { deletedCount };
 };
 
 // (2026-07-13) Subscribe notifs by userId, recipientUid & email; was 2 queries

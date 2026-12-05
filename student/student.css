@@ -6671,41 +6671,6 @@
     border: 1px solid #cbd5e1;
     flex-shrink: 0;
 }
-/* (2026-07-13) Desktop 2-column layout for incident reporting; was stacked 800px */
-@media (min-width: 960px) {
-    .page.page-incident-shell {
-        max-width: 1180px;
-        padding: 32px 32px 108px;
-    }
-    .page-incident-shell #sosToplineHeader {
-        margin-bottom: 20px;
-    }
-    .page-incident-shell #sosSectionStack {
-        display: grid;
-        grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
-        align-items: start;
-        gap: 22px;
-    }
-    .page-incident-shell .incident-form-card,
-    .page-incident-shell .incident-history-card {
-        padding: 24px;
-    }
-    .page-incident-shell .incident-history-card {
-        position: sticky;
-        top: 20px;
-        max-height: calc(100vh - 140px);
-        overflow-y: auto;
-    }
-    .page-incident-shell .incident-form-grid {
-        gap: 14px 16px;
-    }
-    .page-incident-shell .incident-upload-box {
-        min-height: 112px;
-    }
-    .page-incident-shell .incident-submit-btn {
-        min-width: 215px;
-    }
-}
 
 /* (2026-07-13) Evidence Vault incident report compilation cards; was SOS media grid */
 .vault-grid.vault-reports-mode {
