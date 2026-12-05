@@ -267,306 +267,457 @@
                         <div class="sos-page-overlay" id="sosPageOverlay" aria-hidden="true"></div>
 
                         <!-- (2026-07-13) Clean, unified emergency command header; was cluttered double boxes -->
-                        <div class="sos-topline sta-u38" id="sosToplineHeader">
-                            <div class="emergency-eyebrow-container" id="emergencyEyebrowContainer">
-                                <div class="eyebrow emergency-eyebrow sta-u39">
-                                    <span class="material-symbols-outlined sta-u40">emergency</span>
-                                    PRIORITY EMERGENCY CHANNEL
+                        <!-- (2026-07-13) Replace SOS screen with Incident Report form & evidence upload; was SOS hold -->
+                        <section class="page page-sos-shell page-incident-shell" id="page-sos" data-page="sos">
+                            <div class="sos-topline sta-u38" id="sosToplineHeader">
+                                <div class="emergency-eyebrow-container" id="emergencyEyebrowContainer">
+                                    <div class="eyebrow emergency-eyebrow sta-u39">
+                                        <span class="material-symbols-outlined sta-u40">emergency</span>
+                                        PRIORITY EMERGENCY CHANNEL
+                                        <span class="material-symbols-outlined sta-u40">assignment_late</span>
+                                        CAMPUS SAFETY &amp; GAD REPORTING
+                                    </div>
+                                    <h1 class="page-title rapid-sos-title sta-u41">
+                                        Emergency SOS</h1>
+                                    <h1 class="page-title rapid-sos-title sta-u41">Report an Incident</h1>
                                 </div>
-                                <h1 class="page-title rapid-sos-title sta-u41">
-                                    Emergency SOS</h1>
-                            </div>
-                            <div class="recording-pill recording-status-indicator sta-u42"
-                                id="recordingStatusIndicator">
-                                <span class="record-dot active-record-dot sta-u43"></span>
-                                <span class="recording-text-label">Active</span>
-                            </div>
-                        </div>
-
-                        <div class="section-stack sta-u44" id="sosSectionStack">
-                            <!-- Hero Action Stage -->
-                            <div class="sos-hero-card sta-u45">
-                                <div class="center-copy sta-u46">
-                                    <h2 class="sta-u47">
-                                        Trigger Emergency Alert</h2>
-                                    <p class="subcopy sta-u48">
-                                        Press and hold to broadcast instant priority alert with live GPS and camera
-                                        uplink.</p>
-                                </div>
-
-                                <div class="sos-stage sta-u49">
-                                    <div class="sos-ring sta-u50" id="sosRing">
-                                        <!-- (2026-07-13) Clockwise hold spinner progress arc; was plain ring -->
-                                        <svg class="sos-progress-spinner sta-u51" id="sosProgressSpinner"
-                                            viewBox="0 0 204 204">
-                                            <circle cx="102" cy="102" r="92" class="sta-u52">
-                                            </circle>
-                                            <circle id="sosProgressArc" cx="102" cy="102" r="92" class="sta-u53">
-                                            </circle>
-                                        </svg>
-                                        <button class="sos-button" id="sosButton" type="button"
-                                            aria-label="Trigger Emergency SOS">SOS</button>
+                                <div class="recording-pill recording-status-indicator sta-u42"
+                                    id="recordingStatusIndicator">
+                                    <div class="recording-pill recording-status-indicator sta-u42"
+                                        id="recordingStatusIndicator">
+                                        <span class="record-dot active-record-dot sta-u43"></span>
+                                        <span class="recording-text-label">Active</span>
+                                        <span class="recording-text-label" id="incStatusPillText">Ready to File</span>
                                     </div>
                                 </div>
 
-                                <div class="hold-caption sta-u54" id="sosCaption">
-                                    <span class="sta-u55"></span>
-                                    Hold for emergency response
-                                </div>
-                            </div>
+                                <div class="section-stack sta-u44" id="sosSectionStack">
+                                    <!-- Hero Action Stage -->
+                                    <div class="sos-hero-card sta-u45">
+                                        <div class="center-copy sta-u46">
+                                            <h2 class="sta-u47">
+                                                Trigger Emergency Alert</h2>
+                                            <p class="subcopy sta-u48">
+                                                Press and hold to broadcast instant priority alert with live GPS and
+                                                camera
+                                                uplink.</p>
+                                        </div>
 
-                            <!-- Telemetry Dispatch & Live Location Cards -->
-                            <div class="sta-u56">
-                                <div class="card dispatch-card sta-u57">
-                                    <div class="sta-u58">
-                                        <span class="material-symbols-outlined sta-u59">local_police</span>
-                                        <span class="success-state sta-u60" id="dispatchState">Standby</span>
+                                        <div class="sos-stage sta-u49">
+                                            <div class="sos-ring sta-u50" id="sosRing">
+                                                <!-- (2026-07-13) Clockwise hold spinner progress arc; was plain ring -->
+                                                <svg class="sos-progress-spinner sta-u51" id="sosProgressSpinner"
+                                                    viewBox="0 0 204 204">
+                                                    <circle cx="102" cy="102" r="92" class="sta-u52">
+                                                    </circle>
+                                                    <circle id="sosProgressArc" cx="102" cy="102" r="92"
+                                                        class="sta-u53">
+                                                    </circle>
+                                                </svg>
+                                                <button class="sos-button" id="sosButton" type="button"
+                                                    aria-label="Trigger Emergency SOS">SOS</button>
+                                                <form class="incident-form-card" id="incidentReportForm">
+                                                    <div class="incident-form-head">
+                                                        <div>
+                                                            <h2>File an Incident Report</h2>
+                                                            <p>Provide clear details and upload photo evidence so Admin
+                                                                and GAD can investigate promptly.</p>
+                                                        </div>
+                                                        <div class="incident-gps-pill">
+                                                            <span class="material-symbols-outlined">near_me</span>
+                                                            <span id="sosCurrentLocationTitle">CTU Daanbantayan</span>
+                                                            <span id="sosCurrentLocationSub" class="inc-gps-sub">Campus
+                                                                bounds</span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="hold-caption sta-u54" id="sosCaption">
+                                                        <span class="sta-u55"></span>
+                                                        Hold for emergency response
+                                                    </div>
+                                            </div>
+                                            <div class="incident-form-grid">
+                                                <label class="incident-field incident-field-full">
+                                                    <span>Report Title <strong>*</strong></span>
+                                                    <input type="text" id="incTitle" maxlength="120" required
+                                                        placeholder="e.g., Harassment or safety hazard near Academic Building">
+                                                </label>
+
+                                                <!-- Telemetry Dispatch & Live Location Cards -->
+                                                <div class="sta-u56">
+                                                    <div class="card dispatch-card sta-u57">
+                                                        <div class="sta-u58">
+                                                            <span
+                                                                class="material-symbols-outlined sta-u59">local_police</span>
+                                                            <span class="success-state sta-u60"
+                                                                id="dispatchState">Standby</span>
+                                                            <label class="incident-field">
+                                                                <span>Incident Category <strong>*</strong></span>
+                                                                <select id="incCategory" required>
+                                                                    <option value="Harassment / GAD Concern">Harassment
+                                                                        / GAD Concern</option>
+                                                                    <option value="Bullying / Verbal Abuse">Bullying /
+                                                                        Verbal Abuse</option>
+                                                                    <option value="Physical Threat / Assault">Physical
+                                                                        Threat / Assault</option>
+                                                                    <option value="Safety Hazard">Safety Hazard</option>
+                                                                    <option value="Suspicious Activity">Suspicious
+                                                                        Activity</option>
+                                                                    <option value="Lost / Theft / Property">Lost / Theft
+                                                                        / Property</option>
+                                                                    <option value="Medical Assistance">Medical
+                                                                        Assistance</option>
+                                                                    <option value="Other">Other</option>
+                                                                </select>
+                                                            </label>
+
+                                                            <label class="incident-field">
+                                                                <span>Urgency / Severity <strong>*</strong></span>
+                                                                <select id="incSeverity" required>
+                                                                    <option value="Low">Low - Non-urgent concern
+                                                                    </option>
+                                                                    <option value="Medium" selected>Medium - Needs
+                                                                        attention</option>
+                                                                    <option value="High">High - Serious safety issue
+                                                                    </option>
+                                                                    <option value="Urgent">Urgent - Immediate action
+                                                                        needed</option>
+                                                                </select>
+                                                            </label>
+
+                                                            <label class="incident-field">
+                                                                <span>Date &amp; Time of Incident</span>
+                                                                <input type="datetime-local" id="incDateTime">
+                                                            </label>
+
+                                                            <label class="incident-field">
+                                                                <span>Exact Location / Building / Room
+                                                                    <strong>*</strong></span>
+                                                                <input type="text" id="incLocationText" maxlength="120"
+                                                                    required
+                                                                    placeholder="e.g., 2nd Floor Hallway, IT Building">
+                                                            </label>
+
+                                                            <label class="incident-field incident-field-full">
+                                                                <span>Person(s) Involved / Witnesses (Optional)</span>
+                                                                <input type="text" id="incInvolved" maxlength="160"
+                                                                    placeholder="Names, descriptions, or witnesses if known">
+                                                            </label>
+
+                                                            <label class="incident-field incident-field-full">
+                                                                <span>Detailed Description <strong>*</strong></span>
+                                                                <textarea id="incDescription" rows="4" maxlength="2000"
+                                                                    required
+                                                                    placeholder="Describe what happened, when it started, and any key details for Admin and GAD investigation..."></textarea>
+                                                            </label>
+
+                                                            <div class="incident-field incident-field-full">
+                                                                <span>Photo Evidence (Optional)</span>
+                                                                <label class="incident-upload-box"
+                                                                    for="incEvidenceInput">
+                                                                    <input type="file" id="incEvidenceInput"
+                                                                        accept="image/*" hidden>
+                                                                    <span
+                                                                        class="material-symbols-outlined">add_a_photo</span>
+                                                                    <strong id="incEvidenceLabel">Tap to upload photo
+                                                                        evidence</strong>
+                                                                    <small>Supports JPG, PNG, WebP. Automatically
+                                                                        compressed for fast upload.</small>
+                                                                </label>
+                                                                <div class="incident-evidence-preview"
+                                                                    id="incEvidencePreviewWrap" hidden>
+                                                                    <img id="incEvidencePreview" alt="Evidence preview">
+                                                                    <button type="button"
+                                                                        class="incident-remove-photo-btn"
+                                                                        id="incEvidenceRemoveBtn">
+                                                                        <span
+                                                                            class="material-symbols-outlined">delete</span>
+                                                                        <span>Remove Photo</span>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                            <div class="dispatch-title-container"
+                                                                id="dispatchTitleContainer">
+                                                                <strong class="dispatch-title-strong sta-u61">Immediate
+                                                                    Dispatch</strong>
+                                                                <span class="sta-u62">Campus
+                                                                    Security Link</span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="card location-card sta-u57">
+                                                            <div class="sta-u58">
+                                                                <span
+                                                                    class="material-symbols-outlined sta-u63">near_me</span>
+                                                                <span class="sta-u64">Live
+                                                                    GPS</span>
+                                                            </div>
+                                                            <label class="incident-gad-toggle">
+                                                                <input type="checkbox" id="incSendToGad" checked>
+                                                                <div>
+                                                                    <!-- (2026-07-13) Dynamic nearest landmark title; was static text -->
+                                                                    <strong id="sosCurrentLocationTitle"
+                                                                        class="sta-u65">CTU
+                                                                        Daanbantayan</strong>
+                                                                    <span id="sosCurrentLocationSub"
+                                                                        class="sta-u66">Campus
+                                                                        bounds</span>
+                                                                    <strong>Send directly to GAD Office &amp;
+                                                                        Admin</strong>
+                                                                    <span>Routes this report and details to both Campus
+                                                                        Admin Investigation Queue and GAD Support
+                                                                        Desk.</span>
+                                                                </div>
+                                                            </label>
+
+                                                            <div class="incident-anon-row">
+                                                                <label class="incident-anon-check">
+                                                                    <input type="checkbox" id="incAnonymous">
+                                                                    <span>Hide my name in GAD Desk (Admin still logs
+                                                                        verified account ID)</span>
+                                                                </label>
+                                                                <button type="submit" class="incident-submit-btn"
+                                                                    id="incSubmitBtn">
+                                                                    <span class="material-symbols-outlined">send</span>
+                                                                    <span>Submit Incident Report</span>
+                                                                </button>
+                                                            </div>
+                                                            </form>
+
+                                                            <div class="incident-history-card">
+                                                                <div class="incident-history-head">
+                                                                    <h3>My Submitted Reports</h3>
+                                                                    <span id="myIncidentReportsCount">0 reports</span>
+                                                                </div>
+                                                                <div class="incident-history-list"
+                                                                    id="myIncidentReportsList">
+                                                                    <div class="empty-state">No incident reports
+                                                                        submitted yet.</div>
+                                                                </div>
+                                                            </div>
+
+                                                            <!-- (2026-07-13) Hide contacts widget to prevent SOS scroll; was visible -->
+                                                            <div id="emergencyContactsWidget" class="sta-u67"></div>
+                                                        </div>
+                        </section>
+
+                        <!-- (2026-07-13) Upgrade GAD section to full GAD Portal with services and PM; was GAD bulletin -->
+                        <section class="page" id="page-gad" data-page="gad">
+                            <!-- Distinct Portal Theme Wrap -->
+                            <div class="sta-u68">
+                                <div class="page-header sta-u69">
+                                    <div class="icon-badge sta-u70">
+                                        <span class="material-symbols-outlined sta-u71">diversity_3</span>
                                     </div>
-                                    <div class="dispatch-title-container" id="dispatchTitleContainer">
-                                        <strong class="dispatch-title-strong sta-u61">Immediate
-                                            Dispatch</strong>
-                                        <span class="sta-u62">Campus
-                                            Security Link</span>
+                                    <div class="sta-u16">
+                                        <h1 class="page-title sta-u72">
+                                            GAD Portal</h1>
+                                        <p class="sta-u73">
+                                            Equality, Inclusion & Safe Spaces</p>
                                     </div>
                                 </div>
 
-                                <div class="card location-card sta-u57">
-                                    <div class="sta-u58">
-                                        <span class="material-symbols-outlined sta-u63">near_me</span>
-                                        <span class="sta-u64">Live
-                                            GPS</span>
+                                <!-- Hero Action -->
+                                <div class="card vault-card sta-u74">
+                                    <div class="sta-u75">
+                                        <div>
+                                            <strong class="sta-u76">Confidential
+                                                GAD Desk</strong>
+                                            <span class="sta-u77">Direct
+                                                assistance, guidance, and completely safe reporting.</span>
+                                        </div>
+                                        <div class="sta-u78">
+                                            <span class="material-symbols-outlined sta-u35">verified_user</span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <!-- (2026-07-13) Dynamic nearest landmark title; was static text -->
-                                        <strong id="sosCurrentLocationTitle" class="sta-u65">CTU
-                                            Daanbantayan</strong>
-                                        <span id="sosCurrentLocationSub" class="sta-u66">Campus
-                                            bounds</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- (2026-07-13) Hide contacts widget to prevent SOS scroll; was visible -->
-                            <div id="emergencyContactsWidget" class="sta-u67"></div>
-                        </div>
-                    </section>
-
-                    <!-- (2026-07-13) Upgrade GAD section to full GAD Portal with services and PM; was GAD bulletin -->
-                    <section class="page" id="page-gad" data-page="gad">
-                        <!-- Distinct Portal Theme Wrap -->
-                        <div class="sta-u68">
-                            <div class="page-header sta-u69">
-                                <div class="icon-badge sta-u70">
-                                    <span class="material-symbols-outlined sta-u71">diversity_3</span>
-                                </div>
-                                <div class="sta-u16">
-                                    <h1 class="page-title sta-u72">
-                                        GAD Portal</h1>
-                                    <p class="sta-u73">
-                                        Equality, Inclusion & Safe Spaces</p>
-                                </div>
-                            </div>
-
-                            <!-- Hero Action -->
-                            <div class="card vault-card sta-u74">
-                                <div class="sta-u75">
-                                    <div>
-                                        <strong class="sta-u76">Confidential
-                                            GAD Desk</strong>
-                                        <span class="sta-u77">Direct
-                                            assistance, guidance, and completely safe reporting.</span>
-                                    </div>
-                                    <div class="sta-u78">
-                                        <span class="material-symbols-outlined sta-u35">verified_user</span>
-                                    </div>
-                                </div>
-                                <button class="primary-btn sta-u79" id="openGadPmBtn" type="button">
-                                    <span class="material-symbols-outlined">shield_person</span>
-                                    <span>Report / Message GAD</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="section-stack sta-u80">
-                            <!-- (2026-07-13) Removed Support Services & Quick Resources; was cards -->
-
-                            <!-- (2026-07-13) Removed My Inquiries tab & panel; was dual sub-tabs -->
-                            <div id="gadAnnouncementsPanel">
-                                <div id="gadPostsFeed">
-                                    <div id="feedLoader" class="sta-u83">
-                                        <span class="spinner sta-u84"></span>
-                                        <p class="sta-u85">Loading announcements...
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    <!-- Activity History Page -->
-                    <section class="page" id="page-history" data-page="history">
-                        <div class="section-stack">
-                            <!-- (2026-07-13) Uniform Activity History header; was basic header -->
-                            <div class="page-header sta-u13">
-                                <div class="icon-badge sta-u89">
-                                    <span class="material-symbols-outlined sta-u15">manage_history</span>
-                                </div>
-                                <div class="sta-u16">
-                                    <div class="eyebrow sta-u90">
-                                        YOUR TIMELINE</div>
-                                    <h1 class="page-title sta-u91">
-                                        Activity History</h1>
-                                    <p class="page-copy sta-u18">
-                                        A log of your SOS alerts, attendance, and vault activity.</p>
-                                </div>
-                            </div>
-
-                            <!-- Filter chips -->
-                            <div class="sta-u92">
-                                <button class="history-filter-btn active" data-filter="all"
-                                    onclick="filterHistory('all')">All</button>
-                                <button class="history-filter-btn" data-filter="sos"
-                                    onclick="filterHistory('sos')">SOS</button>
-                                <button class="history-filter-btn" data-filter="attendance"
-                                    onclick="filterHistory('attendance')">Attendance</button>
-                                <button class="history-filter-btn" data-filter="vault"
-                                    onclick="filterHistory('vault')">Vault</button>
-                            </div>
-
-                            <!-- Timeline list -->
-                            <div class="card sta-u93">
-                                <div id="historyTimeline">
-                                    <div class="sta-u94">
-                                        <span class="material-symbols-outlined sta-u95">hourglass_empty</span>
-                                        Loading your activity...
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="card sta-u93">
-                                <div class="sta-u96">
-                                    <div>
-                                        <div class="mini-label">NOTIFICATIONS</div>
-                                        <div class="sta-u97">Notification History</div>
-                                    </div>
-                                    <span class="material-symbols-outlined sta-u98">notifications</span>
-                                </div>
-                                <div id="historyNotifications" class="notif-history-list">
-                                    <div class="notif-empty sta-u99">No notifications yet</div>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    <section class="page" id="page-attendance" data-page="attendance">
-                        <div class="section-stack">
-                            <!-- (2026-07-13) Fix closed page-header and uniform Attendance card stack; was unclosed header tag -->
-                            <div class="page-header sta-u13">
-                                <div class="icon-badge sta-u100">
-                                    <span class="material-symbols-outlined sta-u15">fact_check</span>
-                                </div>
-                                <div class="sta-u16">
-                                    <!-- (2026-07-13) Remove eyebrow from attendance header; was eyebrow tag -->
-                                    <h1 class="page-title sta-u17">
-                                        Attendance</h1>
-                                    <p class="page-copy sta-u18">
-                                        Time in or out with automatic time and location logging.</p>
-                                </div>
-                            </div>
-
-                            <div class="card sta-u101">
-                                <div class="sta-u102">
-                                    <div>
-                                        <div class="mini-label sta-u103">
-                                            Presence Status</div>
-                                        <div class="sta-u104">
-                                            Campus Attendance</div>
-                                    </div>
-                                    <div id="attendanceStatusPill" class="sta-u105">
-                                        <span id="attendanceStatusDot" class="sta-u106"></span>
-                                        <span id="currentStatusText">Timed Out</span>
-                                    </div>
-                                </div>
-
-                                <div class="sta-u107">
-                                    <button id="timeInBtn" class="button-primary sta-u108">
-                                        <span class="material-symbols-outlined sta-u109">login</span>
-                                        <span>TIME IN</span>
+                                    <button class="primary-btn sta-u79" id="openGadPmBtn" type="button">
+                                        <span class="material-symbols-outlined">shield_person</span>
+                                        <span>Report / Message GAD</span>
                                     </button>
-                                    <button id="timeOutBtn" class="button-primary sta-u110" disabled>
-                                        <span class="material-symbols-outlined sta-u109">logout</span>
-                                        <span>TIME OUT</span>
-                                    </button>
-                                </div>
-
-                                <div class="sta-u111">
-                                    <div class="sta-u112">
-                                        <div class="mini-label sta-u113">
-                                            Last Log Time</div>
-                                        <div id="attendanceLastTime" class="sta-u114">
-                                            No records yet</div>
-                                    </div>
-                                    <div class="sta-u115">
-                                        <div class="mini-label sta-u113">
-                                            Last Location</div>
-                                        <!-- (2026-07-13) Wrap long location text; was nowrap overflowing card -->
-                                        <div id="attendanceLastLocation" class="sta-u116">
-                                            No records yet</div>
-                                    </div>
                                 </div>
                             </div>
 
-                            <div class="sta-u56">
-                                <div class="card sta-u117">
-                                    <div id="statAttendanceRate" class="sta-u118">
-                                        0%</div>
-                                    <div class="sta-u119">
-                                        Overall Rate</div>
-                                </div>
-                                <div class="card sta-u120">
-                                    <div id="statDaysPresent" class="sta-u121">
-                                        0</div>
-                                    <div class="sta-u119">
-                                        Days Present</div>
-                                </div>
-                            </div>
+                            <div class="section-stack sta-u80">
+                                <!-- (2026-07-13) Removed Support Services & Quick Resources; was cards -->
 
-                            <div class="card sta-u122">
-                                <div class="row-between sta-u123">
-                                    <div>
-                                        <div class="sta-u124">
-                                            Attendance History</div>
-                                        <span class="sta-u125">Timestamped presence
-                                            log</span>
-                                    </div>
-                                    <!-- (2026-07-13) Add export buttons for history tab; was icon only -->
-                                    <div class="sta-u126">
-                                        <button id="btnExportStudentAttendanceCsv" type="button"
-                                            class="btn btn-sm sta-u127" title="Export CSV">CSV</button>
-                                        <button id="btnExportStudentAttendanceJson" type="button"
-                                            class="btn btn-sm sta-u127" title="Export JSON">JSON</button>
-                                        <span class="material-symbols-outlined sta-u128">history</span>
+                                <!-- (2026-07-13) Removed My Inquiries tab & panel; was dual sub-tabs -->
+                                <div id="gadAnnouncementsPanel">
+                                    <div id="gadPostsFeed">
+                                        <div id="feedLoader" class="sta-u83">
+                                            <span class="spinner sta-u84"></span>
+                                            <p class="sta-u85">Loading announcements...
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
-                                <div id="attendanceHistoryList">
-                                    <div class="sta-u129">
-                                        No attendance records found.</div>
-                                </div>
                             </div>
+                        </section>
 
-                            <div class="card sta-u130">
-                                <div class="sta-u131">
-                                    <div class="sta-u132">
-                                        Academic Standing</div>
-                                    <div id="academicStandingText" class="sta-u133">
-                                        Initializing...</div>
-                                    <p id="academicStandingCopy" class="sta-u134">Please record
-                                        your first attendance to see your standing.</p>
+                        <!-- Activity History Page -->
+                        <section class="page" id="page-history" data-page="history">
+                            <div class="section-stack">
+                                <!-- (2026-07-13) Uniform Activity History header; was basic header -->
+                                <div class="page-header sta-u13">
+                                    <div class="icon-badge sta-u89">
+                                        <span class="material-symbols-outlined sta-u15">manage_history</span>
+                                    </div>
+                                    <div class="sta-u16">
+                                        <div class="eyebrow sta-u90">
+                                            YOUR TIMELINE</div>
+                                        <h1 class="page-title sta-u91">
+                                            Activity History</h1>
+                                        <p class="page-copy sta-u18">
+                                            A log of your SOS alerts, attendance, and vault activity.</p>
+                                    </div>
                                 </div>
-                                <span class="material-symbols-outlined sta-u135">military_tech</span>
+
+                                <!-- Filter chips -->
+                                <div class="sta-u92">
+                                    <button class="history-filter-btn active" data-filter="all"
+                                        onclick="filterHistory('all')">All</button>
+                                    <button class="history-filter-btn" data-filter="sos"
+                                        onclick="filterHistory('sos')">SOS</button>
+                                    onclick="filterHistory('sos')">Reports</button>
+                                    <button class="history-filter-btn" data-filter="attendance"
+                                        onclick="filterHistory('attendance')">Attendance</button>
+                                    <button class="history-filter-btn" data-filter="vault"
+                                        onclick="filterHistory('vault')">Vault</button>
+                                </div>
+
+                                <!-- Timeline list -->
+                                <div class="card sta-u93">
+                                    <div id="historyTimeline">
+                                        <div class="sta-u94">
+                                            <span class="material-symbols-outlined sta-u95">hourglass_empty</span>
+                                            Loading your activity...
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="card sta-u93">
+                                    <div class="sta-u96">
+                                        <div>
+                                            <div class="mini-label">NOTIFICATIONS</div>
+                                            <div class="sta-u97">Notification History</div>
+                                        </div>
+                                        <span class="material-symbols-outlined sta-u98">notifications</span>
+                                    </div>
+                                    <div id="historyNotifications" class="notif-history-list">
+                                        <div class="notif-empty sta-u99">No notifications yet</div>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </section>
+                        </section>
+
+                        <section class="page" id="page-attendance" data-page="attendance">
+                            <div class="section-stack">
+                                <!-- (2026-07-13) Fix closed page-header and uniform Attendance card stack; was unclosed header tag -->
+                                <div class="page-header sta-u13">
+                                    <div class="icon-badge sta-u100">
+                                        <span class="material-symbols-outlined sta-u15">fact_check</span>
+                                    </div>
+                                    <div class="sta-u16">
+                                        <!-- (2026-07-13) Remove eyebrow from attendance header; was eyebrow tag -->
+                                        <h1 class="page-title sta-u17">
+                                            Attendance</h1>
+                                        <p class="page-copy sta-u18">
+                                            Time in or out with automatic time and location logging.</p>
+                                    </div>
+                                </div>
+
+                                <div class="card sta-u101">
+                                    <div class="sta-u102">
+                                        <div>
+                                            <div class="mini-label sta-u103">
+                                                Presence Status</div>
+                                            <div class="sta-u104">
+                                                Campus Attendance</div>
+                                        </div>
+                                        <div id="attendanceStatusPill" class="sta-u105">
+                                            <span id="attendanceStatusDot" class="sta-u106"></span>
+                                            <span id="currentStatusText">Timed Out</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="sta-u107">
+                                        <button id="timeInBtn" class="button-primary sta-u108">
+                                            <span class="material-symbols-outlined sta-u109">login</span>
+                                            <span>TIME IN</span>
+                                        </button>
+                                        <button id="timeOutBtn" class="button-primary sta-u110" disabled>
+                                            <span class="material-symbols-outlined sta-u109">logout</span>
+                                            <span>TIME OUT</span>
+                                        </button>
+                                    </div>
+
+                                    <div class="sta-u111">
+                                        <div class="sta-u112">
+                                            <div class="mini-label sta-u113">
+                                                Last Log Time</div>
+                                            <div id="attendanceLastTime" class="sta-u114">
+                                                No records yet</div>
+                                        </div>
+                                        <div class="sta-u115">
+                                            <div class="mini-label sta-u113">
+                                                Last Location</div>
+                                            <!-- (2026-07-13) Wrap long location text; was nowrap overflowing card -->
+                                            <div id="attendanceLastLocation" class="sta-u116">
+                                                No records yet</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="sta-u56">
+                                    <div class="card sta-u117">
+                                        <div id="statAttendanceRate" class="sta-u118">
+                                            0%</div>
+                                        <div class="sta-u119">
+                                            Overall Rate</div>
+                                    </div>
+                                    <div class="card sta-u120">
+                                        <div id="statDaysPresent" class="sta-u121">
+                                            0</div>
+                                        <div class="sta-u119">
+                                            Days Present</div>
+                                    </div>
+                                </div>
+
+                                <div class="card sta-u122">
+                                    <div class="row-between sta-u123">
+                                        <div>
+                                            <div class="sta-u124">
+                                                Attendance History</div>
+                                            <span class="sta-u125">Timestamped presence
+                                                log</span>
+                                        </div>
+                                        <!-- (2026-07-13) Add export buttons for history tab; was icon only -->
+                                        <div class="sta-u126">
+                                            <button id="btnExportStudentAttendanceCsv" type="button"
+                                                class="btn btn-sm sta-u127" title="Export CSV">CSV</button>
+                                            <button id="btnExportStudentAttendanceJson" type="button"
+                                                class="btn btn-sm sta-u127" title="Export JSON">JSON</button>
+                                            <span class="material-symbols-outlined sta-u128">history</span>
+                                        </div>
+                                    </div>
+                                    <div id="attendanceHistoryList">
+                                        <div class="sta-u129">
+                                            No attendance records found.</div>
+                                    </div>
+                                </div>
+
+                                <div class="card sta-u130">
+                                    <div class="sta-u131">
+                                        <div class="sta-u132">
+                                            Academic Standing</div>
+                                        <div id="academicStandingText" class="sta-u133">
+                                            Initializing...</div>
+                                        <p id="academicStandingCopy" class="sta-u134">Please record
+                                            your first attendance to see your standing.</p>
+                                    </div>
+                                    <span class="material-symbols-outlined sta-u135">military_tech</span>
+                                </div>
+                            </div>
+                        </section>
 
 
             </div>
@@ -588,6 +739,9 @@
                         aria-label="Emergency SOS">
                         <span class="material-symbols-outlined">emergency</span>
                         <span>SOS</span>
+                        aria-label="Report Incident">
+                        <span class="material-symbols-outlined">assignment_late</span>
+                        <span>Report</span>
                     </button>
                     <button class="nav-item" type="button" data-nav="gad" onclick="setActiveView('gad')"
                         aria-label="GAD Bulletin">
@@ -606,6 +760,8 @@
             <button class="sos-fab" type="button" id="globalSosFab" data-nav-target="sos"
                 aria-label="Open Emergency SOS">
                 <span class="material-symbols-outlined">emergency</span>
+                aria-label="File Incident Report">
+                <span class="material-symbols-outlined">assignment_late</span>
             </button>
 
             <!-- (2026-07-13) Removed redundant globalGadFab; was overlapping with SOS FAB -->

@@ -1,6 +1,6 @@
 <!-- (2026-07-13) Consolidated admin login, dashboard & analytics views; was 3 files -->
 <section id="adminLoginSection" class="admin-view-section is-hidden">
-<div class="login-container">
+    <div class="login-container">
         <div class="header">
             <div class="logo-wrap">
                 <span class="material-symbols-outlined">admin_panel_settings</span>
@@ -17,7 +17,8 @@
                 <label for="adminEmail">Administrator Email</label>
                 <div class="input-wrapper">
                     <span class="material-symbols-outlined">mail</span>
-                    <input type="email" id="adminEmail" name="securo_adm_id" placeholder="Enter administrator email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required>
+                    <input type="email" id="adminEmail" name="securo_adm_id" placeholder="Enter administrator email"
+                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required>
                 </div>
             </div>
 
@@ -26,7 +27,8 @@
                 <div class="input-wrapper">
                     <span class="material-symbols-outlined">lock</span>
                     <!-- (2026-07-13) Use masked text to suppress breach alert; was pass input -->
-                    <input type="text" id="password" class="secure-mask-input" placeholder="Enter password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required>
+                    <input type="text" id="password" class="secure-mask-input" placeholder="Enter password"
+                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required>
                     <button type="button" class="btn adm-u1" data-password-target="password">
                         <span class="material-symbols-outlined">visibility</span>
                     </button>
@@ -44,7 +46,7 @@
     </div>
 </section>
 <div id="adminDashboardShell" class="admin-view-section">
-<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
     <div class="admin-shell">
         <div class="glass-shell">
@@ -65,6 +67,7 @@
                     <div id="topbarSosAlertBadge" class="capsule adm-u7">
                         <span class="signal-dot adm-u8"></span>
                         <span id="topbarSosCountText">0 Critical SOS</span>
+                        <span id="topbarSosCountText">0 Open Reports</span>
                     </div>
                     <div class="signal-chip">
                         <span class="signal-dot"></span>
@@ -76,7 +79,8 @@
                     </a>
                     <!-- (2026-07-13) Add notification bell left of Log Out button; was absent -->
                     <div class="adm-notif-bell-wrap" id="adminNotifBellWrap">
-                        <button type="button" class="adm-notif-bell-btn" id="adminNotifBellBtn" aria-label="Admin Notifications" title="Notifications">
+                        <button type="button" class="adm-notif-bell-btn" id="adminNotifBellBtn"
+                            aria-label="Admin Notifications" title="Notifications">
                             <span class="material-symbols-outlined">notifications</span>
                             <span class="adm-notif-bell-badge" id="adminNotifBellBadge" hidden>0</span>
                         </button>
@@ -84,13 +88,34 @@
                         <div class="adm-notif-dropdown" id="adminNotifDropdown">
                             <div class="adm-notif-dropdown-head">
                                 <strong>Notifications</strong>
-                                <span class="adm-notif-dropdown-count" id="adminNotifDropdownCount">0 pending</span>
+                                <!-- (2026-07-13) Rename to Mark as read & add Delete toggle; was Read all -->
+                                <div class="adm-notif-dropdown-head-actions">
+                                    <span class="adm-notif-dropdown-count" id="adminNotifDropdownCount">0 pending</span>
+                                    <button type="button" class="adm-notif-read-all-btn" id="adminNotifReadAllBtn"
+                                        title="Mark all notifications as read">Mark as read</button>
+                                    <button type="button" class="adm-notif-delete-btn" id="adminNotifDeleteModeBtn"
+                                        title="Select notifications to delete">Delete</button>
+                                </div>
+                            </div>
+                            <!-- (2026-07-13) Multi-select delete bar for notifications; was absent -->
+                            <div class="adm-notif-delete-bar" id="adminNotifDeleteBar" hidden>
+                                <label class="adm-notif-select-all-label">
+                                    <input type="checkbox" id="adminNotifSelectAllCheckbox">
+                                    <span>Select all</span>
+                                </label>
+                                <div class="adm-notif-delete-bar-actions">
+                                    <button type="button" class="adm-notif-confirm-del-btn"
+                                        id="adminNotifConfirmDeleteBtn" disabled>Delete (0)</button>
+                                    <button type="button" class="adm-notif-cancel-del-btn"
+                                        id="adminNotifCancelDeleteBtn">Cancel</button>
+                                </div>
                             </div>
                             <div class="adm-notif-dropdown-list" id="adminNotifDropdownList"></div>
                         </div>
                     </div>
                     <!-- (2026-07-13) Soft red rounded logout button from images 3 & 4; was square grey -->
-                    <button class="action-btn adm-u11" id="topbarDirectLogoutBtn" type="button" title="Sign out of command center">
+                    <button class="action-btn adm-u11" id="topbarDirectLogoutBtn" type="button"
+                        title="Sign out of command center">
                         <span class="material-symbols-outlined adm-u12">logout</span>
                         <span>Log Out</span>
                     </button>
@@ -132,6 +157,8 @@
                             <button class="tab-btn" data-tab="sos">
                                 <span class="material-symbols-outlined">crisis_alert</span>
                                 <span>Live SOS Queue</span>
+                                <span class="material-symbols-outlined">assignment_late</span>
+                                <span>Incident Reports</span>
                                 <span id="sidebarSosCounter" class="capsule adm-u16">0</span>
                             </button>
                             <button class="tab-btn" data-tab="reports">
@@ -223,10 +250,26 @@
                                     <div class="adm-skel-box" style="width:154px;height:20px;margin-top:10px;"></div>
                                     <div class="adm-skel-box" style="width:260px;height:11px;margin-top:6px;"></div>
                                     <div class="adm-skel-bars">
-                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:110px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
-                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:128px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
-                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:138px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
-                                        <div class="adm-skel-bar-item"><div class="adm-skel-box" style="width:98px;height:12px;"></div><div class="adm-skel-box" style="width:100%;height:8px;border-radius:999px;"></div></div>
+                                        <div class="adm-skel-bar-item">
+                                            <div class="adm-skel-box" style="width:110px;height:12px;"></div>
+                                            <div class="adm-skel-box"
+                                                style="width:100%;height:8px;border-radius:999px;"></div>
+                                        </div>
+                                        <div class="adm-skel-bar-item">
+                                            <div class="adm-skel-box" style="width:128px;height:12px;"></div>
+                                            <div class="adm-skel-box"
+                                                style="width:100%;height:8px;border-radius:999px;"></div>
+                                        </div>
+                                        <div class="adm-skel-bar-item">
+                                            <div class="adm-skel-box" style="width:138px;height:12px;"></div>
+                                            <div class="adm-skel-box"
+                                                style="width:100%;height:8px;border-radius:999px;"></div>
+                                        </div>
+                                        <div class="adm-skel-bar-item">
+                                            <div class="adm-skel-box" style="width:98px;height:12px;"></div>
+                                            <div class="adm-skel-box"
+                                                style="width:100%;height:8px;border-radius:999px;"></div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -237,9 +280,42 @@
                                     <div class="adm-skel-box" style="width:180px;height:20px;margin-top:10px;"></div>
                                     <div class="adm-skel-box" style="width:240px;height:11px;margin-top:6px;"></div>
                                     <div class="adm-skel-list">
-                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:58%;height:13px;"></div><div class="adm-skel-box" style="width:36%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
-                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:52%;height:13px;"></div><div class="adm-skel-box" style="width:32%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
-                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:64%;height:13px;"></div><div class="adm-skel-box" style="width:38%;height:10px;"></div></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div><div class="adm-skel-box" style="width:54px;height:22px;border-radius:999px;"></div></div>
+                                        <div class="adm-skel-list-row">
+                                            <div class="adm-skel-box"
+                                                style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div>
+                                            <div style="flex:1;display:grid;gap:6px;">
+                                                <div class="adm-skel-box" style="width:58%;height:13px;"></div>
+                                                <div class="adm-skel-box" style="width:36%;height:10px;"></div>
+                                            </div>
+                                            <div class="adm-skel-box"
+                                                style="width:54px;height:22px;border-radius:999px;"></div>
+                                            <div class="adm-skel-box"
+                                                style="width:54px;height:22px;border-radius:999px;"></div>
+                                        </div>
+                                        <div class="adm-skel-list-row">
+                                            <div class="adm-skel-box"
+                                                style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div>
+                                            <div style="flex:1;display:grid;gap:6px;">
+                                                <div class="adm-skel-box" style="width:52%;height:13px;"></div>
+                                                <div class="adm-skel-box" style="width:32%;height:10px;"></div>
+                                            </div>
+                                            <div class="adm-skel-box"
+                                                style="width:54px;height:22px;border-radius:999px;"></div>
+                                            <div class="adm-skel-box"
+                                                style="width:54px;height:22px;border-radius:999px;"></div>
+                                        </div>
+                                        <div class="adm-skel-list-row">
+                                            <div class="adm-skel-box"
+                                                style="width:34px;height:34px;border-radius:50%;flex-shrink:0;"></div>
+                                            <div style="flex:1;display:grid;gap:6px;">
+                                                <div class="adm-skel-box" style="width:64%;height:13px;"></div>
+                                                <div class="adm-skel-box" style="width:38%;height:10px;"></div>
+                                            </div>
+                                            <div class="adm-skel-box"
+                                                style="width:54px;height:22px;border-radius:999px;"></div>
+                                            <div class="adm-skel-box"
+                                                style="width:54px;height:22px;border-radius:999px;"></div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="adm-skel-card">
@@ -247,9 +323,33 @@
                                     <div class="adm-skel-box" style="width:204px;height:20px;margin-top:10px;"></div>
                                     <div class="adm-skel-box" style="width:250px;height:11px;margin-top:6px;"></div>
                                     <div class="adm-skel-list">
-                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:62%;height:13px;"></div><div class="adm-skel-box" style="width:85%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
-                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:55%;height:13px;"></div><div class="adm-skel-box" style="width:78%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
-                                        <div class="adm-skel-list-row"><div class="adm-skel-box" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div><div style="flex:1;display:grid;gap:6px;"><div class="adm-skel-box" style="width:68%;height:13px;"></div><div class="adm-skel-box" style="width:82%;height:10px;"></div></div><div class="adm-skel-box" style="width:74px;height:12px;"></div></div>
+                                        <div class="adm-skel-list-row">
+                                            <div class="adm-skel-box"
+                                                style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div>
+                                            <div style="flex:1;display:grid;gap:6px;">
+                                                <div class="adm-skel-box" style="width:62%;height:13px;"></div>
+                                                <div class="adm-skel-box" style="width:85%;height:10px;"></div>
+                                            </div>
+                                            <div class="adm-skel-box" style="width:74px;height:12px;"></div>
+                                        </div>
+                                        <div class="adm-skel-list-row">
+                                            <div class="adm-skel-box"
+                                                style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div>
+                                            <div style="flex:1;display:grid;gap:6px;">
+                                                <div class="adm-skel-box" style="width:55%;height:13px;"></div>
+                                                <div class="adm-skel-box" style="width:78%;height:10px;"></div>
+                                            </div>
+                                            <div class="adm-skel-box" style="width:74px;height:12px;"></div>
+                                        </div>
+                                        <div class="adm-skel-list-row">
+                                            <div class="adm-skel-box"
+                                                style="width:34px;height:34px;border-radius:10px;flex-shrink:0;"></div>
+                                            <div style="flex:1;display:grid;gap:6px;">
+                                                <div class="adm-skel-box" style="width:68%;height:13px;"></div>
+                                                <div class="adm-skel-box" style="width:82%;height:10px;"></div>
+                                            </div>
+                                            <div class="adm-skel-box" style="width:74px;height:12px;"></div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -285,7 +385,8 @@
                                 <div>
                                     <div class="eyebrow">Roles</div>
                                     <h2 class="chart-title">User Distribution</h2>
-                                    <p class="chart-copy">A quick view of student, guardian, and admin account balance.</p>
+                                    <p class="chart-copy">A quick view of student, guardian, and admin account balance.
+                                    </p>
                                 </div>
                                 <div class="role-chart-wrap">
                                     <div class="role-chart" id="roleChart">
@@ -303,7 +404,8 @@
                                 <div>
                                     <div class="eyebrow">Reach</div>
                                     <h2 class="chart-title">Platform Activity</h2>
-                                    <p class="chart-copy">Visual reach snapshot for users, GAD posts, and support conversations.</p>
+                                    <p class="chart-copy">Visual reach snapshot for users, GAD posts, and support
+                                        conversations.</p>
                                 </div>
                                 <div class="bar-list" id="statsBarList"></div>
                             </div>
@@ -311,7 +413,8 @@
                                 <div>
                                     <div class="eyebrow">Reporters</div>
                                     <h2 class="chart-title">Most Active Reporters</h2>
-                                    <p class="chart-copy">Students and staff who sent the most SOS or evidence reports.</p>
+                                    <p class="chart-copy">Students and staff who sent the most SOS or evidence reports.
+                                    </p>
                                 </div>
                                 <div class="table-list" id="reporterStatsList"></div>
                             </div>
@@ -319,22 +422,25 @@
                                 <div>
                                     <div class="eyebrow">Notifications</div>
                                     <h2 class="chart-title">Admin Notification History</h2>
-                                    <p class="chart-copy">Recent system-facing account notifications for the admin account.</p>
+                                    <p class="chart-copy">Recent system-facing account notifications for the admin
+                                        account.</p>
                                 </div>
                                 <div class="table-list" id="adminNotificationHistory"></div>
                             </div>
                         </div>
                         <!-- (2026-07-13) Inline cache hydration for stats; was delayed blank DOM -->
-                        
+
 
                         <div class="panel-card">
                             <div class="accounts-head">
                                 <div>
                                     <div class="eyebrow">Accounts</div>
                                     <h2 class="chart-title">Account Snapshot</h2>
-                                    <p class="chart-copy">Quick account overview. Use the Users tab for editing, adding, and deleting profiles.</p>
+                                    <p class="chart-copy">Quick account overview. Use the Users tab for editing, adding,
+                                        and deleting profiles.</p>
                                 </div>
-                                <input type="search" id="statsUserSearch" class="glass-input search-input" placeholder="Search users, IDs, or email">
+                                <input type="search" id="statsUserSearch" class="glass-input search-input"
+                                    placeholder="Search users, IDs, or email">
                             </div>
                             <div class="table-list adm-u24" id="statsUserList"></div>
                         </div>
@@ -349,7 +455,11 @@
                                     <div>
                                         <div class="eyebrow adm-u28">INCIDENT INTELLIGENCE</div>
                                         <h2 class="chart-title adm-u29">Campus SOS Hotspots & Incident Map</h2>
-                                        <p class="chart-copy">Real-time emergency signal visualization with campus geofence perimeter and facilities.</p>
+                                        <p class="chart-copy">Real-time emergency signal visualization with campus
+                                            geofence perimeter and facilities.</p>
+                                        <h2 class="chart-title adm-u29">Campus Incident Map &amp; Reports</h2>
+                                        <p class="chart-copy">Submitted incident locations with campus geofence
+                                            perimeter and facilities.</p>
                                     </div>
                                     <div class="adm-u30">
                                         <button class="action-btn adm-u31" id="btnEditGeofence" type="button">
@@ -378,7 +488,8 @@
                                     <div>
                                         <div class="eyebrow adm-u28">ACTIVE SIGNALS</div>
                                         <h2 class="chart-title adm-u29">Recent SOS Reporters</h2>
-                                        <p class="chart-copy">Students & staff distress logs with report frequencies.</p>
+                                        <p class="chart-copy">Students & staff distress logs with report frequencies.
+                                        </p>
                                     </div>
                                     <span class="capsule adm-u39" id="adminRecentReportersCount">0 Users</span>
                                 </div>
@@ -391,10 +502,16 @@
                                 <div>
                                     <div class="eyebrow adm-u28">INCIDENT LOGS</div>
                                     <h2 class="chart-title">SOS Triggers & Emergency History</h2>
-                                    <p class="chart-copy">Verified reporter identities, student numbers, incident coordinates, and map links.</p>
+                                    <p class="chart-copy">Verified reporter identities, student numbers, incident
+                                        coordinates, and map links.</p>
+                                    <div class="eyebrow adm-u28">INVESTIGATION LOGS</div>
+                                    <h2 class="chart-title">Incident Reports &amp; GAD Investigation Logs</h2>
+                                    <p class="chart-copy">Submitted incident titles, descriptions, categories, evidence
+                                        photos, and campus locations.</p>
                                 </div>
                                 <div class="section-actions">
-                                    <input type="search" id="sosLogSearch" class="glass-input search-input" placeholder="Search reporter name, ID, or location">
+                                    <input type="search" id="sosLogSearch" class="glass-input search-input"
+                                        placeholder="Search reporter name, ID, or location">
                                 </div>
                             </div>
                             <div class="users-table-head adm-u41">
@@ -415,20 +532,22 @@
                                 <div>
                                     <div class="eyebrow">Directory</div>
                                     <h2 class="chart-title">User Directory</h2>
-                                    <p class="chart-copy">Review users first, then use the 3-dot action button to edit each account in a modal.</p>
+                                    <p class="chart-copy">Click any user name to view full profile, linked guardian
+                                        emergency contact, and ID verification.</p>
                                 </div>
                                 <div class="section-actions adm-u44">
-                                    <input type="search" id="managementUserSearch" class="glass-input search-input adm-u45" placeholder="Search users (students, parents, staff)...">
-                                    <!-- (2026-07-13) Add directory role filter chips for user and parent; was absent -->
-                                    <div class="user-role-filter-chips adm-u46">
-                                        <!-- (2026-07-13) User and parent filter chips; was absent -->
-                                        <button type="button" class="user-filter-btn active" data-user-filter="all">All</button>
-                                        <button type="button" class="user-filter-btn" data-user-filter="student">Students</button>
-                                        <button type="button" class="user-filter-btn" data-user-filter="guardian">Parents</button>
-                                        <button type="button" class="user-filter-btn" data-user-filter="staff">Staff</button>
-                                        <!-- (2026-07-13) Add Pending verification queue filter chip; was ID Review -->
-                                        <button type="button" class="user-filter-btn" data-user-filter="id_review">Pending (<span id="idReviewQueueCount">0</span>)</button>
-                                    </div>
+                                    <!-- (2026-07-13) Toggle bulk delete mode before showing checkboxes; was always shown -->
+                                    <button class="ghost-btn" id="toggleBulkDeleteModeBtn" type="button">
+                                        <span class="material-symbols-outlined">checklist</span>
+                                        <span>Delete Multiple</span>
+                                    </button>
+                                    <button class="danger-btn" id="bulkDeleteUsersBtn" type="button" hidden>
+                                        <span class="material-symbols-outlined">delete_sweep</span>
+                                        <span id="bulkDeleteUsersText">Delete Selected (0)</span>
+                                    </button>
+                                    <button class="ghost-btn" id="cancelBulkDeleteBtn" type="button" hidden>
+                                        <span>Cancel</span>
+                                    </button>
                                     <!-- (2026-07-13) Add bulk user import button; was single user create only -->
                                     <button class="ghost-btn adm-u47" id="bulkImportUsersBtn" type="button">
                                         <span class="material-symbols-outlined">upload_file</span>
@@ -440,38 +559,63 @@
                                     </button>
                                 </div>
                             </div>
+                            <!-- (2026-07-13) Place search & filter chips in dedicated toolbar row; was cramped -->
+                            <div class="directory-filter-toolbar">
+                                <input type="search" id="managementUserSearch" class="glass-input search-input adm-u45"
+                                    placeholder="Search users (students, parents, staff)...">
+                                <!-- (2026-07-13) Add directory role filter chips for user and parent; was absent -->
+                                <div class="user-role-filter-chips adm-u46">
+                                    <!-- (2026-07-13) User and parent filter chips; was absent -->
+                                    <button type="button" class="user-filter-btn active"
+                                        data-user-filter="all">All</button>
+                                    <button type="button" class="user-filter-btn"
+                                        data-user-filter="student">Students</button>
+                                    <button type="button" class="user-filter-btn"
+                                        data-user-filter="guardian">Parents</button>
+                                    <button type="button" class="user-filter-btn"
+                                        data-user-filter="staff">Staff</button>
+                                    <!-- (2026-07-13) Add Pending verification queue filter chip; was ID Review -->
+                                    <button type="button" class="user-filter-btn" data-user-filter="id_review">Pending
+                                        (<span id="idReviewQueueCount">0</span>)</button>
+                                </div>
+                            </div>
 
                             <!-- (2026-07-13) Add dedicated Pending verification section; was mixed list -->
                             <div class="pending-users-section" id="pendingUsersSection">
                                 <div class="pending-users-head">
                                     <div>
                                         <h3 class="pending-users-title">Pending Verification</h3>
-                                        <p class="pending-users-copy">Review unverified or newly registered accounts below. Approve or decline to send an email notice.</p>
+                                        <p class="pending-users-copy">Click any user name to inspect details, or
+                                            approve/decline directly to email their result.</p>
                                     </div>
                                     <span class="id-verify-pill is-pending" id="pendingUsersCountPill">0 pending</span>
                                 </div>
                                 <div class="users-table-head adm-u17 pending-users-head-cols">
-                                    <span>User</span>
+                                    <span class="user-select-head-wrap"><input type="checkbox"
+                                            id="selectAllPendingCheckbox" class="user-select-checkbox"
+                                            title="Select all pending accounts"><span>User</span></span>
                                     <span>Role &amp; Status</span>
                                     <span>Email / ID</span>
                                     <span class="adm-u42">Actions</span>
                                 </div>
                                 <div class="users-table" id="pendingUsersList"></div>
                             </div>
+                        </div>
 
-                            <!-- Verified accounts directory section -->
-                            <div class="verified-directory-wrap" id="verifiedDirectoryWrap">
-                                <div class="verified-directory-head">
-                                    <h3 class="pending-users-title">Verified Directory</h3>
-                                </div>
-                                <div class="users-table-head adm-u17">
-                                    <span>User</span>
-                                    <span>Role</span>
-                                    <span>Email / ID</span>
-                                    <span class="adm-u42">More</span>
-                                </div>
-                                <div class="users-table" id="managementUserList"></div>
+                        <!-- (2026-07-13) Separate Verified Directory into its own card; was nested -->
+                        <div class="panel-card verified-directory-wrap" id="verifiedDirectoryWrap">
+                            <div class="verified-directory-head">
+                                <h3 class="pending-users-title">Verified Directory</h3>
                             </div>
+                            <div class="users-table-head adm-u17">
+                                <span class="user-select-head-wrap"><input type="checkbox" id="selectAllUsersCheckbox"
+                                        class="user-select-checkbox"
+                                        title="Select all verified accounts"><span>User</span></span>
+                                <span>Role</span>
+                                <span>Email / ID</span>
+                                <span class="adm-u42">More</span>
+                            </div>
+                            <div class="users-table" id="managementUserList"></div>
                         </div>
                     </section>
 
@@ -493,7 +637,9 @@
                                         <span class="announcement-input-label">Announcement Body</span>
                                         <span class="announcement-input-hint">Clear, short, and official</span>
                                     </div>
-                                    <textarea id="gadPostText" class="glass-textarea announcement-textarea" placeholder="Write the official announcement here..." maxlength="500"></textarea>
+                                    <textarea id="gadPostText" class="glass-textarea announcement-textarea"
+                                        placeholder="Write the official announcement here..."
+                                        maxlength="500"></textarea>
                                 </div>
                                 <input id="gadImageInput" type="file" accept="image/*" hidden>
                                 <div class="image-preview-card" id="gadImagePreviewCard">
@@ -529,7 +675,8 @@
                                     <p>Manage posts and see how many users they can reach.</p>
                                 </div>
                                 <div class="section-actions">
-                                    <input type="search" id="gadSearch" class="glass-input search-input" placeholder="Search GAD posts">
+                                    <input type="search" id="gadSearch" class="glass-input search-input"
+                                        placeholder="Search GAD posts">
                                 </div>
                             </div>
                             <div class="hero-grid adm-u49">
@@ -569,26 +716,34 @@
                                         </div>
                                         <!-- (2026-07-13) Add New Message compose button next to refresh; was refresh only -->
                                         <div class="admin-msg-head-actions">
-                                            <button id="btnAdminNewMessage" class="admin-new-msg-btn" type="button" title="Start or continue a conversation">
+                                            <button id="btnAdminNewMessage" class="admin-new-msg-btn" type="button"
+                                                title="Start or continue a conversation">
                                                 <span class="material-symbols-outlined">edit_square</span>
                                                 <span>New</span>
                                             </button>
-                                            <button id="btnRefreshThreads" class="icon-btn adm-u54" type="button" title="Refresh conversations">
+                                            <button id="btnRefreshThreads" class="icon-btn adm-u54" type="button"
+                                                title="Refresh conversations">
                                                 <span class="material-symbols-outlined adm-u10">refresh</span>
                                             </button>
                                         </div>
                                     </div>
                                     <div class="messages-search-box">
                                         <span class="material-symbols-outlined adm-u55">search</span>
-                                        <input type="text" id="threadSearchInput" placeholder="Search by student or message...">
+                                        <input type="text" id="threadSearchInput"
+                                            placeholder="Search by student or message...">
                                     </div>
                                     <div class="messages-filter-chips">
-                                        <button type="button" class="msg-filter-chip active" data-msg-filter="all">All</button>
-                                        <button type="button" class="msg-filter-chip" data-msg-filter="unread">Unread</button>
-                                        <button type="button" class="msg-filter-chip" data-msg-filter="student">Students</button>
-                                        <button type="button" class="msg-filter-chip" data-msg-filter="guardian">Guardians</button>
+                                        <button type="button" class="msg-filter-chip active"
+                                            data-msg-filter="all">All</button>
+                                        <button type="button" class="msg-filter-chip"
+                                            data-msg-filter="unread">Unread</button>
+                                        <button type="button" class="msg-filter-chip"
+                                            data-msg-filter="student">Students</button>
+                                        <button type="button" class="msg-filter-chip"
+                                            data-msg-filter="guardian">Guardians</button>
                                         <!-- (2026-07-13) Add Staff filter chip in Messages; was Students/Guardians -->
-                                        <button type="button" class="msg-filter-chip" data-msg-filter="staff">Staff</button>
+                                        <button type="button" class="msg-filter-chip"
+                                            data-msg-filter="staff">Staff</button>
                                     </div>
                                 </div>
                                 <div id="threadList" class="messages-thread-list">
@@ -603,20 +758,26 @@
                                             <h3>New Message</h3>
                                             <p>Search any student, staff, or parent to start or continue a chat</p>
                                         </div>
-                                        <button type="button" id="closeAdminNewMsgBtn" class="icon-btn" aria-label="Close">
+                                        <button type="button" id="closeAdminNewMsgBtn" class="icon-btn"
+                                            aria-label="Close">
                                             <span class="material-symbols-outlined">close</span>
                                         </button>
                                     </div>
                                     <div class="admin-new-msg-search">
                                         <span class="material-symbols-outlined">search</span>
-                                        <input type="text" id="adminNewMsgSearchInput" placeholder="Search by name, ID number, or email..." autocomplete="off">
+                                        <input type="text" id="adminNewMsgSearchInput"
+                                            placeholder="Search by name, ID number, or email..." autocomplete="off">
                                     </div>
                                     <!-- Recipient role filter chips -->
                                     <div class="admin-new-msg-chips" id="adminNewMsgChips">
-                                        <button type="button" class="admin-new-msg-chip active" data-newmsg-role="all">All</button>
-                                        <button type="button" class="admin-new-msg-chip" data-newmsg-role="student">Students</button>
-                                        <button type="button" class="admin-new-msg-chip" data-newmsg-role="staff">Staff</button>
-                                        <button type="button" class="admin-new-msg-chip" data-newmsg-role="guardian">Parents</button>
+                                        <button type="button" class="admin-new-msg-chip active"
+                                            data-newmsg-role="all">All</button>
+                                        <button type="button" class="admin-new-msg-chip"
+                                            data-newmsg-role="student">Students</button>
+                                        <button type="button" class="admin-new-msg-chip"
+                                            data-newmsg-role="staff">Staff</button>
+                                        <button type="button" class="admin-new-msg-chip"
+                                            data-newmsg-role="guardian">Parents</button>
                                     </div>
                                     <div id="adminNewMsgList" class="admin-new-msg-list"></div>
                                 </div>
@@ -625,7 +786,8 @@
                                 <div id="chatHeader" class="messages-header">
                                     <div class="messages-header-left">
                                         <!-- (2026-07-13) Add mobile back button for thread list navigation; was absent -->
-                                        <button id="btnMobileBackToThreads" type="button" class="mobile-chat-back-btn" title="Back to conversations">
+                                        <button id="btnMobileBackToThreads" type="button" class="mobile-chat-back-btn"
+                                            title="Back to conversations">
                                             <span class="material-symbols-outlined">arrow_back</span>
                                         </button>
                                         <div id="activeUserAvatar" class="thread-avatar adm-u56">
@@ -634,8 +796,10 @@
                                         </div>
                                         <div class="messages-header-info">
                                             <div class="messages-header-title-row">
-                                                <span id="activeUserName" class="messages-header-name">Select a conversation</span>
-                                                <span id="activeUserRoleBadge" class="role-pill student adm-u58">Student</span>
+                                                <span id="activeUserName" class="messages-header-name">Select a
+                                                    conversation</span>
+                                                <span id="activeUserRoleBadge"
+                                                    class="role-pill student adm-u58">Student</span>
                                                 <span id="activeUserIdTag" class="adm-u59"></span>
                                             </div>
                                             <div class="messages-header-meta">
@@ -648,11 +812,13 @@
                                         </div>
                                     </div>
                                     <div class="messages-header-actions adm-u48" id="chatHeaderActions">
-                                        <button id="btnToggleStudentDossier" class="action-btn adm-u63" type="button" title="View Student Dossier & Info">
+                                        <button id="btnToggleStudentDossier" class="action-btn adm-u63" type="button"
+                                            title="View Student Dossier & Info">
                                             <span class="material-symbols-outlined adm-u32">badge</span>
                                             <span>User Info</span>
                                         </button>
-                                        <button id="btnHeaderDeleteThread" class="action-btn adm-u64" type="button" title="Delete this conversation">
+                                        <button id="btnHeaderDeleteThread" class="action-btn adm-u64" type="button"
+                                            title="Delete this conversation">
                                             <span class="material-symbols-outlined adm-u34">delete</span>
                                             <span>Delete</span>
                                         </button>
@@ -687,22 +853,35 @@
                                             <span class="material-symbols-outlined adm-u73">chat_bubble</span>
                                         </div>
                                         <h4 class="adm-u74">Direct Dispatch Messaging</h4>
-                                        <p class="adm-u75">Select a student or guardian from the conversation directory to initiate secure safety communications.</p>
+                                        <p class="adm-u75">Select a student or guardian from the conversation directory
+                                            to initiate secure safety communications.</p>
                                     </div>
                                 </div>
 
                                 <!-- Quick Canned Dispatch Templates -->
                                 <div class="messages-canned-bar adm-u48" id="cannedResponseBar">
                                     <span class="adm-u76">Quick Dispatch:</span>
-                                    <button type="button" class="canned-chip" data-canned="Campus Security personnel have been dispatched to your reported coordinates. Please stay where you are.">🚨 Unit Dispatched</button>
-                                    <button type="button" class="canned-chip" data-canned="Please share your current building, floor, or nearby landmark so responders can reach you immediately.">📍 Send Coordinates</button>
-                                    <button type="button" class="canned-chip" data-canned="Please remain in a secure, well-lit location and lock the entrance if possible until officers arrive.">🛡️ Secure In Place</button>
-                                    <button type="button" class="canned-chip" data-canned="Our command team received your report. Can you confirm if anyone is currently injured or in immediate danger?">⚠️ Confirm Danger Status</button>
-                                    <button type="button" class="canned-chip" data-canned="Thank you for confirming your safety. This support inquiry has been verified and marked resolved.">✅ Incident Resolved</button>
+                                    <button type="button" class="canned-chip"
+                                        data-canned="Campus Security personnel have been dispatched to your reported coordinates. Please stay where you are.">🚨
+                                        Unit Dispatched</button>
+                                    <button type="button" class="canned-chip"
+                                        data-canned="Please share your current building, floor, or nearby landmark so responders can reach you immediately.">📍
+                                        Send Coordinates</button>
+                                    <button type="button" class="canned-chip"
+                                        data-canned="Please remain in a secure, well-lit location and lock the entrance if possible until officers arrive.">🛡️
+                                        Secure In Place</button>
+                                    <button type="button" class="canned-chip"
+                                        data-canned="Our command team received your report. Can you confirm if anyone is currently injured or in immediate danger?">⚠️
+                                        Confirm Danger Status</button>
+                                    <button type="button" class="canned-chip"
+                                        data-canned="Thank you for confirming your safety. This support inquiry has been verified and marked resolved.">✅
+                                        Incident Resolved</button>
                                 </div>
 
                                 <div class="messages-composer">
-                                    <input type="text" id="adminChatInput" class="glass-input adm-u77" placeholder="Type a message or click a quick dispatch template... (Press Enter to send)" disabled>
+                                    <input type="text" id="adminChatInput" class="glass-input adm-u77"
+                                        placeholder="Type a message or click a quick dispatch template... (Press Enter to send)"
+                                        disabled>
                                     <button id="adminSendBtn" class="primary-btn adm-u78" disabled>
                                         <span class="material-symbols-outlined">send</span>
                                     </button>
@@ -718,10 +897,12 @@
                                 <div>
                                     <div class="capsule adm-u80">DIGITAL VAULT REPOSITORY</div>
                                     <h2 class="adm-u81">Student Uploaded Evidence &amp; Media</h2>
-                                    <p class="adm-u82">All photos, images, and evidence media stored in the digital vault by students</p>
+                                    <p class="adm-u82">All photos, images, and evidence media stored in the digital
+                                        vault by students</p>
                                 </div>
                                 <div class="adm-u83">
-                                    <button class="ghost-btn adm-u77" id="btnRefreshVault" type="button" title="Synchronize digital vault evidence">
+                                    <button class="ghost-btn adm-u77" id="btnRefreshVault" type="button"
+                                        title="Synchronize digital vault evidence">
                                         <span class="material-symbols-outlined">sync</span>
                                         <span>Sync Vault</span>
                                     </button>
@@ -732,12 +913,16 @@
                             <div class="adm-u84">
                                 <div class="adm-u85">
                                     <span class="material-symbols-outlined adm-u86">search</span>
-                                    <input type="text" id="vaultSearchInput" class="glass-input adm-u87" placeholder="Search by student name, ID, or location...">
+                                    <input type="text" id="vaultSearchInput" class="glass-input adm-u87"
+                                        placeholder="Search by student name, ID, or location...">
                                 </div>
                                 <div class="adm-u88">
-                                    <button class="filter-chip vault-filter-chip active" data-vault-filter="all" type="button">All Media</button>
-                                    <button class="filter-chip vault-filter-chip" data-vault-filter="image" type="button">Images</button>
-                                    <button class="filter-chip vault-filter-chip" data-vault-filter="video" type="button">Videos</button>
+                                    <button class="filter-chip vault-filter-chip active" data-vault-filter="all"
+                                        type="button">All Media</button>
+                                    <button class="filter-chip vault-filter-chip" data-vault-filter="image"
+                                        type="button">Images</button>
+                                    <button class="filter-chip vault-filter-chip" data-vault-filter="video"
+                                        type="button">Videos</button>
                                 </div>
                                 <div class="adm-u89">
                                     Showing <strong id="vaultCountLabel" class="adm-u90">0</strong> items
@@ -761,7 +946,8 @@
                                 <div>
                                     <div class="eyebrow adm-u96">Command Center Audits & Compliance</div>
                                     <h2 class="chart-title adm-u97">Daily Safety & Incident Reports</h2>
-                                    <p class="chart-copy adm-u98">Generate official daily reports and downloadable Excel (.xlsx) workbooks from live Firebase records.</p>
+                                    <p class="chart-copy adm-u98">Generate official daily reports and downloadable Excel
+                                        (.xlsx) workbooks from live Firebase records.</p>
                                 </div>
                                 <div class="adm-u99">
                                     <button class="action-btn adm-u100" id="btnDownloadExcelReport" type="button">
@@ -800,7 +986,8 @@
                                     <label for="reportSearchInput" class="adm-u105">Search Daily Records</label>
                                     <div class="adm-u56">
                                         <span class="material-symbols-outlined adm-u109">search</span>
-                                        <input type="text" id="reportSearchInput" class="glass-input adm-u110" placeholder="Search by Student ID, Student Name, Location, or Status...">
+                                        <input type="text" id="reportSearchInput" class="glass-input adm-u110"
+                                            placeholder="Search by Student ID, Student Name, Location, or Status...">
                                     </div>
                                 </div>
                             </div>
@@ -831,7 +1018,8 @@
                             <div class="card-head adm-u79">
                                 <div>
                                     <h3 id="dailyReportTitle" class="chart-title adm-u124">Daily Safety Dossier</h3>
-                                    <p id="dailyReportSubtitle" class="chart-copy adm-u125">Official breakdown for selected date.</p>
+                                    <p id="dailyReportSubtitle" class="chart-copy adm-u125">Official breakdown for
+                                        selected date.</p>
                                 </div>
                                 <div class="adm-u126">
                                     <button class="action-btn adm-u127" id="btnRefreshDailyReport" type="button">
@@ -856,7 +1044,8 @@
                     <div>
                         <div class="eyebrow" id="userEditorBadge">Profile Editor</div>
                         <h2 class="chart-title" id="userEditorTitle">Select a user</h2>
-                        <p class="chart-copy" id="userEditorCopy">Choose a saved account to edit its details and linked family information.</p>
+                        <p class="chart-copy" id="userEditorCopy">Choose a saved account to edit its details and linked
+                            family information.</p>
                     </div>
                     <span class="role-pill student" id="userEditorRolePill">Student</span>
                 </div>
@@ -887,13 +1076,15 @@
                     <div class="field-block" id="manageUserEmailBlock">
                         <label for="manageUserEmail" id="manageUserEmailLabel">Email</label>
                         <!-- (2026-07-13) Add autocomplete for user email; was missing attribute -->
-                        <input id="manageUserEmail" class="glass-input" type="email" placeholder="user@example.com" autocomplete="username">
+                        <input id="manageUserEmail" class="glass-input" type="email" placeholder="user@example.com"
+                            autocomplete="username">
                     </div>
                     <div class="field-block">
                         <label for="manageUserPassword">Password</label>
                         <div class="adm-u131">
                             <!-- (2026-07-13) Add autocomplete attribute to password; was missing -->
-                            <input id="manageUserPassword" class="glass-input adm-u132" type="password" autocomplete="new-password" placeholder="Required for new sign-in accounts">
+                            <input id="manageUserPassword" class="glass-input adm-u132" type="password"
+                                autocomplete="new-password" placeholder="Required for new sign-in accounts">
                             <button type="button" class="btn adm-u133" data-password-target="manageUserPassword">
                                 <span class="material-symbols-outlined">visibility</span>
                             </button>
@@ -901,7 +1092,8 @@
                     </div>
                     <div class="field-block" id="manageUserStudentIdBlock">
                         <label for="manageUserStudentId" id="manageUserStudentIdLabel">Student ID</label>
-                        <input id="manageUserStudentId" class="glass-input" type="text" placeholder="7-digit student ID">
+                        <input id="manageUserStudentId" class="glass-input" type="text"
+                            placeholder="7-digit student ID">
                     </div>
                 </div>
 
@@ -920,7 +1112,11 @@
                     </div>
                     <p class="chart-copy adm-u136" id="adminUserIdSummary">No CTU-DB ID uploaded yet.</p>
                     <div class="adm-id-checks-row" id="adminUserIdChecks"></div>
-                    <img id="adminUserIdPhotoImg" src="" alt="Submitted CTU-DB ID Card" class="adm-id-photo-preview" hidden>
+                    <img id="adminUserIdPhotoImg" src="" alt="Submitted CTU-DB ID Card" class="adm-id-photo-preview"
+                        title="Click to inspect full-size ID photo" hidden>
+                    <div class="adm-id-photo-hint" id="adminUserIdPhotoHint" hidden>Click the uploaded ID photo above to
+                        zoom in and verify it matches the user's details.</div>
+                    <div class="adm-child-id-grid" id="adminUserIdChildrenGallery" hidden></div>
                     <div class="adm-id-review-actions" id="adminUserIdActions">
                         <button class="primary-btn" id="approveUserIdBtn" type="button">
                             <span class="material-symbols-outlined">verified</span>
@@ -933,13 +1129,24 @@
                     </div>
                 </div>
 
+                <!-- (2026-07-13) Add dedicated Linked Guardian & Emergency Contact card; was bare list -->
+                <div class="panel-card readable-card adm-guardian-contact-card" id="userGuardianContactCard">
+                    <div class="adm-id-review-head">
+                        <div>
+                            <div class="eyebrow">Emergency Contact</div>
+                            <h3 class="chart-title adm-u135" id="userGuardianCardTitle">Linked Guardian &amp; Contact
+                                Details</h3>
+                        </div>
+                    </div>
+                    <div class="relation-list" id="managementRelationList"></div>
+                </div>
+
                 <div class="panel-card readable-card adm-u134">
                     <div class="eyebrow">Location</div>
                     <h3 class="chart-title adm-u135" id="userLocationTitle">No recent location loaded</h3>
-                    <p class="chart-copy adm-u136" id="userLocationCopy">Select a user to check the latest shared location or evidence area.</p>
+                    <p class="chart-copy adm-u136" id="userLocationCopy">Select a user to check the latest shared
+                        location or evidence area.</p>
                 </div>
-
-                <div class="relation-list" id="managementRelationList"></div>
 
                 <div class="editor-actions adm-u24">
                     <div class="inline-fields">
@@ -960,6 +1167,47 @@
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- (2026-07-13) Add full-size ID photo inspection lightbox; was small inline only -->
+    <div class="modal-overlay" id="adminIdLightboxModal" aria-hidden="true">
+        <div class="modal-card adm-id-lightbox-card">
+            <div class="modal-head">
+                <div>
+                    <div class="eyebrow">ID Photo Inspection</div>
+                    <h3 id="lightboxUserTitle">Verify CTU-DB ID Card</h3>
+                    <p id="lightboxUserSubtitle">Compare the uploaded university ID photo with the submitted details.
+                    </p>
+                </div>
+                <button class="icon-ghost-btn" id="closeIdLightboxBtn" type="button" aria-label="Close ID inspection">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="adm-id-lightbox-body">
+                <div class="adm-id-lightbox-img-wrap">
+                    <img id="lightboxIdPhotoImg" src="" alt="Full-size CTU-DB ID Card">
+                </div>
+                <div class="adm-id-lightbox-meta">
+                    <div class="adm-lightbox-field"><span>Submitted Name</span><strong id="lightboxMetaName">-</strong>
+                    </div>
+                    <div class="adm-lightbox-field"><span>ID Number</span><strong id="lightboxMetaId">-</strong></div>
+                    <div class="adm-lightbox-field"><span>Account Role</span><strong id="lightboxMetaRole">-</strong>
+                    </div>
+                    <div class="adm-lightbox-field"><span>Email</span><strong id="lightboxMetaEmail">-</strong></div>
+                    <div class="adm-lightbox-field"><span>OCR Match</span><strong id="lightboxMetaOcr">-</strong></div>
+                </div>
+            </div>
+            <div class="adm-id-lightbox-actions">
+                <button class="danger-btn" id="lightboxDeclineBtn" type="button">
+                    <span class="material-symbols-outlined">cancel</span>
+                    <span>Does Not Match — Decline</span>
+                </button>
+                <button class="primary-btn" id="lightboxApproveBtn" type="button">
+                    <span class="material-symbols-outlined">verified</span>
+                    <span>Confirm Match — Approve</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1029,7 +1277,8 @@
                         <h2 class="adm-u162">Campus Geofence & Building Markers Live Editor</h2>
                         <span class="adm-u163">Fullscreen View</span>
                     </div>
-                    <p class="adm-u164">Drag numbered purple badges to adjust the geofence perimeter. Drag building markers to update facility locations.</p>
+                    <p class="adm-u164">Drag numbered purple badges to adjust the geofence perimeter. Drag building
+                        markers to update facility locations.</p>
                 </div>
                 <div class="adm-u165">
                     <!-- (2026-07-13) Add facility marker button in modal; was save and reset only -->
@@ -1093,7 +1342,8 @@
             <div class="place-editor-fields">
                 <div class="place-editor-field-group place-editor-field-name">
                     <label for="placeEditorName">Place Name</label>
-                    <input type="text" id="placeEditorName" class="place-editor-input" placeholder="e.g. Campus Library, Main Gate" maxlength="60" autocomplete="off">
+                    <input type="text" id="placeEditorName" class="place-editor-input"
+                        placeholder="e.g. Campus Library, Main Gate" maxlength="60" autocomplete="off">
                 </div>
                 <div class="place-editor-field-group place-editor-field-icon">
                     <label for="placeEditorIcon">Icon</label>
@@ -1116,9 +1366,11 @@
                 </div>
                 <div class="place-editor-field-group place-editor-field-desc">
                     <label for="placeEditorDesc">Description</label>
-                    <input type="text" id="placeEditorDesc" class="place-editor-input" placeholder="Short facility note" maxlength="120" autocomplete="off">
+                    <input type="text" id="placeEditorDesc" class="place-editor-input" placeholder="Short facility note"
+                        maxlength="120" autocomplete="off">
                 </div>
-                <button type="button" class="place-editor-delete-btn is-hidden" id="placeEditorDeleteBtn" title="Delete this campus place">
+                <button type="button" class="place-editor-delete-btn is-hidden" id="placeEditorDeleteBtn"
+                    title="Delete this campus place">
                     <span class="material-symbols-outlined">delete</span>
                     <span>Delete</span>
                 </button>
@@ -1127,13 +1379,15 @@
             <div class="place-editor-map-wrap">
                 <div id="placeEditorMap" class="place-editor-map"></div>
                 <div class="place-editor-map-hint">Drag pin or click map to adjust position</div>
-                <button type="button" class="place-editor-layer-fab" id="placeEditorLayerBtn" title="Switch map view (Hybrid / Streets / Satellite)">
+                <button type="button" class="place-editor-layer-fab" id="placeEditorLayerBtn"
+                    title="Switch map view (Hybrid / Streets / Satellite)">
                     <span class="material-symbols-outlined">layers</span>
                 </button>
             </div>
             <!-- (2026-07-13) Cap zone radius slider at 50m max; was 1000m max -->
             <div class="place-editor-slider-bar">
-                <input type="range" id="placeEditorRadiusSlider" class="place-editor-range" min="5" max="50" step="1" value="25" aria-label="Zone radius in meters">
+                <input type="range" id="placeEditorRadiusSlider" class="place-editor-range" min="5" max="50" step="1"
+                    value="25" aria-label="Zone radius in meters">
                 <span class="place-editor-radius-label" id="placeEditorRadiusLabel">25 m zone</span>
             </div>
         </div>
@@ -1152,11 +1406,13 @@
                 </div>
                 <div class="adm-u83">
                     <!-- (2026-07-13) Add fullscreen toggle to lightbox; was close button only -->
-                    <button id="btnVaultFullscreen" type="button" class="ghost-btn adm-u180" title="Toggle Fullscreen View">
+                    <button id="btnVaultFullscreen" type="button" class="ghost-btn adm-u180"
+                        title="Toggle Fullscreen View">
                         <span class="material-symbols-outlined adm-u34">fullscreen</span>
                         <span id="vaultFullscreenLabel">Fullscreen</span>
                     </button>
-                    <button class="modal-close-btn" id="closeVaultLightboxBtn" type="button" aria-label="Close image lightbox">
+                    <button class="modal-close-btn" id="closeVaultLightboxBtn" type="button"
+                        aria-label="Close image lightbox">
                         <span class="material-symbols-outlined adm-u10">close</span>
                     </button>
                 </div>
@@ -1205,7 +1461,7 @@
 </div>
 <!-- (2026-07-13) Remove early duplicate admin.js tag; was before analytics -->
 <section id="adminAnalyticsSection" class="admin-view-section is-hidden">
-<div class="dashboard-container">
+    <div class="dashboard-container">
         <div class="dashboard-header">
             <div>
                 <h1 class="dashboard-title">Analytics Dashboard</h1>
@@ -1336,7 +1592,8 @@
 </section>
 
 <!-- (2026-07-13) Live SOS Alarm & Acknowledge Modal with hotlines; was missing -->
-<div id="adminSosAlarmModal" class="admin-sos-alarm-overlay" role="alertdialog" aria-modal="true" aria-labelledby="sosAlarmTitle" aria-hidden="true">
+<div id="adminSosAlarmModal" class="admin-sos-alarm-overlay" role="alertdialog" aria-modal="true"
+    aria-labelledby="sosAlarmTitle" aria-hidden="true">
     <div class="admin-sos-alarm-card">
         <div class="admin-sos-alarm-header">
             <div class="admin-sos-alarm-badge">
@@ -1377,33 +1634,38 @@
                     <div class="admin-sos-hotline-item">
                         <div><strong>911 Emergency</strong><span>National Hotline</span></div>
                         <div class="admin-sos-hotline-actions">
-                            <a href="tel:911" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>911</a>
+                            <a href="tel:911" class="admin-sos-call-btn"><span
+                                    class="material-symbols-outlined">call</span>911</a>
                         </div>
                     </div>
                     <div class="admin-sos-hotline-item">
                         <div><strong>MDRRMO Rescue</strong><span>Ambulance &amp; Disaster</span></div>
                         <div class="admin-sos-hotline-actions">
-                            <a href="tel:09268253800" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>0926 825 3800</a>
+                            <a href="tel:09268253800" class="admin-sos-call-btn"><span
+                                    class="material-symbols-outlined">call</span>0926 825 3800</a>
                             <a href="tel:09999897792" class="admin-sos-call-btn secondary">0999 989 7792</a>
                         </div>
                     </div>
                     <div class="admin-sos-hotline-item">
                         <div><strong>PNP Daanbantayan</strong><span>Police Station</span></div>
                         <div class="admin-sos-hotline-actions">
-                            <a href="tel:09164233121" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>0916 423 3121</a>
+                            <a href="tel:09164233121" class="admin-sos-call-btn"><span
+                                    class="material-symbols-outlined">call</span>0916 423 3121</a>
                         </div>
                     </div>
                     <div class="admin-sos-hotline-item">
                         <div><strong>BFP Fire Station</strong><span>Fire &amp; Rescue</span></div>
                         <div class="admin-sos-hotline-actions">
-                            <a href="tel:0324373788" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>(032) 437-3788</a>
+                            <a href="tel:0324373788" class="admin-sos-call-btn"><span
+                                    class="material-symbols-outlined">call</span>(032) 437-3788</a>
                             <a href="tel:09459663774" class="admin-sos-call-btn secondary">0945 966 3774</a>
                         </div>
                     </div>
                     <div class="admin-sos-hotline-item">
                         <div><strong>Philippine Coast Guard</strong><span>Maritime Rescue</span></div>
                         <div class="admin-sos-hotline-actions">
-                            <a href="tel:09678978712" class="admin-sos-call-btn"><span class="material-symbols-outlined">call</span>0967 897 8712</a>
+                            <a href="tel:09678978712" class="admin-sos-call-btn"><span
+                                    class="material-symbols-outlined">call</span>0967 897 8712</a>
                         </div>
                     </div>
                 </div>

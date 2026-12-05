@@ -145,6 +145,92 @@ window.switchParentMode = function(mode) {
         parentChildIdSignupEl?.addEventListener('input', () => parentIdUploader.refreshLiveMatch());
         parentChildNameSignupEl?.addEventListener('input', () => parentIdUploader.refreshLiveMatch());
 
+        // (2026-07-13) Support adding multiple children IDs on guardian signup; was single
+        const extraParentChildrenContainer = document.getElementById('extraParentChildrenContainer');
+        const addExtraChildIdBtn = document.getElementById('addExtraChildIdBtn');
+        const extraChildEntries = [];
+
+        const clearExtraChildEntries = () => {
+            extraChildEntries.length = 0;
+            if (extraParentChildrenContainer) extraParentChildrenContainer.innerHTML = '';
+        };
+
+        addExtraChildIdBtn?.addEventListener('click', () => {
+            if (!extraParentChildrenContainer) return;
+            const idx = extraChildEntries.length + 2;
+            const card = document.createElement('div');
+            card.className = 'form-group';
+            card.style.cssText = 'background:rgba(255,255,255,0.65);border:1px solid rgba(225,29,72,0.18);border-radius:14px;padding:12px;margin-bottom:12px;';
+            card.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                    <strong style="font-size:0.82rem;color:#e11d48;">Additional Child #${idx}</strong>
+                    <button type="button" class="btn extra-child-remove-btn" style="font-size:0.74rem;color:#dc2626;font-weight:700;padding:2px 6px;">Remove</button>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                    <label class="form-label">Child's 7-Digit CTU-DB ID</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">badge</span>
+                        <input type="text" class="extra-child-id" placeholder="Enter child's 7-digit ID" maxlength="7" inputmode="numeric" required>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                    <label class="form-label">Child's Full Name (On CTU-DB ID)</label>
+                    <div class="input-wrapper">
+                        <span class="material-symbols-outlined input-icon">school</span>
+                        <input type="text" class="extra-child-name" placeholder="e.g. Maria Dela Cruz" required>
+                    </div>
+                </div>
+                <div class="ctu-id-upload-box">
+                    <input type="file" class="extra-child-file" accept="image/*" data-skip-required="true" hidden>
+                    <input type="file" class="extra-child-cam" accept="image/*" capture="environment" data-skip-required="true" hidden>
+                    <div class="ctu-id-upload-actions">
+                        <button type="button" class="ctu-id-action-btn extra-child-upload-btn"><span class="material-symbols-outlined">upload_file</span><span>Upload Child's ID</span></button>
+                        <button type="button" class="ctu-id-action-btn extra-child-cap-btn"><span class="material-symbols-outlined">photo_camera</span><span>Capture ID</span></button>
+                    </div>
+                    <div class="ctu-id-preview-wrap extra-child-preview-wrap" hidden>
+                        <img class="ctu-id-preview-img extra-child-preview-img" src="" alt="Additional Child ID">
+                        <div class="ctu-id-ocr-status extra-child-ocr-status">Ready to scan CTU-DB ID...</div>
+                        <div class="ctu-id-check-list">
+                            <span class="ctu-check-pill extra-check-ctu">CTU-DB Markings</span>
+                            <span class="ctu-check-pill extra-check-id">Child ID Match</span>
+                            <span class="ctu-check-pill extra-check-name">Child Name Match</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            extraParentChildrenContainer.appendChild(card);
+
+            const idEl = card.querySelector('.extra-child-id');
+            const nameEl = card.querySelector('.extra-child-name');
+            idEl?.addEventListener('input', () => { idEl.value = idEl.value.replace(/\D/g, '').slice(0, 7); });
+            const uploader = createCtuIdUploaderController({
+                uploadBtn: card.querySelector('.extra-child-upload-btn'),
+                captureBtn: card.querySelector('.extra-child-cap-btn'),
+                fileInput: card.querySelector('.extra-child-file'),
+                cameraInput: card.querySelector('.extra-child-cam'),
+                previewWrap: card.querySelector('.extra-child-preview-wrap'),
+                previewImg: card.querySelector('.extra-child-preview-img'),
+                statusEl: card.querySelector('.extra-child-ocr-status'),
+                checkCtuEl: card.querySelector('.extra-check-ctu'),
+                checkIdEl: card.querySelector('.extra-check-id'),
+                checkNameEl: card.querySelector('.extra-check-name'),
+                getIdNumber: () => idEl?.value?.trim() || '',
+                getFullName: () => nameEl?.value?.trim() || '',
+                getRole: () => 'student',
+                missingImageMessage: `Please upload or capture Child #${idx}'s CTU-DB ID card.`
+            });
+            idEl?.addEventListener('input', () => uploader.refreshLiveMatch());
+            nameEl?.addEventListener('input', () => uploader.refreshLiveMatch());
+
+            const entry = { card, idEl, nameEl, uploader };
+            extraChildEntries.push(entry);
+            card.querySelector('.extra-child-remove-btn')?.addEventListener('click', () => {
+                const pos = extraChildEntries.indexOf(entry);
+                if (pos >= 0) extraChildEntries.splice(pos, 1);
+                card.remove();
+            });
+        });
+
         const modalParentIdUploader = createCtuIdUploaderController({
             uploadBtn: document.getElementById('modalParentUploadBtn'),
             captureBtn: document.getElementById('modalParentCaptureBtn'),
@@ -280,6 +366,7 @@ window.switchParentMode = function(mode) {
                 const cpwd = document.getElementById('confirmPasswordSignup');
                 if (cpwd) cpwd.value = '';
                 parentIdUploader.reset();
+                clearExtraChildEntries();
             }
         };
 
@@ -524,8 +611,36 @@ window.switchParentMode = function(mode) {
                     throw new Error('That guardian email is already registered. Please sign in.');
                 }
 
-                // Scan and verify daughter/son's CTU-DB ID card before account creation
+                // Scan and verify daughter/son's CTU-DB ID card(s) before account creation
                 const idScanResult = await parentIdUploader.ensureVerifiedOnSubmit();
+                const submittedChildren = [{
+                    studentId: childId,
+                    name: childName,
+                    idCardImage: idScanResult.compressedImage,
+                    ocrMatched: Boolean(idScanResult.passed),
+                    matchScore: idScanResult.matchScore,
+                    checks: idScanResult.checks
+                }];
+                for (let i = 0; i < extraChildEntries.length; i++) {
+                    const ex = extraChildEntries[i];
+                    const exId = ex.idEl?.value?.trim() || '';
+                    const exName = ex.nameEl?.value?.trim() || '';
+                    if (!/^\d{7}$/.test(exId)) {
+                        throw new Error(`Please enter a valid 7-digit CTU-DB ID for Additional Child #${i + 2}.`);
+                    }
+                    if (exName.split(/\s+/).filter(Boolean).length < 2) {
+                        throw new Error(`Please enter the full name for Additional Child #${i + 2}.`);
+                    }
+                    const exScan = await ex.uploader.ensureVerifiedOnSubmit();
+                    submittedChildren.push({
+                        studentId: exId,
+                        name: exName,
+                        idCardImage: exScan.compressedImage,
+                        ocrMatched: Boolean(exScan.passed),
+                        matchScore: exScan.matchScore,
+                        checks: exScan.checks
+                    });
+                }
 
                 sessionStorage.setItem('securo_signup_in_progress', '1');
                 const user = await signUp(email, password);
@@ -536,6 +651,7 @@ window.switchParentMode = function(mode) {
                     role: 'guardian',
                     childStudentId: childId,
                     childName,
+                    submittedChildren,
                     onboardingCompleted: true,
                     createdAt: new Date().toISOString()
                 });
@@ -552,7 +668,8 @@ window.switchParentMode = function(mode) {
                     accountName: parentFullName,
                     submittedRole: 'guardian',
                     childStudentId: childId,
-                    childName
+                    childName,
+                    submittedChildren
                 });
                 await saveAdminUserPassword(user.uid, email, password);
 

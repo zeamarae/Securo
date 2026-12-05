@@ -93,11 +93,24 @@ const writeLocalUsers = (users) => {
         tryStore(clean);
     } catch (error) {
         try {
+            // (2026-07-13) Strip base64 idCardImage on quota fallback; was failing silently
             const slim = clean.map((u) => {
                 if (!u || typeof u !== "object") return u;
                 const copy = { ...u };
                 if (typeof copy.photoURL === "string" && copy.photoURL.startsWith("data:")) delete copy.photoURL;
                 if (typeof copy.avatar === "string" && copy.avatar.startsWith("data:")) delete copy.avatar;
+                if (typeof copy.idCardImage === "string" && copy.idCardImage.startsWith("data:")) delete copy.idCardImage;
+                if (copy.idVerificationMeta && Array.isArray(copy.idVerificationMeta.submittedChildren)) {
+                    copy.idVerificationMeta = {
+                        ...copy.idVerificationMeta,
+                        submittedChildren: copy.idVerificationMeta.submittedChildren.map((ch) => {
+                            if (!ch || typeof ch !== "object") return ch;
+                            const chCopy = { ...ch };
+                            if (typeof chCopy.idCardImage === "string" && chCopy.idCardImage.startsWith("data:")) delete chCopy.idCardImage;
+                            return chCopy;
+                        })
+                    };
+                }
                 return copy;
             });
             tryStore(slim);
@@ -327,6 +340,12 @@ export const saveUserProfile = async (userId, profileData) => {
     syncActiveProfileCache(userId, profileData);
     try {
         const cleanData = { ...profileData };
+        const realPersonalEmail = [cleanData.recoveryEmail, cleanData.personalEmail, cleanData.email]
+            .find((em) => em && !String(em).trim().toLowerCase().endsWith("@securo.app"));
+        if (realPersonalEmail) {
+            cleanData.email = String(realPersonalEmail).trim();
+            if (!cleanData.recoveryEmail) cleanData.recoveryEmail = cleanData.email;
+        }
         if (cleanData.photoURL && cleanData.avatar === cleanData.photoURL && String(cleanData.photoURL).length > 200000) {
             delete cleanData.avatar;
         }
@@ -496,6 +515,105 @@ export const attachPhotoToActiveSOS = async (userId, photoItem) => {
         console.warn("Attach photo to SOS fallback:", e);
     }
     return false;
+};
+
+// (2026-07-13) Replace SOS with full Incident Report + GAD routing & evidence photo; was SOS-only
+export const submitIncidentReport = async (userId, reportData = {}) => {
+    if (!userId) throw new Error("Missing user ID for incident report.");
+    const fallback = getCachedUserMeta(userId);
+    const profile = await getUserProfile(userId).catch(() => null);
+    const role = String(reportData.role || profile?.role || fallback.role || "student").toLowerCase();
+    const email = reportData.userEmail || profile?.recoveryEmail || profile?.email || fallback.email || auth.currentUser?.email || "";
+    const studentId = reportData.studentId || profile?.studentId || fallback.studentId || "";
+    const resolvedName = [reportData.userName, profile?.name, profile?.fullName, fallback.name, auth.currentUser?.displayName]
+        .find((c) => c && String(c).trim().length > 1) || (role === "staff" ? "Campus Staff" : "Student");
+
+    const title = String(reportData.reportTitle || reportData.title || "Incident Report").trim();
+    const category = String(reportData.category || "Safety Concern").trim();
+    const severity = String(reportData.severity || "Medium").trim();
+    const description = String(reportData.description || "").trim();
+    const incidentLocationText = String(reportData.incidentLocationText || "").trim();
+    const incidentDateTime = String(reportData.incidentDateTime || new Date().toISOString()).trim();
+    const involvedParties = String(reportData.involvedParties || "").trim();
+    const sendToGad = reportData.sendToGad !== false;
+    const evidencePhoto = String(reportData.evidencePhoto || "").trim();
+    const location = reportData.location || { lat: 0, lng: 0 };
+
+    const docPayload = {
+        userId,
+        studentUid: userId,
+        userName: resolvedName,
+        userEmail: email,
+        studentId,
+        role,
+        emergencyType: "incident_report",
+        reportTitle: title,
+        category,
+        severity,
+        description,
+        incidentLocationText,
+        incidentDateTime,
+        involvedParties,
+        sendToGad,
+        hasPhoto: Boolean(evidencePhoto),
+        lastPhoto: evidencePhoto,
+        location,
+        status: "active",
+        submittedAtIso: new Date().toISOString(),
+        timestamp: serverTimestamp()
+    };
+
+    const docRef = await addDoc(collection(db, "sos_logs"), docPayload);
+
+    addDoc(collection(db, "attendance"), {
+        userId,
+        studentUid: userId,
+        studentName: resolvedName,
+        studentId,
+        role,
+        type: "incident_report",
+        reportTitle: title,
+        category,
+        location: location || {},
+        timestamp: serverTimestamp()
+    }).catch(() => { });
+
+    if (sendToGad) {
+        const gadSummary = [
+            `[Incident Report - ${severity}] ${title}`,
+            `Category: ${category}`,
+            incidentDateTime ? `When: ${incidentDateTime}` : "",
+            incidentLocationText ? `Where: ${incidentLocationText}` : "",
+            involvedParties ? `Involved/Witnesses: ${involvedParties}` : "",
+            `Details: ${description}`
+        ].filter(Boolean).join("\n");
+        await sendGADMessage({
+            studentUid: userId,
+            studentName: resolvedName,
+            studentId,
+            role,
+            isAnonymous: Boolean(reportData.isAnonymous),
+            subject: `Incident Report: ${title}`,
+            category: "incident_report",
+            message: gadSummary,
+            location
+        }).catch(() => { });
+    }
+
+    sendAccountNotification({
+        recipientUid: "system_admin_securo",
+        userId: "system_admin_securo",
+        recipientEmail: "admin@admin.com",
+        type: "incident_report",
+        title: `New Incident Report: ${title}`,
+        message: `${resolvedName} (${studentId || role}) filed a ${severity} ${category} report${sendToGad ? " (sent to GAD)" : ""}.`,
+        relatedId: docRef.id,
+        sourceUserId: userId,
+        sourceName: resolvedName,
+        priority: severity.toLowerCase() === "urgent" || severity.toLowerCase() === "high" ? "high" : "normal"
+    }).catch(() => { });
+
+    return { id: docRef.id, ...docPayload };
 };
 
 
@@ -943,38 +1061,43 @@ export const getEmergencyPostById = async (postId) => {
      * Find user email by Student ID
      * @param {string} studentId 
      */
-    // (2026-07-13) Lookup email from user directory & Firestore; was query only
+    // (2026-07-13) Query live Firestore users first before local cache; was stale localStorage first
     export const getEmailByStudentId = async (studentId) => {
-        try {
-            const raw = localStorage.getItem('securo_user_directory');
-            if (raw) {
-                const dir = JSON.parse(raw);
-                const found = Object.values(dir).find(u => String(u.studentId || '') === String(studentId));
-                // (2026-07-13) Prefer authEmail over recovery email; was email only
-                if (found?.authEmail) return found.authEmail;
-                if (found?.email) return found.email;
-            }
-        } catch (_) { }
         try {
             const q = query(collection(db, "users"), where("studentId", "==", String(studentId)));
             const querySnapshot = await getDocs(q);
-            if (!querySnapshot.empty) {
-                const d = querySnapshot.docs[0].data();
+            const activeDoc = querySnapshot.docs.find((entry) => {
+                const data = entry.data() || {};
+                return !data.isDeleted && !data.deletedAt;
+            });
+            if (activeDoc) {
+                const d = activeDoc.data();
                 return d.authEmail || d.email || null;
             }
-            // (2026-07-13) Query numeric studentId too; was string only
             const num = Number(String(studentId || '').trim());
             if (!Number.isNaN(num)) {
                 const q2 = query(collection(db, "users"), where("studentId", "==", num));
                 const snap2 = await getDocs(q2);
-                if (!snap2.empty) {
-                    const d = snap2.docs[0].data();
+                const activeDoc2 = snap2.docs.find((entry) => {
+                    const data = entry.data() || {};
+                    return !data.isDeleted && !data.deletedAt;
+                });
+                if (activeDoc2) {
+                    const d = activeDoc2.data();
                     return d.authEmail || d.email || null;
                 }
             }
             return null;
-        } catch (error) {
-            console.warn("Error fetching email by student ID:", error);
+        } catch (err) {
+            try {
+                const raw = localStorage.getItem('securo_user_directory');
+                if (raw) {
+                    const dir = JSON.parse(raw);
+                    const found = Object.values(dir).find(u => String(u.studentId || '') === String(studentId));
+                    if (found?.authEmail) return found.authEmail;
+                    if (found?.email) return found.email;
+                }
+            } catch (_) { }
             return null;
         }
     };
@@ -1036,9 +1159,13 @@ export const getEmergencyPostById = async (postId) => {
                 submittedRole: roleNorm,
                 childStudentId: String(verification.childStudentId || ""),
                 childName: String(verification.childName || ""),
+                submittedChildren: Array.isArray(verification.submittedChildren) ? verification.submittedChildren : [],
                 submittedAt: nowIso
             }
         };
+        if (Array.isArray(verification.submittedChildren) && verification.submittedChildren.length) {
+            payload.submittedChildren = verification.submittedChildren;
+        }
         if (accountName) {
             payload.name = accountName;
             payload.firstName = nameParts[0] || accountName;
@@ -1090,14 +1217,14 @@ export const getEmergencyPostById = async (postId) => {
         const roleLabel = roleNorm === "guardian" || roleNorm === "parent" ? "Parent / Guardian" : roleNorm === "staff" ? "CTU-DB Staff" : "CTU-DB Student";
         const displayName = name || roleLabel;
         const subject = isApproved
-            ? "Securo CTU-DB Account Approved — You Can Now Sign In"
-            : "Securo CTU-DB Verification Update — Action Required";
+            ? "Securo Account Verified — Approved by Admin"
+            : "Securo Account Not Verified — Registration Declined";
         const loginHint = (roleNorm === "guardian" || roleNorm === "parent")
             ? `Email: ${cleanEmail}`
             : `ID Number: ${studentId || "(your 7-digit ID)"}`;
         const message = isApproved
-            ? `Hello ${displayName},\n\nGood news! Your CTU-Daanbantayan University ID has been verified and approved by the Securo Administrator.\n\nAccount Role: ${roleLabel}\nSign-In Credential: ${loginHint}\n\nYou can now log in to Securo using your registered credentials.`
-            : `Hello ${displayName},\n\nYour CTU-DB ID verification was not approved by the Administrator.\nReason: ${reason || "Submitted ID did not match the entered account details."}\n\nPlease sign in and upload a clear photo of a valid CTU-Daanbantayan ID card to try again.`;
+            ? `Hello ${displayName},\n\nYour Securo account has been VERIFIED and APPROVED by the Administrator.\n\nAccount Role: ${roleLabel}\nSign-In Credential: ${loginHint}\n\nYou can now log in to Securo using your credentials.`
+            : `Hello ${displayName},\n\nYour Securo account verification was DECLINED (Not Verified) by the Administrator.\nReason: ${reason || "Submitted details or university ID could not be verified."}\n\nPlease sign in and submit valid CTU-DB details/ID or contact the campus administrator.`;
 
         try {
             const ctrl = new AbortController();
@@ -1109,7 +1236,9 @@ export const getEmergencyPostById = async (postId) => {
                 signal: ctrl.signal
             });
             clearTimeout(timer);
-            return { sent: Boolean(res?.ok), email: cleanEmail };
+            const json = await res.json().catch(() => null);
+            const ok = Boolean(res?.ok && json?.success !== "false" && json?.success !== false);
+            return { sent: ok, email: cleanEmail, reason: ok ? "" : (json?.message || "email_delivery_pending") };
         } catch (err) {
             console.warn("Approval email dispatch failed:", err);
             return { sent: false, email: cleanEmail, reason: err?.message || "network_error" };
@@ -1117,21 +1246,32 @@ export const getEmergencyPostById = async (postId) => {
     };
 
     export const reviewUserIdVerification = async (uid, decision, adminNote = "", userHint = null) => {
-        if (!uid) throw new Error("Missing user ID for admin review.");
+        // (2026-07-13) Resolve real userId when given synthetic key; was saving wrong doc
+        const rawUid = String(uid || "").trim();
+        const targetUid = (rawUid.startsWith("student_") || rawUid.startsWith("guardian_link_")) && userHint?.userId
+            ? String(userHint.userId).trim()
+            : rawUid;
+        if (!targetUid) throw new Error("Missing user ID for admin review.");
         const isApproved = decision === "verified";
         const nowIso = new Date().toISOString();
         const payload = {
             idVerificationStatus: isApproved ? "verified" : "rejected",
+            verified: isApproved,
             idRejectionReason: isApproved ? "" : String(adminNote || "CTU-DB ID details did not match your account.").trim(),
             idVerifiedAt: nowIso,
             idVerifiedBy: auth.currentUser?.email || "admin@admin.com"
         };
-        await updateUserProfile(uid, payload);
 
-        const profile = userHint || await getUserProfile(uid).catch(() => null);
-        const targetEmail = (profile?.recoveryEmail && !String(profile.recoveryEmail).endsWith("@securo.app"))
-            ? profile.recoveryEmail
-            : (profile?.email && !String(profile.email).endsWith("@securo.app") ? profile.email : "");
+        // (2026-07-13) Merge live Firestore profile to catch personal email; was hint only
+        const liveProfile = await getUserProfile(targetUid).catch(() => null);
+        const profile = { ...(userHint || {}), ...(liveProfile || {}) };
+        const candidateEmails = [profile.recoveryEmail, profile.personalEmail, profile.email];
+        const targetEmail = candidateEmails.find((em) => em && !String(em).trim().toLowerCase().endsWith("@securo.app")) || "";
+
+        if (isApproved) {
+            await updateUserProfile(targetUid, payload);
+        }
+
         const emailResult = await dispatchVerificationDecisionEmail({
             email: targetEmail,
             name: profile?.name || profile?.idVerificationMeta?.accountName || "",
@@ -1141,26 +1281,36 @@ export const getEmergencyPostById = async (postId) => {
             studentId: profile?.studentId || profile?.idVerificationMeta?.submittedIdNumber || ""
         });
 
+        if (!isApproved) {
+            // (2026-07-13) Delete declined account from database after emailing; was left in DB
+            await deleteUserRecord(targetUid);
+            logAuditEvent({
+                userId: targetUid,
+                action: "id_verification_rejected",
+                details: { decision: payload.idVerificationStatus, note: payload.idRejectionReason, emailSent: emailResult.sent, deleted: true },
+                timestamp: new Date()
+            }).catch(() => { });
+            return { ...payload, deleted: true, emailResult };
+        }
+
         sendAccountNotification({
-            recipientUid: uid,
-            userId: uid,
+            recipientUid: targetUid,
+            userId: targetUid,
             recipientEmail: targetEmail,
-            type: isApproved ? "id_verification_approved" : "id_verification_rejected",
-            title: isApproved ? "Account Verified by Admin" : "ID Verification Rejected",
-            message: isApproved
-                ? "Your CTU-DB ID has been approved. You can now sign in with your credentials."
-                : `Your ID verification was rejected: ${payload.idRejectionReason}`,
-            relatedId: uid,
+            type: "id_verification_approved",
+            title: "Account Verified by Admin",
+            message: "Your CTU-DB ID has been approved. You can now sign in with your credentials.",
+            relatedId: targetUid,
             priority: "high"
         }).catch(() => { });
 
         logAuditEvent({
-            userId: uid,
-            action: isApproved ? "id_verification_approved" : "id_verification_rejected",
+            userId: targetUid,
+            action: "id_verification_approved",
             details: { decision: payload.idVerificationStatus, note: payload.idRejectionReason, emailSent: emailResult.sent },
             timestamp: new Date()
         }).catch(() => { });
-        return { ...payload, emailResult };
+        return { ...payload, deleted: false, emailResult };
     };
 
     /**
@@ -1738,10 +1888,15 @@ export const getEmergencyPostById = async (postId) => {
             ? query(collection(db, "attendance"), where("type", "==", "profile_bootstrap"), limit(maxDocs))
             : query(collection(db, "attendance"), where("type", "==", "profile_bootstrap"));
         const linksQ = maxDocs > 0 ? query(collection(db, "guardian_links"), limit(maxDocs)) : collection(db, "guardian_links");
+        // (2026-07-13) Never let slow attendance/links block users query; was 15s+ timeout
+        const quickSettle = (prom, ms = 2500) => Promise.race([
+            prom,
+            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))
+        ]);
         const [usersResult, attendanceResult, guardianLinksResult] = await Promise.allSettled([
             getDocs(usersQ),
-            getDocs(attQ),
-            getDocs(linksQ)
+            quickSettle(getDocs(attQ)),
+            quickSettle(getDocs(linksQ))
         ]);
 
         const remoteUsers = usersResult.status === "fulfilled"
@@ -1801,9 +1956,53 @@ export const getEmergencyPostById = async (postId) => {
         }
 
         const localUsers = readLocalUsers();
+        // (2026-07-13) Drop accounts deleted from Firestore users on full sync; was resurrecting
+        if (usersResult.status === "fulfilled" && maxDocs === 0) {
+            const remoteUidSet = new Set();
+            const remoteSidSet = new Set();
+            remoteUsers.forEach((u) => {
+                if (u?.isDeleted || u?.deletedAt) return;
+                if (u?.id) remoteUidSet.add(String(u.id));
+                if (u?.uid) remoteUidSet.add(String(u.uid));
+                if (u?.userId) remoteUidSet.add(String(u.userId));
+                if (u?.studentId) remoteSidSet.add(String(u.studentId).trim());
+            });
+            const matchesRemote = (u) => {
+                const uid = String(u?.id || u?.uid || u?.userId || "").trim();
+                const sid = String(u?.studentId || "").trim();
+                return (uid && remoteUidSet.has(uid)) || (sid && remoteSidSet.has(sid));
+            };
+            const prunedLocal = localUsers.filter(matchesRemote);
+            if (prunedLocal.length !== localUsers.length) writeLocalUsers(prunedLocal);
+            return mergeUsersByIdentity(
+                prunedLocal,
+                studentDirectory.filter(matchesRemote),
+                guardianDirectory.filter(matchesRemote),
+                bootstrapStudents.filter(matchesRemote),
+                remoteUsers
+            ).filter((user) => !user?.isDeleted && !user?.deletedAt);
+        }
 
-        return mergeUsersByIdentity(remoteUsers, bootstrapStudents, guardianDirectory, studentDirectory, localUsers)
+        // (2026-07-13) Let Firestore remoteUsers override stale localUsers; was local-last
+        return mergeUsersByIdentity(localUsers, studentDirectory, guardianDirectory, bootstrapStudents, remoteUsers)
             .filter((user) => !user?.isDeleted && !user?.deletedAt);
+    };
+
+    // (2026-07-13) Real-time users listener for admin directory sync; was one-shot only
+    export const subscribeToAllUsers = (callback) => {
+        if (typeof callback !== "function") return () => { };
+        try {
+            return onSnapshot(collection(db, "users"), (snapshot) => {
+                const list = snapshot.docs
+                    .map((d) => ({ id: d.id, ...d.data() }))
+                    .filter((u) => !u?.isDeleted && !u?.deletedAt);
+                callback(list);
+            }, (err) => {
+                if (!isPermissionDeniedError(err)) console.warn("subscribeToAllUsers error:", err);
+            });
+        } catch (_) {
+            return () => { };
+        }
     };
 
     // (2026-07-13) Reliable multi-channel chat sync & fallback; was brittle
@@ -2493,30 +2692,68 @@ export const getEmergencyPostById = async (postId) => {
      * Soft-delete a user record and related admin-visible links.
      * @param {string} userId
      */
-    // (2026-07-13) Mark user deleted immediately & clean links async; was blocking
+    // (2026-07-13) Permanently delete user doc & purge local caches; was soft flag
+    const DELETED_USERS_CACHE_KEY = "securo_deleted_users_local";
+
+    export const readDeletedUserIds = () => {
+        try {
+            const raw = localStorage.getItem(DELETED_USERS_CACHE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch (_) {
+            return [];
+        }
+    };
+
+    const markUserIdDeletedLocally = (userId) => {
+        try {
+            const set = new Set(readDeletedUserIds());
+            set.add(String(userId));
+            localStorage.setItem(DELETED_USERS_CACHE_KEY, JSON.stringify(Array.from(set)));
+        } catch (_) { }
+        try {
+            const kept = readLocalUsers().filter((u) => String(u.id || u.uid || "") !== String(userId));
+            writeLocalUsers(kept);
+        } catch (_) { }
+        try {
+            localStorage.removeItem(`securo_active_profile_${userId}`);
+        } catch (_) { }
+        try {
+            const rawDir = localStorage.getItem("securo_user_directory");
+            if (rawDir) {
+                const dir = JSON.parse(rawDir);
+                if (dir && typeof dir === "object") {
+                    delete dir[userId];
+                    localStorage.setItem("securo_user_directory", JSON.stringify(dir));
+                }
+            }
+        } catch (_) { }
+    };
+
     export const deleteUserRecord = async (userId) => {
         if (!userId) return false;
-
-        const localUsers = readLocalUsers();
-        const existingLocalUser = localUsers.find((entry) => String(entry.id) === String(userId)) || {};
-        upsertLocalUser(userId, {
-            ...existingLocalUser,
-            isDeleted: true,
-            deletedAt: new Date().toISOString()
-        });
+        const profile = await getUserProfile(userId).catch(() => null);
+        markUserIdDeletedLocally(userId);
 
         try {
-            await setDoc(doc(db, "users", userId), {
-                isDeleted: true,
-                deletedAt: new Date().toISOString()
-            }, { merge: true });
+            try {
+                await deleteDoc(doc(db, "users", userId));
+            } catch (_) {
+                await setDoc(doc(db, "users", userId), {
+                    isDeleted: true,
+                    deletedAt: new Date().toISOString()
+                }, { merge: true });
+            }
 
-            // Run secondary link & message cleanup in background so admin UI never stalls
+            // Clean up related student_locations, guardian_links, & user_passwords
+            await Promise.allSettled([
+                deleteDoc(doc(db, "student_locations", userId)),
+                profile?.authEmail ? deleteDoc(doc(db, "user_passwords", String(profile.authEmail).toLowerCase())) : Promise.resolve(),
+                profile?.email ? deleteDoc(doc(db, "user_passwords", String(profile.email).toLowerCase())) : Promise.resolve()
+            ]);
+
             (async () => {
                 try {
-                    const profile = await getUserProfile(userId).catch(() => null);
-                    await deleteDoc(doc(db, "student_locations", userId)).catch(() => { });
-
                     const guardianLinkSnapshots = await Promise.all([
                         getDocs(query(collection(db, "guardian_links"), where("guardianId", "==", userId))).catch(() => null),
                         getDocs(query(collection(db, "guardian_links"), where("studentUid", "==", userId))).catch(() => null),
@@ -2530,6 +2767,30 @@ export const getEmergencyPostById = async (postId) => {
                         snapshot?.docs?.forEach((entry) => guardianLinkIds.add(entry.id));
                     });
                     await Promise.all(Array.from(guardianLinkIds).map((id) => deleteDoc(doc(db, "guardian_links", id)).catch(() => { })));
+
+                    // (2026-07-13) Clean up stale notifications & bootstrap docs for deleted user; was left behind
+                    const notifSnapshots = await Promise.all([
+                        getDocs(query(collection(db, "notifications"), where("relatedId", "==", userId))).catch(() => null),
+                        getDocs(query(collection(db, "notifications"), where("sourceUserId", "==", userId))).catch(() => null)
+                    ]);
+                    const notifIds = new Set();
+                    notifSnapshots.forEach((snapshot) => {
+                        snapshot?.docs?.forEach((entry) => notifIds.add(entry.id));
+                    });
+                    await Promise.all(Array.from(notifIds).map((id) => deleteDoc(doc(db, "notifications", id)).catch(() => { })));
+                    // (2026-07-13) Delete user history (attendance, SOS, vault, messages) in DB; was partial
+                    const [attSnap, sosUserSnap, sosStudentSnap, vaultSnap] = await Promise.all([
+                        getDocs(query(collection(db, "attendance"), where("userId", "==", userId))).catch(() => null),
+                        getDocs(query(collection(db, "sos_logs"), where("userId", "==", userId))).catch(() => null),
+                        getDocs(query(collection(db, "sos_logs"), where("studentUid", "==", userId))).catch(() => null),
+                        getDocs(query(collection(db, "emergency_posts"), where("userId", "==", userId))).catch(() => null)
+                    ]);
+                    const historyDeletes = [];
+                    attSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "attendance", d.id)).catch(() => { })));
+                    sosUserSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
+                    sosStudentSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
+                    vaultSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "emergency_posts", d.id)).catch(() => { })));
+                    await Promise.all(historyDeletes);
 
                     const messagesSnapshot = await getDocs(collection(db, "messages")).catch(() => null);
                     const messageIds = (messagesSnapshot?.docs || [])
@@ -4198,13 +4459,20 @@ export const getEmergencyPostById = async (postId) => {
         const rawId = String(studentId || "").trim();
         if (!rawId) return null;
         const numId = Number(rawId);
+        // (2026-07-13) Skip soft-deleted & locally deleted users; was matching deleted
+        const deletedSet = new Set(readDeletedUserIds().map(String));
+        const isActiveDoc = (d) => {
+            if (!d || deletedSet.has(String(d.id))) return false;
+            const data = d.data() || {};
+            return !data.isDeleted && !data.deletedAt;
+        };
 
         try {
             const q1 = query(collection(db, "users"), where("studentId", "==", rawId));
             const snap1 = await getDocs(q1);
-            if (!snap1.empty) {
-                const u = snap1.docs[0];
-                return { uid: u.id, ...u.data() };
+            const match1 = snap1.docs.find(isActiveDoc);
+            if (match1) {
+                return { uid: match1.id, ...match1.data() };
             }
         } catch (e) { }
 
@@ -4212,9 +4480,9 @@ export const getEmergencyPostById = async (postId) => {
             try {
                 const q2 = query(collection(db, "users"), where("studentId", "==", numId));
                 const snap2 = await getDocs(q2);
-                if (!snap2.empty) {
-                    const u = snap2.docs[0];
-                    return { uid: u.id, ...u.data() };
+                const match2 = snap2.docs.find(isActiveDoc);
+                if (match2) {
+                    return { uid: match2.id, ...match2.data() };
                 }
             } catch (e) { }
         }

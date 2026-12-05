@@ -267,91 +267,133 @@
                             </div>
                         </section>
 
-                        <section class="page page-sos-shell" id="page-sos" data-page="sos">
-                            <div class="sos-page-overlay" id="sosPageOverlay" aria-hidden="true"></div>
-
-                            <!-- (2026-07-13) Clean, unified emergency command header; was cluttered double boxes -->
+                        <!-- (2026-07-13) Replace SOS screen with Incident Report form & evidence upload; was SOS hold -->
+                        <section class="page page-sos-shell page-incident-shell" id="page-sos" data-page="sos">
                             <div class="sos-topline stu-u38" id="sosToplineHeader">
                                 <div class="emergency-eyebrow-container" id="emergencyEyebrowContainer">
                                     <div class="eyebrow emergency-eyebrow stu-u39">
-                                        <span class="material-symbols-outlined stu-u40">emergency</span>
-                                        PRIORITY EMERGENCY CHANNEL
+                                        <span class="material-symbols-outlined stu-u40">assignment_late</span>
+                                        CAMPUS SAFETY &amp; GAD REPORTING
                                     </div>
-                                    <h1 class="page-title rapid-sos-title stu-u41">
-                                        Emergency SOS</h1>
+                                    <h1 class="page-title rapid-sos-title stu-u41">Report an Incident</h1>
                                 </div>
-                                <div class="recording-pill recording-status-indicator stu-u42"
-                                    id="recordingStatusIndicator">
+                                <div class="recording-pill recording-status-indicator stu-u42" id="recordingStatusIndicator">
                                     <span class="record-dot active-record-dot stu-u43"></span>
-                                    <span class="recording-text-label">Active</span>
+                                    <span class="recording-text-label" id="incStatusPillText">Ready to File</span>
                                 </div>
                             </div>
 
                             <div class="section-stack stu-u44" id="sosSectionStack">
-                                <!-- Hero Action Stage -->
-                                <div class="sos-hero-card stu-u45">
-                                    <div class="center-copy stu-u46">
-                                        <h2 class="stu-u47">
-                                            Trigger Emergency Alert</h2>
-                                        <p class="subcopy stu-u48">
-                                            Press and hold to broadcast instant priority alert with live GPS and camera
-                                            uplink.</p>
-                                    </div>
-
-                                    <div class="sos-stage stu-u49">
-                                        <div class="sos-ring stu-u50" id="sosRing">
-                                            <!-- (2026-07-13) Clockwise hold spinner progress arc; was plain ring -->
-                                            <svg class="sos-progress-spinner stu-u51" id="sosProgressSpinner"
-                                                viewBox="0 0 204 204">
-                                                <circle cx="102" cy="102" r="92" class="stu-u52">
-                                                </circle>
-                                                <circle id="sosProgressArc" cx="102" cy="102" r="92" class="stu-u53">
-                                                </circle>
-                                            </svg>
-                                            <button class="sos-button" id="sosButton" type="button"
-                                                aria-label="Trigger Emergency SOS">SOS</button>
-                                        </div>
-                                    </div>
-
-                                    <div class="hold-caption stu-u54" id="sosCaption">
-                                        <span class="stu-u55"></span>
-                                        Hold for emergency response
-                                    </div>
-                                </div>
-
-                                <!-- Telemetry Dispatch & Live Location Cards -->
-                                <div class="stu-u56">
-                                    <div class="card dispatch-card stu-u57">
-                                        <div class="stu-u58">
-                                            <span class="material-symbols-outlined stu-u59">local_police</span>
-                                            <span class="success-state stu-u60" id="dispatchState">Standby</span>
-                                        </div>
-                                        <div class="dispatch-title-container" id="dispatchTitleContainer">
-                                            <strong class="dispatch-title-strong stu-u61">Immediate
-                                                Dispatch</strong>
-                                            <span class="stu-u62">Campus
-                                                Security Link</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="card location-card stu-u57">
-                                        <div class="stu-u58">
-                                            <span class="material-symbols-outlined stu-u63">near_me</span>
-                                            <span class="stu-u64">Live
-                                                GPS</span>
-                                        </div>
+                                <form class="incident-form-card" id="incidentReportForm">
+                                    <div class="incident-form-head">
                                         <div>
-                                            <!-- (2026-07-13) Dynamic nearest landmark title; was static text -->
-                                            <strong id="sosCurrentLocationTitle" class="stu-u65">CTU
-                                                Daanbantayan</strong>
-                                            <span id="sosCurrentLocationSub" class="stu-u66">Campus
-                                                bounds</span>
+                                            <h2>File an Incident Report</h2>
+                                            <p>Provide clear details and upload photo evidence so Admin and GAD can investigate promptly.</p>
+                                        </div>
+                                        <div class="incident-gps-pill">
+                                            <span class="material-symbols-outlined">near_me</span>
+                                            <span id="sosCurrentLocationTitle">CTU Daanbantayan</span>
+                                            <span id="sosCurrentLocationSub" class="inc-gps-sub">Campus bounds</span>
                                         </div>
                                     </div>
-                                </div>
 
-                                <!-- (2026-07-13) Hide contacts widget to prevent SOS scroll; was visible -->
-                                <div id="emergencyContactsWidget" class="stu-u67"></div>
+                                    <div class="incident-form-grid">
+                                        <label class="incident-field incident-field-full">
+                                            <span>Report Title <strong>*</strong></span>
+                                            <input type="text" id="incTitle" maxlength="120" required placeholder="e.g., Harassment near Engineering Building">
+                                        </label>
+
+                                        <label class="incident-field">
+                                            <span>Incident Category <strong>*</strong></span>
+                                            <select id="incCategory" required>
+                                                <option value="Harassment / GAD Concern">Harassment / GAD Concern</option>
+                                                <option value="Bullying / Verbal Abuse">Bullying / Verbal Abuse</option>
+                                                <option value="Physical Threat / Assault">Physical Threat / Assault</option>
+                                                <option value="Safety Hazard">Safety Hazard</option>
+                                                <option value="Suspicious Activity">Suspicious Activity</option>
+                                                <option value="Lost / Theft / Property">Lost / Theft / Property</option>
+                                                <option value="Medical Assistance">Medical Assistance</option>
+                                                <option value="Other">Other</option>
+                                            </select>
+                                        </label>
+
+                                        <label class="incident-field">
+                                            <span>Urgency / Severity <strong>*</strong></span>
+                                            <select id="incSeverity" required>
+                                                <option value="Low">Low - Non-urgent concern</option>
+                                                <option value="Medium" selected>Medium - Needs attention</option>
+                                                <option value="High">High - Serious safety issue</option>
+                                                <option value="Urgent">Urgent - Immediate action needed</option>
+                                            </select>
+                                        </label>
+
+                                        <label class="incident-field">
+                                            <span>Date &amp; Time of Incident</span>
+                                            <input type="datetime-local" id="incDateTime">
+                                        </label>
+
+                                        <label class="incident-field">
+                                            <span>Exact Location / Building / Room <strong>*</strong></span>
+                                            <input type="text" id="incLocationText" maxlength="120" required placeholder="e.g., 2nd Floor Hallway, IT Building">
+                                        </label>
+
+                                        <label class="incident-field incident-field-full">
+                                            <span>Person(s) Involved / Witnesses (Optional)</span>
+                                            <input type="text" id="incInvolved" maxlength="160" placeholder="Names, descriptions, or witnesses if known">
+                                        </label>
+
+                                        <label class="incident-field incident-field-full">
+                                            <span>Detailed Description <strong>*</strong></span>
+                                            <textarea id="incDescription" rows="4" maxlength="2000" required placeholder="Describe what happened, when it started, and any key details for Admin and GAD investigation..."></textarea>
+                                        </label>
+
+                                        <div class="incident-field incident-field-full">
+                                            <span>Photo Evidence (Optional)</span>
+                                            <label class="incident-upload-box" for="incEvidenceInput">
+                                                <input type="file" id="incEvidenceInput" accept="image/*" hidden>
+                                                <span class="material-symbols-outlined">add_a_photo</span>
+                                                <strong id="incEvidenceLabel">Tap to upload photo evidence</strong>
+                                                <small>Supports JPG, PNG, WebP. Automatically compressed for fast upload.</small>
+                                            </label>
+                                            <div class="incident-evidence-preview" id="incEvidencePreviewWrap" hidden>
+                                                <img id="incEvidencePreview" alt="Evidence preview">
+                                                <button type="button" class="incident-remove-photo-btn" id="incEvidenceRemoveBtn">
+                                                    <span class="material-symbols-outlined">delete</span>
+                                                    <span>Remove Photo</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <label class="incident-gad-toggle">
+                                        <input type="checkbox" id="incSendToGad" checked>
+                                        <div>
+                                            <strong>Send directly to GAD Office &amp; Admin</strong>
+                                            <span>Routes this report and details to both Campus Admin Investigation Queue and GAD Support Desk.</span>
+                                        </div>
+                                    </label>
+
+                                    <div class="incident-anon-row">
+                                        <label class="incident-anon-check">
+                                            <input type="checkbox" id="incAnonymous">
+                                            <span>Hide my name in GAD Desk (Admin still logs verified account ID)</span>
+                                        </label>
+                                        <button type="submit" class="incident-submit-btn" id="incSubmitBtn">
+                                            <span class="material-symbols-outlined">send</span>
+                                            <span>Submit Incident Report</span>
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div class="incident-history-card">
+                                    <div class="incident-history-head">
+                                        <h3>My Submitted Reports</h3>
+                                        <span id="myIncidentReportsCount">0 reports</span>
+                                    </div>
+                                    <div class="incident-history-list" id="myIncidentReportsList">
+                                        <div class="empty-state">No incident reports submitted yet.</div>
+                                    </div>
+                                </div>
                             </div>
                         </section>
 
@@ -430,7 +472,7 @@
                                     <button class="history-filter-btn active" data-filter="all"
                                         onclick="filterHistory('all')">All</button>
                                     <button class="history-filter-btn" data-filter="sos"
-                                        onclick="filterHistory('sos')">SOS</button>
+                                        onclick="filterHistory('sos')">Reports</button>
                                     <button class="history-filter-btn" data-filter="attendance"
                                         onclick="filterHistory('attendance')">Attendance</button>
                                     <button class="history-filter-btn" data-filter="vault"
@@ -589,9 +631,9 @@
                             <span>Vault</span>
                         </button>
                         <button class="nav-item sos-nav" type="button" data-nav="sos" onclick="setActiveView('sos')"
-                            aria-label="Emergency SOS">
-                            <span class="material-symbols-outlined">emergency</span>
-                            <span>SOS</span>
+                            aria-label="Report Incident">
+                            <span class="material-symbols-outlined">assignment_late</span>
+                            <span>Report</span>
                         </button>
                         <button class="nav-item" type="button" data-nav="gad" onclick="setActiveView('gad')"
                             aria-label="GAD Bulletin">
@@ -608,8 +650,8 @@
                 </nav>
 
                 <button class="sos-fab" type="button" id="globalSosFab" data-nav-target="sos"
-                    aria-label="Open Emergency SOS">
-                    <span class="material-symbols-outlined">emergency</span>
+                    aria-label="File Incident Report">
+                    <span class="material-symbols-outlined">assignment_late</span>
                 </button>
 
                 <!-- (2026-07-13) Removed redundant globalGadFab; was overlapping with SOS FAB -->
@@ -1198,8 +1240,8 @@
                     <span>I'm Safe</span>
                 </button>
                 <button type="button" id="checkInSosBtn" style="border:none; border-radius:14px; padding:12px 16px; background:#dc2626; color:#fff; font:inherit; font-size:0.9rem; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
-                    <span class="material-symbols-outlined" style="font-size:19px;">emergency</span>
-                    <span>Need Help (Trigger SOS)</span>
+                    <span class="material-symbols-outlined" style="font-size:19px;">assignment_late</span>
+                    <span>File Incident Report</span>
                 </button>
                 <button type="button" id="checkInDismissBtn" style="border:none; background:transparent; color:#64748b; font:inherit; font-size:0.8rem; font-weight:600; padding:6px; cursor:pointer;">Dismiss</button>
             </div>

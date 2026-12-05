@@ -3,7 +3,7 @@ import { Logger, UI, Permissions, Validation, Format, Storage, Network, Device }
 import { auth, app, firebaseConfig } from '../js/firebase-config.js';
 import { logout, roleIdToEmail, login, checkAuth } from '../js/auth.js';
 // (2026-07-13) Import real-time vault & ID verification helpers; was one-shot
-import { getGADPosts, saveGADPost, deleteGADPost, updateGADPost, getAllUsers, getUserProfile, saveUserProfile, updateUserProfile, isStudentIdTaken, sendChatMessage, subscribeToMessages, getAllChatThreads, getAllChatThreadsOnce, getAllGuardianLinksAdmin, deleteConversationThread, deleteChatMessage, deleteUserRecord, getAllSOSLogs, subscribeToLiveSOSLogs, acknowledgeSOSLog, getAllEmergencyPosts, subscribeToAllEmergencyPosts, getStudentLiveLocationOnce, subscribeToAccountNotifications, subscribeToMessagesByThread, subscribeToGADMessages, replyToGADMessage, saveCampusMapConfig, logAttendance, updateStudentLiveLocation, notifyGuardiansOfGeofenceEvent, getAttendanceHistory, getAllAttendance, subscribeToCampusMapConfig, removeGuardianLink, createGuardianLinkRequest, getUserSOSLogs, saveAdminUserPassword, syncGuardianLinksForGuardian, markThreadMessagesSeen, getAttendanceStats, getSOSStats, getAllAuditLogs, subscribeToAllUsersPresence, startUserPresenceHeartbeat, updateUserPresence, playMessagePing, reviewUserIdVerification } from '../js/db.js';
+import { getGADPosts, saveGADPost, deleteGADPost, updateGADPost, getAllUsers, subscribeToAllUsers, getUserProfile, saveUserProfile, updateUserProfile, isStudentIdTaken, sendChatMessage, subscribeToMessages, getAllChatThreads, getAllChatThreadsOnce, getAllGuardianLinksAdmin, deleteConversationThread, deleteChatMessage, deleteUserRecord, readDeletedUserIds, getAllSOSLogs, subscribeToLiveSOSLogs, acknowledgeSOSLog, getAllEmergencyPosts, subscribeToAllEmergencyPosts, getStudentLiveLocationOnce, subscribeToAccountNotifications, markAccountNotificationRead, deleteAccountNotification, subscribeToMessagesByThread, subscribeToGADMessages, replyToGADMessage, saveCampusMapConfig, logAttendance, updateStudentLiveLocation, notifyGuardiansOfGeofenceEvent, getAttendanceHistory, getAllAttendance, subscribeToCampusMapConfig, removeGuardianLink, createGuardianLinkRequest, getUserSOSLogs, saveAdminUserPassword, syncGuardianLinksForGuardian, markThreadMessagesSeen, getAttendanceStats, getSOSStats, getAllAuditLogs, subscribeToAllUsersPresence, startUserPresenceHeartbeat, updateUserPresence, playMessagePing, reviewUserIdVerification } from '../js/db.js';
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import '../js/install-sw.js';
@@ -586,6 +586,48 @@ const adminUserIdChecks = document.getElementById('adminUserIdChecks');
 const adminUserIdPhotoImg = document.getElementById('adminUserIdPhotoImg');
 const approveUserIdBtn = document.getElementById('approveUserIdBtn');
 const rejectUserIdBtn = document.getElementById('rejectUserIdBtn');
+// (2026-07-13) Cache topbar bell & Pending directory elements; was absent
+const adminNotifBellWrap = document.getElementById('adminNotifBellWrap');
+const adminNotifBellBtn = document.getElementById('adminNotifBellBtn');
+const adminNotifBellBadge = document.getElementById('adminNotifBellBadge');
+const adminNotifDropdown = document.getElementById('adminNotifDropdown');
+const adminNotifDropdownCount = document.getElementById('adminNotifDropdownCount');
+const adminNotifReadAllBtn = document.getElementById('adminNotifReadAllBtn');
+const adminNotifDeleteModeBtn = document.getElementById('adminNotifDeleteModeBtn');
+const adminNotifDeleteBar = document.getElementById('adminNotifDeleteBar');
+const adminNotifSelectAllCheckbox = document.getElementById('adminNotifSelectAllCheckbox');
+const adminNotifConfirmDeleteBtn = document.getElementById('adminNotifConfirmDeleteBtn');
+const adminNotifCancelDeleteBtn = document.getElementById('adminNotifCancelDeleteBtn');
+const adminNotifDropdownList = document.getElementById('adminNotifDropdownList');
+const pendingUsersSection = document.getElementById('pendingUsersSection');
+const pendingUsersCountPill = document.getElementById('pendingUsersCountPill');
+const pendingUsersList = document.getElementById('pendingUsersList');
+const verifiedDirectoryWrap = document.getElementById('verifiedDirectoryWrap');
+// (2026-07-13) Cache multi-select delete & ID lightbox controls; was single only
+const usersSectionEl = document.getElementById('sec-users');
+const toggleBulkDeleteModeBtn = document.getElementById('toggleBulkDeleteModeBtn');
+const bulkDeleteUsersBtn = document.getElementById('bulkDeleteUsersBtn');
+const bulkDeleteUsersText = document.getElementById('bulkDeleteUsersText');
+const cancelBulkDeleteBtn = document.getElementById('cancelBulkDeleteBtn');
+const selectAllPendingCheckbox = document.getElementById('selectAllPendingCheckbox');
+const selectAllUsersCheckbox = document.getElementById('selectAllUsersCheckbox');
+const selectedUserIdsForDelete = new Set();
+let isBulkDeleteMode = false;
+const inspectedIdUserIds = new Set();
+const adminUserIdPhotoHint = document.getElementById('adminUserIdPhotoHint');
+const adminUserIdChildrenGallery = document.getElementById('adminUserIdChildrenGallery');
+const adminIdLightboxModal = document.getElementById('adminIdLightboxModal');
+const closeIdLightboxBtn = document.getElementById('closeIdLightboxBtn');
+const lightboxIdPhotoImg = document.getElementById('lightboxIdPhotoImg');
+const lightboxUserTitle = document.getElementById('lightboxUserTitle');
+const lightboxUserSubtitle = document.getElementById('lightboxUserSubtitle');
+const lightboxMetaName = document.getElementById('lightboxMetaName');
+const lightboxMetaId = document.getElementById('lightboxMetaId');
+const lightboxMetaRole = document.getElementById('lightboxMetaRole');
+const lightboxMetaEmail = document.getElementById('lightboxMetaEmail');
+const lightboxMetaOcr = document.getElementById('lightboxMetaOcr');
+const lightboxApproveBtn = document.getElementById('lightboxApproveBtn');
+const lightboxDeclineBtn = document.getElementById('lightboxDeclineBtn');
 
 // (2026-07-13) Add password eye toggle; was password input without toggle
 document.querySelectorAll('[data-password-target]').forEach(btn => {
@@ -671,8 +713,8 @@ function unlockAdminAlarmAudio() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         if (!adminSosAlarmCtx) adminSosAlarmCtx = new AudioCtx();
-        if (adminSosAlarmCtx.state === 'suspended') adminSosAlarmCtx.resume().catch(() => {});
-    } catch (_) {}
+        if (adminSosAlarmCtx.state === 'suspended') adminSosAlarmCtx.resume().catch(() => { });
+    } catch (_) { }
 }
 window.addEventListener('pointerdown', unlockAdminAlarmAudio, { passive: true });
 window.addEventListener('keydown', unlockAdminAlarmAudio, { passive: true });
@@ -684,7 +726,7 @@ function playAdminSosSirenBurst() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         if (!adminSosAlarmCtx) adminSosAlarmCtx = new AudioCtx();
-        if (adminSosAlarmCtx.state === 'suspended') adminSosAlarmCtx.resume().catch(() => {});
+        if (adminSosAlarmCtx.state === 'suspended') adminSosAlarmCtx.resume().catch(() => { });
 
         const filter = adminSosAlarmCtx.createBiquadFilter();
         filter.type = 'lowpass';
@@ -728,7 +770,7 @@ function playAdminSosSirenBurst() {
             body.start(start + p.t);
             body.stop(start + p.t + p.d + 0.03);
         });
-    } catch (_) {}
+    } catch (_) { }
 }
 
 function startAdminSosAlarm() {
@@ -827,7 +869,38 @@ function renderAdminSosModalDetails(sosLog, userProfile = null) {
     }
 
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const isIncident = sosLog.emergencyType === 'incident_report' || Boolean(sosLog.reportTitle || sosLog.description);
+    const titleEl = document.getElementById('sosAlarmTitle');
+    if (titleEl) titleEl.textContent = isIncident ? (sosLog.reportTitle || 'Incident Report Investigation') : 'ACTIVE SOS EMERGENCY';
+
+    // (2026-07-13) Render full incident investigation fields in modal; was SOS-only
     detailsEl.innerHTML = `
+        ${isIncident ? `
+        <div class="admin-sos-field full">
+            <span class="admin-sos-field-label">Report Title</span>
+            <span class="admin-sos-field-val" style="font-weight:800;">${esc(sosLog.reportTitle || 'Incident Report')}</span>
+        </div>
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">Category &amp; Severity</span>
+            <span class="admin-sos-field-val">${esc(sosLog.category || 'Safety Concern')} • ${esc(sosLog.severity || 'Medium')}</span>
+        </div>
+        <div class="admin-sos-field">
+            <span class="admin-sos-field-label">GAD Routing</span>
+            <span class="admin-sos-field-val">${sosLog.sendToGad !== false ? 'Sent to GAD Office & Admin' : 'Admin Only'}</span>
+        </div>
+        <div class="admin-sos-field full">
+            <span class="admin-sos-field-label">Reported Location &amp; Incident Time</span>
+            <span class="admin-sos-field-val">${esc(sosLog.incidentLocationText || quickLoc)} • ${esc(sosLog.incidentDateTime || triggeredAt.toLocaleString())}</span>
+        </div>
+        ${sosLog.involvedParties ? `
+        <div class="admin-sos-field full">
+            <span class="admin-sos-field-label">Involved Persons / Witnesses</span>
+            <span class="admin-sos-field-val">${esc(sosLog.involvedParties)}</span>
+        </div>` : ''}
+        <div class="admin-sos-field full">
+            <span class="admin-sos-field-label">Incident Description</span>
+            <span class="admin-sos-field-val" style="white-space:pre-wrap; line-height:1.45;">${esc(sosLog.description || 'No description provided.')}</span>
+        </div>` : ''}
         <div class="admin-sos-field">
             <span class="admin-sos-field-label">Reporter Name</span>
             <span class="admin-sos-field-val">${esc(name)} (${esc(role)})</span>
@@ -849,11 +922,11 @@ function renderAdminSosModalDetails(sosLog, userProfile = null) {
             <span class="admin-sos-field-val">${guardianPhone ? `${esc(guardianName || 'Guardian')} • <a href="tel:${esc(guardianPhone)}">${esc(guardianPhone)}</a>` : (guardianName ? esc(guardianName) : 'Not linked')}</span>
         </div>
         <div class="admin-sos-field">
-            <span class="admin-sos-field-label">Alert Type &amp; Battery</span>
-            <span class="admin-sos-field-val">${esc(emergencyType)} • Battery ${esc(battery)}</span>
+            <span class="admin-sos-field-label">Report Type</span>
+            <span class="admin-sos-field-val">${esc(isIncident ? 'Incident Report' : `${emergencyType} • Battery ${battery}`)}</span>
         </div>
         <div class="admin-sos-field full">
-            <span class="admin-sos-field-label">Last Known Location</span>
+            <span class="admin-sos-field-label">GPS Coordinates</span>
             <span class="admin-sos-field-val" id="sosAlarmLocationVal">${esc(quickLoc)} (${esc(coordText)})</span>
         </div>
     `;
@@ -1191,6 +1264,33 @@ function isThreadUnread(thread = {}) {
 }
 
 // (2026-07-13) Aggregate chat messages and SOS in admin notifs; was Firestore only
+// (2026-07-13) Persist read & deleted notification IDs; was stale pending
+const ADMIN_READ_NOTIFS_KEY = 'securo_admin_read_notifs';
+const ADMIN_DELETED_NOTIFS_KEY = 'securo_admin_deleted_notifs';
+let latestAdminNotifItems = [];
+let isNotifDeleteMode = false;
+let _hasSyncedUsersFromDb = false;
+let unsubscribeAdminUsers = null;
+const selectedNotifIdsForDelete = new Set();
+const getAdminIdSet = (storageKey) => {
+    try {
+        const raw = localStorage.getItem(storageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+    } catch (_) {
+        return new Set();
+    }
+};
+const saveAdminIdSet = (storageKey, set) => {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(Array.from(set).slice(-400)));
+    } catch (_) { }
+};
+const getAdminReadNotifIds = () => getAdminIdSet(ADMIN_READ_NOTIFS_KEY);
+const saveAdminReadNotifIds = (set) => saveAdminIdSet(ADMIN_READ_NOTIFS_KEY, set);
+const getAdminDeletedNotifIds = () => getAdminIdSet(ADMIN_DELETED_NOTIFS_KEY);
+const saveAdminDeletedNotifIds = (set) => saveAdminIdSet(ADMIN_DELETED_NOTIFS_KEY, set);
+
 function renderAdminNotifications(notifications = []) {
     if (Array.isArray(notifications) && notifications.length) {
         cachedAdminNotifications = notifications;
@@ -1198,26 +1298,43 @@ function renderAdminNotifications(notifications = []) {
     if (!adminNotificationHistory) return;
 
     const notifItems = [];
+    const readNotifSet = getAdminReadNotifIds();
+    const deletedNotifSet = getAdminDeletedNotifIds();
+    const deletedSet = new Set(readDeletedUserIds().map(String));
+    const activeUserById = new Map();
+    (cachedUsers || []).forEach((u) => {
+        if (u?.id) activeUserById.set(String(u.id), u);
+        if (u?.uid) activeUserById.set(String(u.uid), u);
+        if (u?.userId) activeUserById.set(String(u.userId), u);
+    });
 
     // 1. Account / Firestore notifications
     const seenPendingUserIds = new Set();
     (cachedAdminNotifications || []).forEach((item, idx) => {
         const date = item.createdAt?.toDate?.() || (item.createdAt ? new Date(item.createdAt) : new Date());
         const isIdReq = item.type === 'id_verification_request';
-        const targetUid = item.relatedId || item.sourceUserId || '';
-        if (isIdReq && targetUid) seenPendingUserIds.add(String(targetUid));
+        const targetUid = String(item.relatedId || item.sourceUserId || '').trim();
+        if (isIdReq && targetUid) {
+            if (deletedSet.has(targetUid)) return;
+            if ((_hasSyncedUsersFromDb || (cachedUsers || []).length > 0) && !activeUserById.has(targetUid)) return;
+            seenPendingUserIds.add(targetUid);
+        }
+        const matchedUser = targetUid ? activeUserById.get(targetUid) : null;
+        const stillNeedsReview = isIdReq && (!matchedUser || getIdVerifyDisplay(matchedUser).needsReview);
+        const notifId = item.id || `notif_${idx}`;
+        const alreadyRead = Boolean(item.isRead || item.read || readNotifSet.has(String(notifId)));
         notifItems.push({
-            id: item.id || `notif_${idx}`,
-            type: isIdReq ? 'id_review' : 'system',
+            id: notifId,
+            type: stillNeedsReview ? 'id_review' : 'system',
             icon: isIdReq ? 'verified_user' : 'notifications',
-            color: isIdReq ? '#d97706' : '#3b82f6',
-            bg: isIdReq ? '#fffbeb' : '#eff6ff',
+            color: stillNeedsReview ? '#d97706' : '#3b82f6',
+            bg: stillNeedsReview ? '#fffbeb' : '#eff6ff',
             title: item.title || 'System Notification',
             message: item.message || 'Notification recorded.',
             time: date,
             rawTime: date.getTime() || 0,
-            unread: isIdReq && !item.isRead,
-            onClick: isIdReq ? `window.openAdminIdReviewFromNotif('${escapeHtml(targetUid)}')` : null
+            unread: stillNeedsReview && !alreadyRead,
+            onClick: isIdReq && targetUid ? `window.openAdminIdReviewFromNotif('${escapeHtml(targetUid)}')` : null
         });
     });
 
@@ -1231,8 +1348,9 @@ function renderAdminNotifications(notifications = []) {
         const submittedAt = u.idVerificationMeta?.submittedAt || u.updatedAt || u.createdAt;
         const date = submittedAt?.toDate?.() || (submittedAt ? new Date(submittedAt) : new Date());
         const idNum = u.idVerificationMeta?.childStudentId || u.studentId || u.idVerificationMeta?.submittedIdNumber || '';
+        const notifId = `pending_id_${uid}`;
         notifItems.push({
-            id: `pending_id_${uid}`,
+            id: notifId,
             type: 'id_review',
             icon: 'verified_user',
             color: '#d97706',
@@ -1241,7 +1359,7 @@ function renderAdminNotifications(notifications = []) {
             message: `${roleLabel} (${idNum ? 'ID #' + idNum : u.email || 'Pending'}) awaiting CTU-DB ID verification.`,
             time: date,
             rawTime: date.getTime() || 0,
-            unread: true,
+            unread: !readNotifSet.has(notifId),
             onClick: `window.openAdminIdReviewFromNotif('${escapeHtml(uid)}')`
         });
     });
@@ -1253,9 +1371,10 @@ function renderAdminNotifications(notifications = []) {
         const name = userObj?.name || thread.senderName || thread.userName || 'Student';
         const idTag = userObj?.studentId ? ` #${userObj.studentId}` : '';
         const time = thread.timestamp?.toDate?.() || (thread.localTime ? new Date(thread.localTime) : (thread.createdAt ? new Date(thread.createdAt) : new Date()));
-        const unread = isThreadUnread(thread);
+        const notifId = `msg_${thread.threadId}`;
+        const unread = isThreadUnread(thread) && !readNotifSet.has(notifId);
         notifItems.push({
-            id: `msg_${thread.threadId}`,
+            id: notifId,
             type: 'message',
             icon: 'chat',
             color: '#7c3aed',
@@ -1275,8 +1394,9 @@ function renderAdminNotifications(notifications = []) {
         const time = log.timestamp?.toDate?.() || (log.timestamp ? new Date(log.timestamp) : new Date());
         const loc = log.location || {};
         const locLabel = (loc.address && !/^\d+\.\d+/.test(loc.address)) ? loc.address : (loc.lat ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'Campus Area');
+        const notifId = `sos_notif_${log.id}`;
         notifItems.push({
-            id: `sos_notif_${log.id}`,
+            id: notifId,
             type: 'sos',
             icon: 'crisis_alert',
             color: '#dc2626',
@@ -1285,7 +1405,7 @@ function renderAdminNotifications(notifications = []) {
             message: `Active emergency trigger at ${locLabel} (${rep.studentId ? 'ID #' + rep.studentId : rep.role}).`,
             time,
             rawTime: time.getTime() || 0,
-            unread: true,
+            unread: !readNotifSet.has(notifId),
             onClick: `setTab('sos')`
         });
     });
@@ -1310,20 +1430,74 @@ function renderAdminNotifications(notifications = []) {
         });
     });
 
-    // Sort newest first & paginate (6 per page) + lazy-load bottom widget
-    notifItems.sort((a, b) => b.rawTime - a.rawTime);
+    // (2026-07-13) Exclude deleted notifications & render delete checkboxes; was static list
+    const visibleNotifItems = notifItems.filter((n) => !deletedNotifSet.has(String(n.id)));
+    visibleNotifItems.sort((a, b) => b.rawTime - a.rawTime);
+
+    latestAdminNotifItems = visibleNotifItems;
+    const pendingBadgeCount = visibleNotifItems.filter((n) => n.unread).length;
+    if (adminNotifBellBadge) {
+        adminNotifBellBadge.textContent = pendingBadgeCount > 99 ? '99+' : String(pendingBadgeCount);
+        adminNotifBellBadge.hidden = pendingBadgeCount === 0;
+    }
+    if (adminNotifDropdownCount) {
+        adminNotifDropdownCount.textContent = `${pendingBadgeCount} pending`;
+    }
+    if (adminNotifReadAllBtn) {
+        adminNotifReadAllBtn.disabled = pendingBadgeCount === 0;
+    }
+    if (adminNotifDropdown) {
+        adminNotifDropdown.classList.toggle('is-delete-mode', isNotifDeleteMode);
+    }
+    if (adminNotifDeleteBar) {
+        adminNotifDeleteBar.hidden = !isNotifDeleteMode;
+    }
+    const visibleDropdownItems = visibleNotifItems.slice(0, 15);
+    const activeIds = new Set(visibleDropdownItems.map((n) => String(n.id)));
+    Array.from(selectedNotifIdsForDelete).forEach((id) => {
+        if (!activeIds.has(String(id))) selectedNotifIdsForDelete.delete(id);
+    });
+    if (adminNotifConfirmDeleteBtn) {
+        adminNotifConfirmDeleteBtn.textContent = `Delete (${selectedNotifIdsForDelete.size})`;
+        adminNotifConfirmDeleteBtn.disabled = selectedNotifIdsForDelete.size === 0;
+    }
+    if (adminNotifSelectAllCheckbox) {
+        adminNotifSelectAllCheckbox.checked = visibleDropdownItems.length > 0 && visibleDropdownItems.every((n) => selectedNotifIdsForDelete.has(String(n.id)));
+    }
+    if (adminNotifDropdownList) {
+        if (!visibleDropdownItems.length) {
+            adminNotifDropdownList.innerHTML = '<div class="empty-state" style="padding:18px 12px;">No notifications yet.</div>';
+        } else {
+            adminNotifDropdownList.innerHTML = visibleDropdownItems.map((item) => {
+                const isChecked = selectedNotifIdsForDelete.has(String(item.id)) ? 'checked' : '';
+                return `
+                <div class="adm-notif-dropdown-item${item.unread ? ' is-unread' : ''}" data-notif-id="${escapeHtml(item.id)}" role="button" tabindex="0">
+                    <input type="checkbox" class="adm-notif-item-checkbox" data-notif-select="${escapeHtml(item.id)}" ${isChecked} aria-label="Select notification">
+                    <div style="width:30px; height:30px; border-radius:8px; background:${item.bg}; color:${item.color}; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        <span class="material-symbols-outlined" style="font-size:17px;">${item.icon}</span>
+                    </div>
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:0.79rem; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.title)}</div>
+                        <div style="font-size:0.73rem; color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${escapeHtml(item.message)}</div>
+                        <div style="font-size:0.68rem; color:#94a3b8; margin-top:2px;">${escapeHtml(formatAdminTime(item.time))}</div>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+    }
 
     if (typeof ensureLazyOverviewWidget === 'function' && !ensureLazyOverviewWidget('notifs', adminNotificationHistory)) {
         return;
     }
 
-    if (!notifItems.length) {
+    if (!visibleNotifItems.length) {
         adminNotificationHistory.innerHTML = '<div class="empty-state">No admin notifications yet.</div>';
         return;
     }
 
     // (2026-07-13) Paginate Admin Notification History (6/page); was fixed slice(0,16)
-    const { items: displayItems } = paginateList(notifItems, 'adminNotifs', 6);
+    const { items: displayItems } = paginateList(visibleNotifItems, 'adminNotifs', 6);
 
     adminNotificationHistory.innerHTML = displayItems.map((item) => `
                 <div class="table-row" style="grid-template-columns: auto minmax(0, 1fr) auto; align-items:center; cursor:${item.onClick ? 'pointer' : 'default'}; gap:12px;" ${item.onClick ? `onclick="${item.onClick}"` : ''}>
@@ -1555,6 +1729,14 @@ const closeUserActionMenu = () => {
     renderManagedUsers();
 };
 
+// (2026-07-13) Prefer student/staff personal email over @securo.app authEmail; was raw email
+const getDisplayUserEmail = (user) => {
+    const candidates = [user?.recoveryEmail, user?.personalEmail, user?.email];
+    const personal = candidates.find((em) => em && !String(em).trim().toLowerCase().endsWith('@securo.app'));
+    return personal ? String(personal).trim() : String(user?.email || '').trim();
+};
+
+// (2026-07-13) Include linked parent emergency contacts & phone; was links only
 function buildUserRelations(user) {
     if (!user) return [];
 
@@ -1563,16 +1745,32 @@ function buildUserRelations(user) {
     const byStudentId = new Map(cachedUsers.filter((entry) => entry.studentId).map((entry) => [String(entry.studentId), entry]));
 
     if (role === 'guardian') {
-        return cachedGuardianLinks
+        const linked = cachedGuardianLinks
             .filter((link) => String(link.guardianId) === String(user.id))
             .map((link) => {
                 const childUser = byId.get(String(link.studentUid || '')) || byStudentId.get(String(link.studentId || ''));
                 return {
                     title: childUser?.name || link.studentName || link.studentId || 'Child link',
-                    subtitle: link.studentId ? `Student ID: ${link.studentId}` : 'No student ID',
+                    email: getDisplayUserEmail(childUser) || link.studentEmail || '',
+                    phone: childUser?.phone || childUser?.contactNumber || '',
+                    roleTag: 'Linked Student',
+                    idText: link.studentId ? `Student ID: ${link.studentId}` : '',
                     status: link.status || 'pending'
                 };
             });
+        if (!linked.length && (user.childStudentId || user.childName || user.idVerificationMeta?.childStudentId)) {
+            const cId = user.childStudentId || user.idVerificationMeta?.childStudentId || '';
+            const cName = user.childName || user.idVerificationMeta?.childName || 'Submitted Child';
+            linked.push({
+                title: cName,
+                email: '',
+                phone: '',
+                roleTag: 'Submitted Child',
+                idText: cId ? `Student ID: ${cId}` : '',
+                status: 'submitted'
+            });
+        }
+        return linked;
     }
 
     const links = cachedGuardianLinks.filter((link) => {
@@ -1581,18 +1779,45 @@ function buildUserRelations(user) {
         return false;
     });
 
-    return links.map((link) => {
+    const results = links.map((link) => {
         const guardianUser = byId.get(String(link.guardianId || ''));
+        const gName = guardianUser?.name || link.guardianName || link.guardianEmail || 'Guardian link';
+        const gEmail = getDisplayUserEmail(guardianUser) || link.guardianEmail || 'No email saved';
+        const gPhone = guardianUser?.phone || guardianUser?.contactNumber || guardianUser?.mobile || link.guardianPhone || '';
         return {
-            title: guardianUser?.name || link.guardianName || link.guardianEmail || 'Guardian link',
-            subtitle: guardianUser?.email || link.guardianEmail || 'No email',
+            title: gName,
+            email: gEmail,
+            phone: gPhone,
+            roleTag: 'Emergency Contact · Parent / Guardian',
+            idText: '',
             status: link.status || 'pending'
         };
     });
+
+    const savedContacts = Array.isArray(user.emergencyContacts) ? user.emergencyContacts : (user.emergencyContact ? [user.emergencyContact] : []);
+    savedContacts.forEach((c) => {
+        if (!c || (!c.name && !c.phone && !c.number && !c.email)) return;
+        results.push({
+            title: c.name || 'Emergency Contact',
+            email: c.email || '',
+            phone: c.phone || c.number || '',
+            roleTag: `Emergency Contact${c.relation ? ` · ${c.relation}` : ''}`,
+            idText: '',
+            status: 'emergency'
+        });
+    });
+
+    return results;
 }
 
 function renderRelationList(user) {
     const relations = buildUserRelations(user);
+    const cardTitleEl = document.getElementById('userGuardianCardTitle');
+    if (cardTitleEl) {
+        cardTitleEl.textContent = getRoleKey(user) === 'guardian'
+            ? 'Linked Student Details'
+            : 'Linked Guardian & Emergency Contact';
+    }
     if (!managementRelationList) return;
 
     if (!user) {
@@ -1602,9 +1827,9 @@ function renderRelationList(user) {
 
     if (!relations.length) {
         managementRelationList.innerHTML = `
-                    <div class="empty-state">
-                        <span class="material-symbols-outlined" style="font-size:30px; opacity:0.35;">family_restroom</span>
-                        <p style="margin:8px 0 0;">No parent, guardian, or child links saved for this account.</p>
+                    <div class="empty-state" style="padding:18px 12px;">
+                        <span class="material-symbols-outlined" style="font-size:28px; opacity:0.35;">family_restroom</span>
+                        <p style="margin:6px 0 0;">No linked guardian or emergency contact saved yet.</p>
                     </div>
                 `;
         return;
@@ -1612,9 +1837,30 @@ function renderRelationList(user) {
 
     managementRelationList.innerHTML = relations.map((relation) => `
                 <div class="relation-chip">
-                    <div>
+                    <div class="adm-guardian-contact-meta">
                         <div class="row-title">${escapeHtml(relation.title)}</div>
-                        <div class="row-sub">${escapeHtml(relation.subtitle)}</div>
+                        <div class="adm-guardian-contact-line">
+                            <span class="material-symbols-outlined">shield_person</span>
+                            <span>${escapeHtml(relation.roleTag || 'Emergency Contact')}</span>
+                        </div>
+                        ${relation.email ? `
+                            <div class="adm-guardian-contact-line">
+                                <span class="material-symbols-outlined">mail</span>
+                                <span>${escapeHtml(relation.email)}</span>
+                            </div>
+                        ` : ''}
+                        ${relation.phone ? `
+                            <div class="adm-guardian-contact-line">
+                                <span class="material-symbols-outlined">call</span>
+                                <span>${escapeHtml(relation.phone)}</span>
+                            </div>
+                        ` : ''}
+                        ${relation.idText ? `
+                            <div class="adm-guardian-contact-line">
+                                <span class="material-symbols-outlined">badge</span>
+                                <span>${escapeHtml(relation.idText)}</span>
+                            </div>
+                        ` : ''}
                     </div>
                     <span class="relation-status">${escapeHtml(relation.status)}</span>
                 </div>
@@ -1627,9 +1873,10 @@ function setUserEditorState(user = null, options = {}) {
     isCreatingManagedUser = creating;
 
     const roleKey = getRoleKey(user || { role: 'student' });
+    const displayEmail = getDisplayUserEmail(user);
     if (manageUserId) manageUserId.value = user?.id || 'Will be generated on save';
     if (manageUserName) manageUserName.value = user?.name || '';
-    if (manageUserEmail) manageUserEmail.value = user?.email || '';
+    if (manageUserEmail) manageUserEmail.value = displayEmail;
     if (manageUserRole) manageUserRole.value = creating ? 'student' : roleKey;
     if (manageUserStudentId) manageUserStudentId.value = user?.studentId || '';
     // (2026-07-13) Set password placeholder for admin override; was static
@@ -1644,11 +1891,11 @@ function setUserEditorState(user = null, options = {}) {
     if (userEditorTitle) userEditorTitle.textContent = creating ? 'Create a new sign-in account' : (user?.name || 'Unnamed user');
     if (userEditorCopy) userEditorCopy.textContent = creating
         ? 'Create a real Firebase sign-in plus the saved profile record used by the app.'
-        : `Edit saved account details for this ${getRoleLabel(user).toLowerCase()} profile.`;
+        : `Inspect & manage saved profile, CTU-DB ID, and emergency contacts for this ${getRoleLabel(user).toLowerCase()}.`;
     if (userEditorMeta) {
         userEditorMeta.textContent = creating
             ? 'The new user will be added to Authentication first, then their app profile will be saved here.'
-            : `${getRoleLabel(user)} account • ${user?.studentId ? `Student ID: ${user.studentId}` : 'No student ID saved'} • ${user?.email || 'No email saved'}`;
+            : `${getRoleLabel(user)} account • ${user?.studentId ? `ID: ${user.studentId}` : (user?.childStudentId ? `Child ID: ${user.childStudentId}` : 'No ID saved')} • ${displayEmail || 'No email saved'}`;
     }
     if (userEditorBadge) userEditorBadge.textContent = creating ? 'New Profile' : 'Profile Editor';
     if (userEditorRolePill) {
@@ -1668,7 +1915,7 @@ function setUserEditorState(user = null, options = {}) {
 function getIdVerifyDisplay(user) {
     const st = String(user?.idVerificationStatus || '').toLowerCase();
     if (st === 'verified') return { key: 'verified', label: 'CTU Verified', cls: 'is-verified', needsReview: false };
-    if (st === 'rejected') return { key: 'rejected', label: 'ID Rejected', cls: 'is-rejected', needsReview: true };
+    if (st === 'rejected') return { key: 'rejected', label: 'Declined', cls: 'is-rejected', needsReview: true };
     if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
         const ocrOk = Boolean(user?.idVerificationMeta?.ocrMatched || st === 'ocr_verified');
         return {
@@ -1678,7 +1925,7 @@ function getIdVerifyDisplay(user) {
             needsReview: true
         };
     }
-    return { key: 'unverified', label: 'Unverified', cls: '', needsReview: Boolean(user?.idCardImage) };
+    return { key: 'unverified', label: 'Unverified', cls: 'is-pending', needsReview: true };
 }
 
 function renderAdminUserIdPanel(user) {
@@ -1728,9 +1975,30 @@ function renderAdminUserIdPanel(user) {
         if (user.idCardImage) {
             adminUserIdPhotoImg.src = user.idCardImage;
             adminUserIdPhotoImg.hidden = false;
+            if (adminUserIdPhotoHint) adminUserIdPhotoHint.hidden = false;
         } else {
             adminUserIdPhotoImg.src = '';
             adminUserIdPhotoImg.hidden = true;
+            if (adminUserIdPhotoHint) adminUserIdPhotoHint.hidden = true;
+        }
+    }
+
+    if (adminUserIdChildrenGallery) {
+        const children = Array.isArray(meta.submittedChildren) && meta.submittedChildren.length
+            ? meta.submittedChildren
+            : (Array.isArray(user.submittedChildren) ? user.submittedChildren : []);
+        if (isParent && children.length) {
+            adminUserIdChildrenGallery.hidden = false;
+            adminUserIdChildrenGallery.innerHTML = children.map((ch, idx) => `
+                <div class="adm-child-id-card">
+                    ${ch.idCardImage ? `<img src="${escapeHtml(ch.idCardImage)}" alt="Child ${idx + 1} ID" data-child-lightbox-idx="${idx}">` : ''}
+                    <div class="row-title" style="font-size:0.78rem;">${escapeHtml(ch.name || `Child ${idx + 1}`)}</div>
+                    <div class="row-sub" style="font-size:0.72rem;">ID #${escapeHtml(ch.studentId || 'N/A')} · ${Number(ch.matchScore || 0)}% OCR</div>
+                </div>
+            `).join('');
+        } else {
+            adminUserIdChildrenGallery.hidden = true;
+            adminUserIdChildrenGallery.innerHTML = '';
         }
     }
 
@@ -1780,11 +2048,11 @@ function updateManagedUserRoleFields(roleValue = 'student', options = {}) {
 
 let currentManagementRoleFilter = 'all';
 
-// (2026-07-13) Filter directory by roles & ID review queue; was text search only
+// (2026-07-13) Render Pending Verification section & Verified Directory; was single list
 function renderManagedUsers() {
     if (!managementUserList) return;
-    const reviewQueueUsers = cachedUsers.filter((u) => getRoleKey(u) !== 'admin' && getIdVerifyDisplay(u).needsReview);
-    const reviewCount = reviewQueueUsers.length;
+    const allPendingUsers = cachedUsers.filter((u) => getRoleKey(u) !== 'admin' && getIdVerifyDisplay(u).needsReview);
+    const reviewCount = allPendingUsers.length;
     if (idReviewQueueCount) idReviewQueueCount.textContent = String(reviewCount);
     if (sidebarUsersReviewCounter) {
         sidebarUsersReviewCounter.textContent = String(reviewCount);
@@ -1792,40 +2060,140 @@ function renderManagedUsers() {
     }
 
     const term = (managementUserSearch?.value || '').trim().toLowerCase();
-    const users = cachedUsers.filter((user) => {
+    const matchesSearchAndRole = (user) => {
         if (getRoleKey(user) === 'admin') return false;
         const roleKey = getRoleKey(user);
-        if (currentManagementRoleFilter === 'id_review' && !getIdVerifyDisplay(user).needsReview) return false;
         if (currentManagementRoleFilter === 'student' && roleKey !== 'student') return false;
         if (currentManagementRoleFilter === 'guardian' && roleKey !== 'guardian') return false;
         if (currentManagementRoleFilter === 'staff' && roleKey !== 'staff') return false;
 
         const roleAliases = roleKey === 'guardian' ? 'guardian parent ' : (roleKey === 'student' ? 'student user ' : '');
         const idStatusLabel = getIdVerifyDisplay(user).label;
-        const haystack = `${user.name || ''} ${user.email || ''} ${user.studentId || ''} ${user.childStudentId || ''} ${idStatusLabel} ${roleKey} ${roleAliases}`.toLowerCase();
+        const haystack = `${user.name || ''} ${user.email || ''} ${user.recoveryEmail || ''} ${user.studentId || ''} ${user.childStudentId || ''} ${idStatusLabel} ${roleKey} ${roleAliases}`.toLowerCase();
         return haystack.includes(term);
-    });
+    };
 
-    if (!users.length) {
-        renderEmpty(managementUserList, 'manage_accounts', 'No saved users match this search or filter.');
+    const filteredPending = allPendingUsers.filter(matchesSearchAndRole);
+    // (2026-07-13) Sort newly verified users first in Verified Directory; was unsorted
+    const filteredVerified = cachedUsers
+        .filter((u) => !getIdVerifyDisplay(u).needsReview && matchesSearchAndRole(u))
+        .sort((a, b) => getRecordTimeMs({ updatedAt: b?.idVerifiedAt || b?.updatedAt || b?.createdAt }) - getRecordTimeMs({ updatedAt: a?.idVerifiedAt || a?.updatedAt || a?.createdAt }));
+
+    if (pendingUsersCountPill) {
+        pendingUsersCountPill.textContent = `${filteredPending.length} pending`;
+    }
+    if (pendingUsersSection) {
+        pendingUsersSection.hidden = filteredPending.length === 0 && currentManagementRoleFilter !== 'id_review';
+    }
+    const updateBulkDeleteButtonUI = () => {
+        const count = selectedUserIdsForDelete.size;
+        if (usersSectionEl) usersSectionEl.classList.toggle('is-bulk-delete-mode', isBulkDeleteMode);
+        if (toggleBulkDeleteModeBtn) toggleBulkDeleteModeBtn.hidden = isBulkDeleteMode;
+        if (bulkDeleteUsersBtn) {
+            bulkDeleteUsersBtn.hidden = !isBulkDeleteMode;
+            bulkDeleteUsersBtn.disabled = count === 0;
+        }
+        if (cancelBulkDeleteBtn) cancelBulkDeleteBtn.hidden = !isBulkDeleteMode;
+        if (bulkDeleteUsersText) bulkDeleteUsersText.textContent = `Delete Selected (${count})`;
+    };
+
+    const existingIds = new Set(cachedUsers.map((u) => String(u.id || u.uid || '')));
+    Array.from(selectedUserIdsForDelete).forEach((id) => {
+        if (!existingIds.has(String(id))) selectedUserIdsForDelete.delete(id);
+    });
+    updateBulkDeleteButtonUI();
+
+    if (pendingUsersList) {
+        if (!filteredPending.length) {
+            renderEmpty(pendingUsersList, 'verified_user', 'No unverified or pending accounts match this filter.');
+        } else {
+            pendingUsersList.innerHTML = filteredPending.map((user) => {
+                const roleKey = getRoleKey(user);
+                const idInfo = getIdVerifyDisplay(user);
+                const displayEmail = (user.recoveryEmail && !String(user.recoveryEmail).endsWith('@securo.app'))
+                    ? user.recoveryEmail
+                    : (user.email || 'No email saved');
+                const idText = user.studentId
+                    ? `ID: ${user.studentId}`
+                    : (user.childStudentId ? `Child ID: ${user.childStudentId}` : 'ID: N/A');
+                const subMeta = user.idCardImage ? 'CTU-DB ID uploaded' : 'No ID photo uploaded yet';
+                const checked = selectedUserIdsForDelete.has(String(user.id)) ? 'checked' : '';
+                return `
+                    <div class="user-table-row">
+                        <div class="user-table-main inline-fields" style="align-items:center;" data-user-view="${escapeHtml(user.id)}" role="button" tabindex="0" title="Click to view user details & emergency contacts">
+                            <input type="checkbox" class="user-select-checkbox" data-user-select="${escapeHtml(user.id)}" ${checked} aria-label="Select ${escapeHtml(user.name || 'user')}">
+                            ${user.photoURL ? `
+                                <img src="${escapeHtml(user.photoURL)}" class="management-avatar ${roleKey}" style="object-fit:cover; padding:0;" alt="${escapeHtml(user.name || 'User')}">
+                            ` : `
+                                <div class="management-avatar ${roleKey}">${escapeHtml(getInitials(user.name || displayEmail || 'U'))}</div>
+                            `}
+                            <div>
+                                <div class="row-title">${escapeHtml(user.name || 'Unnamed user')}</div>
+                                <div class="row-sub">${escapeHtml(subMeta)}</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+                            <span class="role-pill ${roleKey}">${getRoleLabel(user)}</span>
+                            <span class="id-verify-pill ${idInfo.cls}">${escapeHtml(idInfo.label)}</span>
+                        </div>
+                        <div>
+                            <div class="row-sub">${escapeHtml(displayEmail)}</div>
+                            <div class="row-sub">${escapeHtml(idText)}</div>
+                        </div>
+                        <div class="pending-action-btns">
+                            <button class="pending-btn view" type="button" data-pending-action="view" data-user-id="${escapeHtml(user.id)}" title="View user details & ID">
+                                <span class="material-symbols-outlined">visibility</span>
+                                <span>View</span>
+                            </button>
+                            <button class="pending-btn approve" type="button" data-pending-action="approve" data-user-id="${escapeHtml(user.id)}" title="Approve and send verified email">
+                                <span class="material-symbols-outlined">check_circle</span>
+                                <span>Approve</span>
+                            </button>
+                            <button class="pending-btn decline" type="button" data-pending-action="decline" data-user-id="${escapeHtml(user.id)}" title="Decline and send not-verified email">
+                                <span class="material-symbols-outlined">cancel</span>
+                                <span>Decline</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+    if (selectAllPendingCheckbox) {
+        selectAllPendingCheckbox.checked = filteredPending.length > 0 && filteredPending.every((u) => selectedUserIdsForDelete.has(String(u.id)));
+    }
+
+    if (verifiedDirectoryWrap) {
+        verifiedDirectoryWrap.hidden = currentManagementRoleFilter === 'id_review';
+    }
+    if (currentManagementRoleFilter === 'id_review') return;
+
+    if (!filteredVerified.length) {
+        renderEmpty(managementUserList, 'manage_accounts', 'No verified users match this search or filter.');
+        if (selectAllUsersCheckbox) selectAllUsersCheckbox.checked = false;
         return;
     }
 
     // (2026-07-13) Paginate managed users table; was rendering all rows at once
-    const { items: pagedUsers } = paginateList(users, 'users', 10);
+    const { items: pagedUsers } = paginateList(filteredVerified, 'users', 10);
+    if (selectAllUsersCheckbox) {
+        selectAllUsersCheckbox.checked = pagedUsers.length > 0 && pagedUsers.every((u) => selectedUserIdsForDelete.has(String(u.id)));
+    }
 
     managementUserList.innerHTML = pagedUsers.map((user) => {
         const roleKey = getRoleKey(user);
         const relations = buildUserRelations(user);
         const idInfo = getIdVerifyDisplay(user);
         const isMenuOpen = openUserActionMenuId === user.id;
+        const checked = selectedUserIdsForDelete.has(String(user.id)) ? 'checked' : '';
         const relationLabel = roleKey === 'guardian'
             ? `${relations.length} child link${relations.length === 1 ? '' : 's'}`
             : `${relations.length} parent/guardian link${relations.length === 1 ? '' : 's'}`;
         return `
                     <!-- (2026-07-13) Elevate row z-index when action menu is open; was covered -->
                     <div class="user-table-row${isMenuOpen ? ' has-open-menu' : ''}">
-                        <div class="user-table-main inline-fields" style="align-items:center;">
+                        <div class="user-table-main inline-fields" style="align-items:center;" data-user-view="${escapeHtml(user.id)}" role="button" tabindex="0" title="Click to view user details & emergency contacts">
+                            <input type="checkbox" class="user-select-checkbox" data-user-select="${escapeHtml(user.id)}" ${checked} aria-label="Select ${escapeHtml(user.name || 'user')}">
                             <!-- (2026-07-13) Role-based avatar class & photo; was generic avatar -->
                             ${user.photoURL ? `
                                 <img src="${escapeHtml(user.photoURL)}" class="management-avatar ${roleKey}" style="object-fit:cover; padding:0;" alt="${escapeHtml(user.name || 'User')}">
@@ -1842,7 +2210,7 @@ function renderManagedUsers() {
                             <span class="id-verify-pill ${idInfo.cls}">${escapeHtml(idInfo.label)}</span>
                         </div>
                         <div>
-                            <div class="row-sub">${escapeHtml(user.email || 'No email saved')}</div>
+                            <div class="row-sub">${escapeHtml(getDisplayUserEmail(user) || 'No email saved')}</div>
                             <div class="row-sub">${escapeHtml(user.studentId ? `ID: ${user.studentId}` : (user.childStudentId ? `Child ID: ${user.childStudentId}` : 'ID: N/A'))}</div>
                         </div>
                         <div class="user-table-actions">
@@ -1853,7 +2221,7 @@ function renderManagedUsers() {
                                 <div class="row-action-menu">
                                     <button class="row-action-item" type="button" data-user-action="edit" data-user-id="${escapeHtml(user.id)}">
                                         <span class="material-symbols-outlined">verified_user</span>
-                                        <span>${idInfo.needsReview ? 'Review ID & Edit' : 'Edit User'}</span>
+                                        <span>Edit User</span>
                                     </button>
                                     <button class="row-action-item delete" type="button" data-user-action="delete" data-user-id="${escapeHtml(user.id)}" data-user-name="${escapeHtml(user.name || 'this user')}">
                                         <span class="material-symbols-outlined">delete</span>
@@ -1864,7 +2232,7 @@ function renderManagedUsers() {
                         </div>
                     </div>
                 `;
-    }).join('') + renderPaginationBar('users', users.length, 10);
+    }).join('') + renderPaginationBar('users', filteredVerified.length, 10);
 }
 
 const showToast = (title, message, type = 'info') => {
@@ -2740,9 +3108,119 @@ if (adminHeaderLogo) {
 if (adminProfileChip) {
     adminProfileChip.addEventListener('click', (event) => {
         event.stopPropagation();
+        adminNotifDropdown?.classList.remove('active');
         adminProfileDropdown?.classList.toggle('active');
     });
 }
+
+// (2026-07-13) Toggle topbar notification dropdown left of logout; was absent
+if (adminNotifBellBtn) {
+    adminNotifBellBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        adminProfileDropdown?.classList.remove('active');
+        adminNotifDropdown?.classList.toggle('active');
+    });
+}
+adminNotifDropdown?.addEventListener('click', (event) => {
+    event.stopPropagation();
+});
+// (2026-07-13) Handle Mark as read, notification item clicks, & multi-delete; was read-only
+adminNotifReadAllBtn?.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    const readSet = getAdminReadNotifIds();
+    (latestAdminNotifItems || []).forEach((item) => {
+        if (item?.id) readSet.add(String(item.id));
+    });
+    saveAdminReadNotifIds(readSet);
+    const firestoreUpdates = [];
+    (cachedAdminNotifications || []).forEach((item) => {
+        if (!item?.id) return;
+        item.isRead = true;
+        item.read = true;
+        firestoreUpdates.push(markAccountNotificationRead(item.id, { read: true }).catch(() => null));
+    });
+    renderAdminNotifications();
+    if (firestoreUpdates.length) await Promise.allSettled(firestoreUpdates);
+});
+adminNotifDeleteModeBtn?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    isNotifDeleteMode = !isNotifDeleteMode;
+    selectedNotifIdsForDelete.clear();
+    renderAdminNotifications();
+});
+adminNotifCancelDeleteBtn?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    isNotifDeleteMode = false;
+    selectedNotifIdsForDelete.clear();
+    renderAdminNotifications();
+});
+adminNotifSelectAllCheckbox?.addEventListener('change', (event) => {
+    event.stopPropagation();
+    const visibleItems = (latestAdminNotifItems || []).slice(0, 15);
+    if (event.target.checked) {
+        visibleItems.forEach((n) => selectedNotifIdsForDelete.add(String(n.id)));
+    } else {
+        selectedNotifIdsForDelete.clear();
+    }
+    renderAdminNotifications();
+});
+adminNotifDropdownList?.addEventListener('change', (event) => {
+    const cb = event.target.closest('.adm-notif-item-checkbox[data-notif-select]');
+    if (!cb) return;
+    event.stopPropagation();
+    const id = String(cb.dataset.notifSelect || '');
+    if (!id) return;
+    if (cb.checked) selectedNotifIdsForDelete.add(id);
+    else selectedNotifIdsForDelete.delete(id);
+    renderAdminNotifications();
+});
+adminNotifDropdownList?.addEventListener('click', (event) => {
+    if (event.target.closest('.adm-notif-item-checkbox')) return;
+    const row = event.target.closest('.adm-notif-dropdown-item[data-notif-id]');
+    if (!row) return;
+    const id = String(row.dataset.notifId || '');
+    if (isNotifDeleteMode) {
+        if (selectedNotifIdsForDelete.has(id)) selectedNotifIdsForDelete.delete(id);
+        else selectedNotifIdsForDelete.add(id);
+        renderAdminNotifications();
+        return;
+    }
+    const item = (latestAdminNotifItems || []).find((n) => String(n.id) === id);
+    const readSet = getAdminReadNotifIds();
+    readSet.add(id);
+    saveAdminReadNotifIds(readSet);
+    const fsMatch = (cachedAdminNotifications || []).find((n) => String(n.id) === id);
+    if (fsMatch) {
+        fsMatch.isRead = true;
+        fsMatch.read = true;
+        markAccountNotificationRead(fsMatch.id, { read: true }).catch(() => null);
+    }
+    adminNotifDropdown?.classList.remove('active');
+    renderAdminNotifications();
+    if (item?.onClick) {
+        try { (new Function(item.onClick))(); } catch (_) { }
+    }
+});
+adminNotifConfirmDeleteBtn?.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    const ids = Array.from(selectedNotifIdsForDelete);
+    if (!ids.length) return;
+    const deletedSet = getAdminDeletedNotifIds();
+    const firestoreDeletes = [];
+    ids.forEach((id) => {
+        deletedSet.add(String(id));
+        const fsMatch = (cachedAdminNotifications || []).find((n) => String(n.id) === String(id));
+        if (fsMatch?.id) {
+            firestoreDeletes.push(deleteAccountNotification(fsMatch.id).catch(() => null));
+        }
+    });
+    saveAdminDeletedNotifIds(deletedSet);
+    cachedAdminNotifications = (cachedAdminNotifications || []).filter((n) => !deletedSet.has(String(n.id)));
+    selectedNotifIdsForDelete.clear();
+    isNotifDeleteMode = false;
+    renderAdminNotifications();
+    if (firestoreDeletes.length) await Promise.allSettled(firestoreDeletes);
+});
 
 // (2026-07-13) Complete admin logout flow with listener stops; was redirect only
 async function executeAdminLogout() {
@@ -2805,6 +3283,7 @@ document.getElementById('sidebarLogoutBtn')?.addEventListener('click', executeAd
 
 document.addEventListener('click', () => {
     adminProfileDropdown?.classList.remove('active');
+    adminNotifDropdown?.classList.remove('active');
 });
 
 // (2026-07-13) Real name resolution, IndexedDB cache & pagination helpers; was missing
@@ -2857,11 +3336,13 @@ function mergeById(primary = [], secondary = [], keyFn = (item) => String(item?.
 
 // (2026-07-13) Deduplicate users by uid, studentId & email; was allowing duplicate IDs
 function dedupeUsersList(users = []) {
+    const deletedSet = new Set(readDeletedUserIds());
     const byKey = new Map();
     const aliases = new Map();
     (Array.isArray(users) ? users : []).forEach((u) => {
         if (!u || u.isDeleted || u.deletedAt) return;
         const uid = String(u.id || u.uid || u.userId || '').trim();
+        if (uid && deletedSet.has(uid)) return;
         const sid = String(u.studentId || '').replace(/\D/g, '').trim();
         const email = String(u.email || '').trim().toLowerCase();
         const keys = [];
@@ -2874,14 +3355,26 @@ function dedupeUsersList(users = []) {
         const existingKey = keys.find(k => aliases.has(k));
         const canonical = existingKey ? aliases.get(existingKey) : keys[0];
         const prev = byKey.get(canonical) || {};
+        const prevStatus = String(prev.idVerificationStatus || '').toLowerCase();
+        const nextStatus = String(u.idVerificationStatus || '').toLowerCase();
+        const prevTime = new Date(prev.idVerifiedAt || prev.updatedAt || 0).getTime() || 0;
+        const nextTime = new Date(u.idVerifiedAt || u.updatedAt || 0).getTime() || 0;
+        // (2026-07-13) Keep verified status or newer review timestamp on merge; was blind overwrite
+        const resolvedStatus = (prevStatus === 'verified' && nextStatus !== 'verified' && prevTime >= nextTime)
+            ? prev.idVerificationStatus
+            : (u.idVerificationStatus || prev.idVerificationStatus || '');
         const merged = {
             ...prev,
             ...u,
             id: (u.id && !String(u.id).startsWith('student_')) ? u.id : (prev.id || u.id || uid),
             name: !isGenericReporterName(u.name) ? u.name : (!isGenericReporterName(prev.name) ? prev.name : (u.name || prev.name || '')),
-            email: u.email || prev.email || '',
+            email: getDisplayUserEmail(u) || getDisplayUserEmail(prev) || '',
+            recoveryEmail: (u.recoveryEmail && !String(u.recoveryEmail).endsWith('@securo.app')) ? u.recoveryEmail : (prev.recoveryEmail || ''),
             studentId: sid || prev.studentId || '',
-            role: (u.role && u.role !== 'student') ? u.role : (prev.role || u.role || 'student')
+            role: (u.role && u.role !== 'student') ? u.role : (prev.role || u.role || 'student'),
+            idVerificationStatus: resolvedStatus,
+            idVerifiedAt: u.idVerifiedAt || prev.idVerifiedAt || '',
+            idCardImage: u.idCardImage || prev.idCardImage || ''
         };
         byKey.set(canonical, merged);
         keys.forEach(k => aliases.set(k, canonical));
@@ -3131,35 +3624,6 @@ function saveToLocalCache() {
         const safeAtt = (Array.isArray(cachedAttendance) && cachedAttendance.length) ? cachedAttendance : (Array.isArray(existing.attendanceLogs) && existing.attendanceLogs.length ? existing.attendanceLogs : []);
         const safeNotifs = (Array.isArray(cachedAdminNotifications) && cachedAdminNotifications.length) ? cachedAdminNotifications : (Array.isArray(existing.notifications) && existing.notifications.length ? existing.notifications : []);
 
-        if (!safeUsers.length && (safeSos.length || safeAtt.length || safeEmerg.length || safeLinks.length)) {
-            const list = [];
-            const seen = new Set();
-            const add = (id, name, email, role, studentId) => {
-                const cleanId = String(id || studentId || email || '').trim();
-                if (!cleanId || seen.has(cleanId)) return;
-                seen.add(cleanId);
-                list.push({
-                    id: cleanId,
-                    userId: String(id || ''),
-                    studentId: String(studentId || '').replace(/\D/g, '').slice(0, 7),
-                    name: name || (studentId ? `Student ${studentId}` : 'User'),
-                    email: email || '',
-                    role: role || 'student'
-                });
-            };
-            safeSos.forEach(l => {
-                const rep = (typeof getReporterInfo === 'function') ? getReporterInfo(l) : {};
-                add(l.userId || l.studentUid, rep.name || l.studentName, rep.email || l.userEmail, rep.role || l.role, rep.studentId || l.studentId);
-            });
-            safeAtt.forEach(a => add(a.userId, a.studentName || a.name, a.userEmail || a.email, a.role, a.studentId));
-            safeEmerg.forEach(p => add(p.userId, p.studentName || p.author || p.userName, p.email, p.role || 'student', p.studentId));
-            safeLinks.forEach(g => {
-                if (g.guardianId || g.guardianEmail) add(g.guardianId, g.guardianName, g.guardianEmail, 'guardian', '');
-                if (g.studentUid || g.studentId) add(g.studentUid, g.studentName, g.studentEmail, 'student', g.studentId);
-            });
-            if (list.length) safeUsers = list;
-        }
-
         const roleCounts = getRoleCounts(safeUsers);
         const totalUsers = safeUsers.length;
         const gadEngaged = new Set(
@@ -3189,10 +3653,23 @@ function saveToLocalCache() {
 
         const stripBig = (val) => (typeof val === 'string' && val.length > 400 && (val.startsWith('data:') || !val.startsWith('http'))) ? '' : val;
 
+        // (2026-07-13) Strip base64 idCardImage from localStorage copy; was QuotaExceededError
         const slimUsers = safeUsers.map(u => {
             const c = { ...u };
             if (c.photoURL) c.photoURL = stripBig(c.photoURL);
             if (c.avatar) c.avatar = stripBig(c.avatar);
+            if (c.idCardImage) c.idCardImage = stripBig(c.idCardImage);
+            if (c.idVerificationMeta && Array.isArray(c.idVerificationMeta.submittedChildren)) {
+                c.idVerificationMeta = {
+                    ...c.idVerificationMeta,
+                    submittedChildren: c.idVerificationMeta.submittedChildren.map((ch) => {
+                        if (!ch || typeof ch !== 'object') return ch;
+                        const chCopy = { ...ch };
+                        if (chCopy.idCardImage) chCopy.idCardImage = stripBig(chCopy.idCardImage);
+                        return chCopy;
+                    })
+                };
+            }
             return c;
         });
 
@@ -3451,7 +3928,7 @@ window._triggerAdminDashboardLoad = () => {
     startAdminSosWatcher();
 };
 
-    onAuthStateChanged(auth, async (user) => {
+onAuthStateChanged(auth, async (user) => {
     const reqView = new URLSearchParams(window.location.search).get('view');
     // (2026-07-13) Never log out on reload when admin session persisted; was login
     if (!user) {
@@ -3545,21 +4022,40 @@ window._triggerAdminDashboardLoad = () => {
             loadAllData().catch(() => { });
         }
 
+        if (unsubscribeAdminUsers) unsubscribeAdminUsers();
+        // (2026-07-13) Keep User Directory & notifications in real-time sync with Firestore; was one-shot
+        unsubscribeAdminUsers = subscribeToAllUsers((liveUsers) => {
+            _hasSyncedUsersFromDb = true;
+            syncUsersWithDatabase(liveUsers);
+            renderManagedUsers();
+            renderAdminNotifications();
+            saveToLocalCache();
+        });
+
         if (unsubscribeAdminNotifications) unsubscribeAdminNotifications();
         let _seenIdNotifIds = new Set();
         let _notifBooted = false;
         const handleAdminNotifUpdate = (items = []) => {
             renderAdminNotifications(items);
             const idReqs = (items || []).filter((n) => n?.type === 'id_verification_request' && !n?.isRead);
-            if (_notifBooted) {
-                idReqs.forEach((n) => {
-                    if (!_seenIdNotifIds.has(n.id)) {
-                        showToast('New CTU-DB Registration', n.message || 'New account awaiting ID verification.', 'info');
-                        loadAllData(true).catch(() => { });
-                    }
-                });
-            }
-            idReqs.forEach((n) => _seenIdNotifIds.add(n.id));
+            idReqs.forEach((n) => {
+                const targetUid = String(n.relatedId || n.sourceUserId || '').trim();
+                const existsInCache = targetUid && (cachedUsers || []).some((u) => String(u?.id || u?.uid || '') === targetUid);
+                if (targetUid && !existsInCache) {
+                    getUserProfile(targetUid).then((prof) => {
+                        if (prof && !prof.isDeleted && !prof.deletedAt) {
+                            cachedUsers = dedupeUsersList([...(cachedUsers || []), { id: targetUid, ...prof }]);
+                            renderManagedUsers();
+                            renderAdminNotifications();
+                        }
+                    }).catch(() => { });
+                }
+                if (_notifBooted && !_seenIdNotifIds.has(n.id)) {
+                    showToast('New CTU-DB Registration', n.message || 'New account awaiting ID verification.', 'info');
+                    loadAllData(true).catch(() => { });
+                }
+                _seenIdNotifIds.add(n.id);
+            });
             _notifBooted = true;
         };
         const unsubOwnNotifs = subscribeToAccountNotifications(user.uid, handleAdminNotifUpdate, user.email || 'admin@admin.com');
@@ -3613,6 +4109,32 @@ function scheduleAdminBackgroundFullSync() {
     }, 700);
 }
 
+// (2026-07-13) Purge history of accounts removed from DB or admin; was keeping stale logs
+function purgeUserHistoryByIds(removedIds = []) {
+    const delSet = new Set((removedIds || []).map((id) => String(id || '').trim()).filter(Boolean));
+    if (!delSet.size) return;
+    const matchUser = (id) => id && delSet.has(String(id).trim());
+    cachedGuardianLinks = (cachedGuardianLinks || []).filter((l) => !matchUser(l?.guardianId) && !matchUser(l?.studentUid));
+    cachedSosLogs = (cachedSosLogs || []).filter((s) => !matchUser(s?.userId) && !matchUser(s?.studentUid));
+    cachedAttendance = (cachedAttendance || []).filter((a) => !matchUser(a?.userId) && !matchUser(a?.studentUid));
+    cachedEmergencyPosts = (cachedEmergencyPosts || []).filter((p) => !matchUser(p?.userId) && !matchUser(p?.studentUid));
+    cachedThreads = (cachedThreads || []).filter((t) => {
+        const other = typeof getOtherUserIdFromThread === 'function' ? getOtherUserIdFromThread(t) : '';
+        return !matchUser(other) && !matchUser(t?.userId) && !matchUser(t?.senderId) && !matchUser(t?.receiverId);
+    });
+    cachedAdminNotifications = (cachedAdminNotifications || []).filter((n) => !matchUser(n?.relatedId) && !matchUser(n?.sourceUserId));
+}
+
+function syncUsersWithDatabase(userList = []) {
+    _hasSyncedUsersFromDb = true;
+    const prevIds = (cachedUsers || []).map((u) => String(u?.id || u?.uid || '').trim()).filter(Boolean);
+    const nextUsers = dedupeUsersList(userList);
+    const nextIdSet = new Set(nextUsers.map((u) => String(u?.id || u?.uid || '').trim()).filter(Boolean));
+    const removedIds = prevIds.filter((id) => !nextIdSet.has(id));
+    cachedUsers = nextUsers;
+    if (removedIds.length) purgeUserHistoryByIds(removedIds);
+}
+
 async function runAdminBackgroundFullSync() {
     const bgRace = (prom, ms = 25000) => Promise.race([
         prom,
@@ -3637,9 +4159,9 @@ async function runAdminBackgroundFullSync() {
         cachedSosLogs = mergeById(sos, cachedSosLogs).sort((a, b) => getRecordTimeMs(b) - getRecordTimeMs(a));
         changed = true;
     }
-    if (Array.isArray(users) && users.length) {
-        // (2026-07-13) Replace & dedupe users on full sync; was resurrecting duplicates
-        cachedUsers = dedupeUsersList(users);
+    if (Array.isArray(users)) {
+        // (2026-07-13) Sync users & purge deleted accounts' history; was keeping stale history
+        syncUsersWithDatabase(users);
         changed = true;
     }
     if (Array.isArray(links) && links.length) {
@@ -3698,27 +4220,18 @@ async function loadAllData(force = false) {
         const pSos = fastRace(getAllSOSLogs({ maxDocs: RECENT_LIMIT })).then(sos => {
             if (Array.isArray(sos) && sos.length) {
                 cachedSosLogs = mergeById(sos, cachedSosLogs).sort((a, b) => getRecordTimeMs(b) - getRecordTimeMs(a));
-                if (!cachedUsers.length) {
-                    cachedUsers = extractUsersFromLogs(cachedSosLogs);
-                }
                 scheduleAdminUIRefresh(20);
                 saveToLocalCache();
             }
         });
 
-        const pUsers = fastRace(getAllUsers({ maxDocs: force ? 0 : RECENT_USERS_LIMIT })).then(users => {
-            let userList = Array.isArray(users) ? users.filter(u => !u?.isDeleted && !u?.deletedAt) : [];
-            if (!userList.length && cachedSosLogs.length) {
-                userList = extractUsersFromLogs(cachedSosLogs);
-            }
-            if (userList.length) {
-                // (2026-07-13) Dedupe users by identity on refresh; was allowing duplicate IDs
-                cachedUsers = force
-                    ? dedupeUsersList(userList)
-                    : dedupeUsersList([...userList, ...cachedUsers]);
-                scheduleAdminUIRefresh(20);
-                saveToLocalCache();
-            }
+        // (2026-07-13) Sync real Firestore users only; never fabricate users from SOS logs
+        const pUsers = fastRace(getAllUsers({ maxDocs: 0 })).then(users => {
+            if (!Array.isArray(users)) return;
+            const userList = users.filter(u => !u?.isDeleted && !u?.deletedAt);
+            syncUsersWithDatabase(userList);
+            scheduleAdminUIRefresh(20);
+            saveToLocalCache();
         });
 
         const pThreads = fastRace(getAllChatThreadsOnce(currentAdminUid)).then(threads => {
@@ -5058,23 +5571,33 @@ function renderSosTable(logs) {
                             <div class="row-sub" style="font-family:monospace; font-size:0.75rem; color:var(--muted); white-space:normal; word-break:break-word; margin-top:2px;">${escapeHtml(coordsStr)}</div>
                         </div>
                         <div style="min-width:0;">
-                            <div class="row-title" style="font-size:0.84rem;">${escapeHtml(dateStr)}</div>
-                            <div class="row-sub"><span class="status-pill emergency">Active SOS</span></div>
+                            <div class="row-title" style="font-size:0.84rem;">${escapeHtml(log.reportTitle || dateStr)}</div>
+                            <div class="row-sub" style="margin-top:2px;">${escapeHtml(log.reportTitle ? `${log.category || 'Incident'} · ${log.severity || 'Medium'}${log.sendToGad !== false ? ' · GAD' : ''}` : dateStr)}</div>
+                            <div class="row-sub" style="margin-top:3px;"><span class="status-pill emergency">${escapeHtml(String(log.status || 'active') === 'acknowledged' ? 'Investigating' : (String(log.status || 'active') === 'resolved' ? 'Resolved' : (log.reportTitle ? 'Incident Report' : 'Active')))}</span></div>
                         </div>
-                        <div class="row-actions" style="justify-content:flex-end;">
+                        <div class="row-actions" style="justify-content:flex-end; gap:6px;">
+                            <button class="ghost-btn" type="button" style="min-height:36px; padding:0 10px; font-size:0.76rem; white-space:nowrap;" onclick="openAdminIncidentDetails('${escapeHtml(log.id || '')}')">
+                                <span class="material-symbols-outlined" style="font-size:15px;">visibility</span>
+                                <span>Inspect</span>
+                            </button>
                             ${hasCoords ? `
                                 <button class="primary-btn" type="button" style="min-height:36px; padding:0 12px; font-size:0.78rem; white-space:nowrap; background:linear-gradient(135deg, #d11f34, #991b1b);" onclick="focusSosLocation(${loc.lat}, ${loc.lng}, '${escapeHtml(rep.name)}')">
                                     <span class="material-symbols-outlined" style="font-size:16px;">near_me</span>
-                                    <span>View on Map</span>
+                                    <span>Map</span>
                                 </button>
-                            ` : `
-                                <span class="row-sub" style="font-size:0.74rem; color:#94a3b8; font-weight:600; padding:6px 10px; border-radius:999px; background:#f8fafc; border:1px solid #e2e8f0; white-space:nowrap;">No GPS</span>
-                            `}
-                        </div>
-                    </div>
-                `;
+                            ` : ''
+    }
+                        </div >
+                    </div >
+        `;
     }).join('') + renderPaginationBar('sos', logs.length, 8);
 }
+
+// (2026-07-13) Open incident investigation modal from logs table; was alarm-only
+window.openAdminIncidentDetails = (logId) => {
+    const match = (cachedSosLogs || []).find((l) => String(l.id) === String(logId));
+    if (match) openAdminSosAlarmModal(match);
+};
 
 // (2026-07-13) Guard SOS map render when tab inactive; was rendering hidden
 function renderAdminSosMap() {
@@ -5131,7 +5654,7 @@ function renderAdminSosMap() {
 
     const sosBadge = document.getElementById('adminSosCountBadge');
     const sosCount = (cachedSosLogs || []).length;
-    if (sosBadge) sosBadge.textContent = `${sosCount} SOS Trigger${sosCount === 1 ? '' : 's'}`;
+    if (sosBadge) sosBadge.textContent = `${ sosCount } SOS Trigger${ sosCount === 1 ? '' : 's'} `;
 
     (cachedSosLogs || []).forEach((log, idx) => {
         // (2026-07-13) Skip zero coords & tag out-of-bounds SOS pin; was untagged
@@ -5148,18 +5671,18 @@ function renderAdminSosMap() {
         const sosIcon = L.divIcon({
             className: 'sos-hotspot-marker',
             html: `
-                        <div style="position:relative; width:28px; height:28px; display:flex; align-items:center; justify-content:center;">
+    < div style = "position:relative; width:28px; height:28px; display:flex; align-items:center; justify-content:center;" >
                             <div style="position:absolute; width:28px; height:28px; background:rgba(209,31,52,0.3); border-radius:50%; animation:pulse 1.8s infinite;"></div>
                             <div style="width:16px; height:16px; background:#d11f34; border:2px solid white; border-radius:50%; box-shadow:0 0 10px rgba(209,31,52,0.6);"></div>
-                        </div>
-                    `,
+                        </div >
+    `,
             iconSize: [28, 28],
             iconAnchor: [14, 14]
         });
 
         const marker = L.marker(pos, { icon: sosIcon });
         marker.bindPopup(`
-                    <div style="padding:4px; min-width:160px;">
+    < div style = "padding:4px; min-width:160px;" >
                         <strong style="color:#d11f34; font-size:0.9rem; display:flex; align-items:center; gap:4px;">
                             <span class="material-symbols-outlined" style="font-size:18px;">crisis_alert</span>
                             SOS Alert
@@ -5168,9 +5691,9 @@ function renderAdminSosMap() {
                         <div style="font-size:0.75rem; color:#6f6a86; margin-top:2px;"><strong>Role:</strong> ${escapeHtml(rep.role)} • ID: ${escapeHtml(rep.studentId)}</div>
                         <div style="font-size:0.75rem; color:#6f6a86; margin-top:2px;"><strong>Time:</strong> ${escapeHtml(dateStr)}</div>
                         <div style="font-size:0.75rem; color:#6f6a86; margin-top:2px;"><strong>Location:</strong> ${escapeHtml(loc.address || `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`)}</div>
-                        ${isOutsideBounds ? '<div style="font-size:0.72rem; color:#b91c1c; font-weight:700; margin-top:4px;">Outside Campus Bounds (SOS Press Point)</div>' : ''}
-                    </div>
-                `);
+                        ${ isOutsideBounds ? '<div style="font-size:0.72rem; color:#b91c1c; font-weight:700; margin-top:4px;">Outside Campus Bounds (SOS Press Point)</div>' : '' }
+                    </div >
+    `);
 
         if (adminSosMarkersLayer) {
             adminSosMarkersLayer.addLayer(marker);
@@ -5218,7 +5741,7 @@ function renderStatsUsers(users) {
         const isStaff = user?.role === 'staff' || String(user?.name || '').toLowerCase().includes('staff') || String(user?.email || '').toLowerCase().startsWith('staff.');
         const role = (user?.role === 'admin' || isAdminEmail(user?.email)) ? 'Admin' : user?.role === 'guardian' ? 'Guardian' : isStaff ? 'Staff' : 'Student';
         return `
-                    <div class="table-row" style="grid-template-columns: minmax(0, 1.2fr) 1fr 1.3fr auto;">
+    < div class="table-row" style = "grid-template-columns: minmax(0, 1.2fr) 1fr 1.3fr auto;" >
                         <div>
                             <div class="row-title">${user.name || 'Unnamed user'}</div>
                             <div class="row-sub">${role} account</div>
@@ -5236,8 +5759,8 @@ function renderStatsUsers(users) {
                                 Delete
                             </button>
                         </div>
-                    </div>
-                `;
+                    </div >
+    `;
     }).join('') + renderPaginationBar('statsUsers', users.length, 8);
 }
 
@@ -5247,19 +5770,19 @@ function applyFilters() {
     const sosTerm = (document.getElementById('sosLogSearch')?.value || '').trim().toLowerCase();
 
     const filteredPosts = cachedPosts.filter((post) => {
-        const haystack = `${post.content || ''} ${post.author || ''} ${post.email || ''} ${post.timestamp || ''}`.toLowerCase();
+        const haystack = `${ post.content || '' } ${ post.author || '' } ${ post.email || '' } ${ post.timestamp || '' } `.toLowerCase();
         return haystack.includes(gadTerm);
     });
 
     const filteredUsers = cachedUsers.filter((user) => {
-        const haystack = `${user.name || ''} ${user.studentId || ''} ${user.email || ''} ${user.role || ''}`.toLowerCase();
+        const haystack = `${ user.name || '' } ${ user.studentId || '' } ${ user.email || '' } ${ user.role || '' } `.toLowerCase();
         return haystack.includes(userTerm);
     });
 
     const filteredSos = cachedSosLogs.filter((log) => {
         const rep = getReporterInfo(log);
         const loc = log.location || {};
-        const haystack = `${rep.name} ${rep.email} ${rep.studentId} ${loc.address || ''} ${loc.lat || ''} ${loc.lng || ''}`.toLowerCase();
+        const haystack = `${ rep.name } ${ rep.email } ${ rep.studentId } ${ loc.address || '' } ${ loc.lat || '' } ${ loc.lng || '' } `.toLowerCase();
         return haystack.includes(sosTerm);
     });
 
@@ -5296,6 +5819,17 @@ if (statsUserList) {
 
 if (managementUserList) {
     managementUserList.addEventListener('click', (event) => {
+        if (event.target.closest('[data-user-select]')) return;
+        const viewEl = event.target.closest('[data-user-view]');
+        if (viewEl) {
+            const viewUser = getManagedUserById(viewEl.dataset.userView);
+            if (viewUser) {
+                openUserActionMenuId = null;
+                setUserEditorState(viewUser);
+                openUserEditorModal();
+            }
+            return;
+        }
         const triggerButton = event.target.closest('[data-user-action-trigger]');
         if (triggerButton) {
             event.stopPropagation();
@@ -5366,9 +5900,9 @@ manageUserStudentId?.addEventListener('input', () => {
 
 function updateGadCounter() {
     const count = gadPostText.value.trim().length;
-    gadCounter.textContent = `${count} / 500`;
-    gadCounter.classList.toggle('warn', count >= 400 && count < 500);
-    gadCounter.classList.toggle('limit', count >= 500);
+    gadCounter.textContent = `${ count } / 500`;
+gadCounter.classList.toggle('warn', count >= 400 && count < 500);
+gadCounter.classList.toggle('limit', count >= 500);
 }
 
 function resetGadComposer() {
@@ -5705,7 +6239,7 @@ function getThreadClientInfo(thread) {
                     Object.assign(userObj, fresh);
                     renderThreads(cachedThreads);
                 }
-            }).catch(() => {});
+            }).catch(() => { });
         }
     }
     let name = '';
@@ -5941,7 +6475,7 @@ window.openAdminThread = function (threadId, userId, userName) {
                 if (activeUserAvatar) activeUserAvatar.className = 'thread-avatar ' + freshRoleClass;
             }
             renderThreads(cachedThreads);
-        }).catch(() => {});
+        }).catch(() => { });
     }
     const initials = displayName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) || 'U';
     const activePresence = getUserPresenceStatus(resolvedUserId, userObj);
@@ -6441,6 +6975,7 @@ window.handleDeleteUser = async (userId, userName) => {
     if (saveManagedUserBtn) saveManagedUserBtn.disabled = true;
     await new Promise(r => requestAnimationFrame(r));
     try {
+        await ensureAdminFirebaseSession().catch(() => null);
         await Promise.race([
             deleteUserRecord(userId),
             new Promise((resolve) => setTimeout(() => resolve(true), 4000))
@@ -6464,13 +6999,14 @@ window.handleDeleteUser = async (userId, userName) => {
                         </div>
                     `;
         }
-        // (2026-07-13) Optimistically purge deleted user & force sync; was stale cache
+        // (2026-07-13) Optimistically purge deleted user & history; was stale cache
         cachedUsers = (cachedUsers || []).filter(u => String(u.id) !== String(userId) && String(u.uid || '') !== String(userId));
-        cachedGuardianLinks = (cachedGuardianLinks || []).filter(l => String(l.guardianId || '') !== String(userId) && String(l.studentUid || '') !== String(userId));
+        purgeUserHistoryByIds([userId]);
         if (String(selectedManagedUserId) === String(userId)) selectedManagedUserId = null;
         closeUserActionMenu();
         closeUserEditorModal();
         applyFilters();
+        scheduleAdminUIRefresh(20);
         setTimeout(() => saveToLocalCache(), 50);
         showToast("User deleted", `${userName || 'The user'} was removed from admin records.`, "success");
         loadAllData(true).catch(() => { });
@@ -6540,6 +7076,9 @@ if (saveManagedUserBtn) {
             role,
             studentId: (role === 'student' || role === 'staff') ? studentId : ''
         };
+        if (normalizedEmail && !normalizedEmail.endsWith('@securo.app')) {
+            payload.recoveryEmail = normalizedEmail;
+        }
         if (isCreatingManagedUser) {
             payload.idVerificationStatus = 'verified';
         }
@@ -6634,52 +7173,237 @@ if (deleteManagedUserBtn) {
     });
 }
 
-// (2026-07-13) Handle Admin CTU-DB ID approve/reject & notif jump; was absent
-const handleAdminIdDecision = async (decision) => {
+// (2026-07-13) Open full-size ID lightbox & require photo inspection; was blind approve
+let activeLightboxUser = null;
+const openAdminIdLightbox = (user, overrideImg = '', overrideChild = null) => {
+    if (!user || !adminIdLightboxModal) return;
+    activeLightboxUser = user;
+    inspectedIdUserIds.add(String(user.id));
+    const meta = user.idVerificationMeta || {};
+    const imgSrc = overrideImg || overrideChild?.idCardImage || user.idCardImage || '';
+    const nameVal = overrideChild?.name || meta.childName || meta.submittedName || user.name || 'N/A';
+    const idVal = overrideChild?.studentId || meta.childStudentId || meta.submittedIdNumber || user.studentId || 'N/A';
+    const scoreVal = overrideChild ? Number(overrideChild.matchScore || 0) : Number(meta.matchScore || 0);
+    if (lightboxIdPhotoImg) lightboxIdPhotoImg.src = imgSrc;
+    if (lightboxUserTitle) lightboxUserTitle.textContent = overrideChild ? `Inspect Child CTU-DB ID — ${nameVal}` : `Inspect CTU-DB ID — ${user.name || 'User'}`;
+    if (lightboxUserSubtitle) lightboxUserSubtitle.textContent = 'Confirm the uploaded university ID photo matches the submitted account details.';
+    if (lightboxMetaName) lightboxMetaName.textContent = nameVal;
+    if (lightboxMetaId) lightboxMetaId.textContent = idVal;
+    if (lightboxMetaRole) lightboxMetaRole.textContent = getRoleLabel(user);
+    if (lightboxMetaEmail) lightboxMetaEmail.textContent = getDisplayUserEmail(user) || 'No email saved';
+    if (lightboxMetaOcr) lightboxMetaOcr.textContent = `${scoreVal}% automated match`;
+    if (lightboxApproveBtn) lightboxApproveBtn.disabled = getIdVerifyDisplay(user).key === 'verified';
+    adminIdLightboxModal.classList.add('active');
+    adminIdLightboxModal.setAttribute('aria-hidden', 'false');
+};
+
+const closeAdminIdLightbox = () => {
+    adminIdLightboxModal?.classList.remove('active');
+    adminIdLightboxModal?.setAttribute('aria-hidden', 'true');
+};
+closeIdLightboxBtn?.addEventListener('click', closeAdminIdLightbox);
+adminIdLightboxModal?.addEventListener('click', (e) => {
+    if (e.target === adminIdLightboxModal) closeAdminIdLightbox();
+});
+adminUserIdPhotoImg?.addEventListener('click', () => {
     const user = getManagedUserById(selectedManagedUserId);
+    if (user?.idCardImage) openAdminIdLightbox(user);
+});
+adminUserIdChildrenGallery?.addEventListener('click', (e) => {
+    const img = e.target.closest('[data-child-lightbox-idx]');
+    if (!img) return;
+    const user = getManagedUserById(selectedManagedUserId);
+    const meta = user?.idVerificationMeta || {};
+    const children = Array.isArray(meta.submittedChildren) ? meta.submittedChildren : (user?.submittedChildren || []);
+    const child = children[Number(img.dataset.childLightboxIdx)];
+    if (user && child?.idCardImage) openAdminIdLightbox(user, child.idCardImage, child);
+});
+lightboxApproveBtn?.addEventListener('click', async () => {
+    const target = activeLightboxUser;
+    closeAdminIdLightbox();
+    if (target) await processAdminUserDecision(target, 'verified', lightboxApproveBtn);
+});
+lightboxDeclineBtn?.addEventListener('click', async () => {
+    const target = activeLightboxUser;
+    closeAdminIdLightbox();
+    if (target) await processAdminUserDecision(target, 'rejected', lightboxDeclineBtn);
+});
+
+// (2026-07-13) Share approve/decline logic between modal & Pending list; was modal only
+const processAdminUserDecision = async (user, decision, triggerBtn = null) => {
     if (!user?.id) return;
+    const hasUploadedId = Boolean(user.idCardImage || user.idVerificationMeta?.submittedChildren?.some((c) => c?.idCardImage));
+    if (decision === 'verified' && hasUploadedId && !inspectedIdUserIds.has(String(user.id))) {
+        setUserEditorState(user);
+        openUserEditorModal();
+        openAdminIdLightbox(user);
+        showToast('Inspect ID Photo First', 'Please inspect the uploaded ID photo to confirm it matches before approving.', 'info');
+        return;
+    }
     let rejectNote = '';
     if (decision === 'rejected') {
-        rejectNote = window.prompt('Enter reason for rejecting this CTU-DB ID (sent to user):', 'ID image unclear or details do not match a CTU-DB ID card.');
+        rejectNote = window.prompt('Enter reason for declining this account (sent to user email):', 'ID image unclear or details do not match a CTU-DB ID card.');
         if (rejectNote === null) return;
     }
-    const targetBtn = decision === 'verified' ? approveUserIdBtn : rejectUserIdBtn;
-    setModalButtonLoading(targetBtn, true, decision === 'verified' ? 'Approving...' : 'Rejecting...');
+    const origText = triggerBtn?.innerHTML || '';
+    if (triggerBtn) triggerBtn.disabled = true;
+    setModalButtonLoading(triggerBtn, true, decision === 'verified' ? 'Approving...' : 'Declining...');
     if (approveUserIdBtn) approveUserIdBtn.disabled = true;
     if (rejectUserIdBtn) rejectUserIdBtn.disabled = true;
     try {
+        // (2026-07-13) Ensure admin Firebase session before Firestore write; was unauthenticated
+        await ensureAdminFirebaseSession().catch(() => null);
         const res = await reviewUserIdVerification(user.id, decision, rejectNote, user);
-        const updatedUser = {
-            ...user,
-            idVerificationStatus: res.idVerificationStatus,
-            idRejectionReason: res.idRejectionReason,
-            idVerifiedAt: res.idVerifiedAt
-        };
-        cachedUsers = dedupeUsersList((cachedUsers || []).map((u) =>
-            (String(u.id) === String(user.id) || String(u.uid || '') === String(user.id)) ? updatedUser : u
-        ));
-        renderAdminUserIdPanel(updatedUser);
+        if (res?.deleted) {
+            cachedUsers = (cachedUsers || []).filter((u) => String(u.id) !== String(user.id) && String(u.uid || '') !== String(user.id));
+            purgeUserHistoryByIds([user.id]);
+            if (String(selectedManagedUserId) === String(user.id)) {
+                selectedManagedUserId = null;
+                closeUserEditorModal();
+            }
+        } else {
+            const updatedUser = {
+                ...user,
+                idVerificationStatus: res.idVerificationStatus,
+                verified: decision === 'verified',
+                idRejectionReason: res.idRejectionReason,
+                idVerifiedAt: res.idVerifiedAt
+            };
+            cachedUsers = dedupeUsersList((cachedUsers || []).map((u) =>
+                (String(u.id) === String(user.id) || String(u.uid || '') === String(user.id)) ? updatedUser : u
+            ));
+            if (String(selectedManagedUserId) === String(user.id)) {
+                renderAdminUserIdPanel(updatedUser);
+            }
+        }
+        if (typeof paginationState === 'object' && paginationState) paginationState.users = 1;
         renderManagedUsers();
         renderAdminNotifications();
+        scheduleAdminUIRefresh(20);
         saveToLocalCache();
         const emailNote = res?.emailResult?.sent
             ? ` Email sent to ${res.emailResult.email}.`
             : ' (No personal email on file or offline.)';
         showToast(
-            decision === 'verified' ? 'CTU-DB Account Approved' : 'CTU-DB ID Rejected',
-            `${user.name || 'User'} marked as ${decision === 'verified' ? 'verified' : 'rejected'}.${emailNote}`,
+            decision === 'verified' ? 'Account Approved' : 'Account Declined & Removed',
+            decision === 'verified'
+                ? `${user.name || 'User'} marked as verified.${emailNote}`
+                : `${user.name || 'User'} was declined and deleted from the database.${emailNote}`,
             decision === 'verified' ? 'success' : 'info'
         );
     } catch (err) {
         showToast('Review failed', err?.message || 'Could not update ID verification status.', 'error');
     } finally {
-        setModalButtonLoading(targetBtn, false);
-        renderAdminUserIdPanel(getManagedUserById(selectedManagedUserId));
+        setModalButtonLoading(triggerBtn, false);
+        if (triggerBtn && origText && !triggerBtn.classList.contains('primary-btn') && !triggerBtn.classList.contains('danger-btn')) {
+            triggerBtn.innerHTML = origText;
+            triggerBtn.disabled = false;
+        }
+        if (selectedManagedUserId) renderAdminUserIdPanel(getManagedUserById(selectedManagedUserId));
     }
 };
 
-approveUserIdBtn?.addEventListener('click', () => handleAdminIdDecision('verified'));
-rejectUserIdBtn?.addEventListener('click', () => handleAdminIdDecision('rejected'));
+approveUserIdBtn?.addEventListener('click', () => processAdminUserDecision(getManagedUserById(selectedManagedUserId), 'verified', approveUserIdBtn));
+rejectUserIdBtn?.addEventListener('click', () => processAdminUserDecision(getManagedUserById(selectedManagedUserId), 'rejected', rejectUserIdBtn));
+
+pendingUsersList?.addEventListener('click', (event) => {
+    if (event.target.closest('[data-user-select]')) return;
+    const viewEl = event.target.closest('[data-user-view]');
+    if (viewEl && !event.target.closest('[data-pending-action]')) {
+        const viewUser = getManagedUserById(viewEl.dataset.userView);
+        if (viewUser) {
+            setUserEditorState(viewUser);
+            openUserEditorModal();
+        }
+        return;
+    }
+    const btn = event.target.closest('[data-pending-action][data-user-id]');
+    if (!btn) return;
+    event.stopPropagation();
+    const user = getManagedUserById(btn.dataset.userId);
+    if (!user) return;
+    const action = btn.dataset.pendingAction;
+    if (action === 'view') {
+        setUserEditorState(user);
+        openUserEditorModal();
+    } else if (action === 'approve') {
+        processAdminUserDecision(user, 'verified', btn);
+    } else if (action === 'decline') {
+        processAdminUserDecision(user, 'rejected', btn);
+    }
+});
+
+// (2026-07-13) Toggle bulk delete mode & reset checkboxes on cancel; was always shown
+toggleBulkDeleteModeBtn?.addEventListener('click', () => {
+    isBulkDeleteMode = true;
+    selectedUserIdsForDelete.clear();
+    renderManagedUsers();
+});
+cancelBulkDeleteBtn?.addEventListener('click', () => {
+    isBulkDeleteMode = false;
+    selectedUserIdsForDelete.clear();
+    renderManagedUsers();
+});
+
+// (2026-07-13) Wire multi-select checkboxes & permanent bulk delete; was single only
+const handleDirectoryCheckboxChange = (event) => {
+    const cb = event.target.closest('[data-user-select]');
+    if (!cb) return;
+    const uid = String(cb.dataset.userSelect || '');
+    if (!uid) return;
+    if (cb.checked) selectedUserIdsForDelete.add(uid);
+    else selectedUserIdsForDelete.delete(uid);
+    renderManagedUsers();
+};
+pendingUsersList?.addEventListener('change', handleDirectoryCheckboxChange);
+managementUserList?.addEventListener('change', handleDirectoryCheckboxChange);
+
+const toggleSelectAllInContainer = (containerEl, checked) => {
+    if (!containerEl) return;
+    containerEl.querySelectorAll('[data-user-select]').forEach((cb) => {
+        const uid = String(cb.dataset.userSelect || '');
+        if (!uid) return;
+        if (checked) selectedUserIdsForDelete.add(uid);
+        else selectedUserIdsForDelete.delete(uid);
+    });
+    renderManagedUsers();
+};
+selectAllPendingCheckbox?.addEventListener('change', (e) => toggleSelectAllInContainer(pendingUsersList, e.target.checked));
+selectAllUsersCheckbox?.addEventListener('change', (e) => toggleSelectAllInContainer(managementUserList, e.target.checked));
+
+bulkDeleteUsersBtn?.addEventListener('click', async () => {
+    const ids = Array.from(selectedUserIdsForDelete);
+    if (!ids.length) return;
+    const confirmed = await UI.showModal(
+        'Delete Selected Accounts',
+        `Permanently delete ${ids.length} selected account${ids.length === 1 ? '' : 's'} from the directory and database? This cannot be undone.`,
+        { type: 'error', showCancel: true, confirmText: 'Delete Selected' }
+    );
+    if (!confirmed) return;
+    setModalButtonLoading(bulkDeleteUsersBtn, true, 'Deleting...');
+    try {
+        await ensureAdminFirebaseSession().catch(() => null);
+        await Promise.allSettled(ids.map((uid) => deleteUserRecord(uid)));
+        const delSet = new Set(ids.map(String));
+        cachedUsers = (cachedUsers || []).filter((u) => !delSet.has(String(u.id || '')) && !delSet.has(String(u.uid || '')));
+        purgeUserHistoryByIds(ids);
+        selectedUserIdsForDelete.clear();
+        isBulkDeleteMode = false;
+        if (selectedManagedUserId && delSet.has(String(selectedManagedUserId))) {
+            selectedManagedUserId = null;
+            closeUserEditorModal();
+        }
+        applyFilters();
+        scheduleAdminUIRefresh(20);
+        setTimeout(() => saveToLocalCache(), 50);
+        showToast('Accounts deleted', `${ids.length} account${ids.length === 1 ? '' : 's'} permanently removed.`, 'success');
+    } catch (err) {
+        showToast('Bulk delete failed', err?.message || 'Could not delete all selected accounts.', 'error');
+    } finally {
+        setModalButtonLoading(bulkDeleteUsersBtn, false);
+        renderManagedUsers();
+    }
+});
 
 window.openAdminIdReviewFromNotif = function (uid) {
     setTab('users');

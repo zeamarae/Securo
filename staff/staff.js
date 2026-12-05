@@ -4,7 +4,7 @@ import { renderEmergencyContactWidget } from '../js/emergency-contacts.js';
 import { checkAuth, logout } from '../js/auth.js';
 import { auth } from '../js/firebase-config.js';
 // (2026-07-13) Import message deletion & admin presence helpers; was missing
-import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, resolveActiveSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
+import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, submitIncidentReport, resolveActiveSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import '../js/install-sw.js';
 // (2026-07-13) Import Messenger-style GAD popover & back button helper; was modal
@@ -1867,7 +1867,7 @@ if (vaultGrid) {
                 }
                 // (2026-07-13) Remove deleted item from UI & cache immediately; was reload-only
                 removeVaultItemsLocally((it) => it.postId === postId && Number(it.attachmentIndex) === Number(attachmentIndex));
-                loadVaultItems().catch(() => {});
+                loadVaultItems().catch(() => { });
                 await showStatus("Deleted", "Media has been removed from your vault.");
             } catch (error) {
                 console.warn("Delete media error:", error);
@@ -1980,7 +1980,7 @@ if (vaultGrid) {
             vaultGrid.style.touchAction = "none";
             vaultGrid.querySelectorAll(".vault-tile").forEach((el) => el.classList.add("selection-mode"));
             applyVaultTileDragState(tile, vaultDragTargetSelect);
-            try { navigator.vibrate?.(18); } catch (_) {}
+            try { navigator.vibrate?.(18); } catch (_) { }
         }, 320);
     });
 
@@ -2342,7 +2342,7 @@ document.getElementById("ctxDelete").addEventListener("click", async () => {
         }
         // (2026-07-13) Remove context-deleted item immediately; was reload-only
         removeVaultItemsLocally((it) => it.postId === item.postId && Number(it.attachmentIndex) === Number(item.attachmentIndex));
-        loadVaultItems().catch(() => {});
+        loadVaultItems().catch(() => { });
         showStatus("Deleted", "Media removed.");
     } catch (err) {
         showStatus("Error", "Failed to delete.", "error");
@@ -3799,7 +3799,7 @@ onAuthStateChanged(auth, async (user) => {
                 if (!isRealProfileName(mergedLate.name)) {
                     triggerFullscreenOnboarding(user, mergedLate);
                 }
-            }).catch(() => {});
+            }).catch(() => { });
         }
         if (!profile) profile = cachedProfile || { onboardingCompleted: false };
         if (profile?.role === 'guardian' && user.email !== ADMIN_EMAIL) {
@@ -4698,7 +4698,7 @@ const getGadThreadId = (uid, mode) => {
 const getGadReadTsKey = (tid) => `securo_msg_read_ts_${tid}`;
 const getGadReadTs = (tid) => parseInt(localStorage.getItem(getGadReadTsKey(tid)) || '0', 10) || 0;
 const setGadReadTs = (tid, ts = Date.now()) => {
-    try { localStorage.setItem(getGadReadTsKey(tid), String(ts)); } catch (_) {}
+    try { localStorage.setItem(getGadReadTsKey(tid), String(ts)); } catch (_) { }
 };
 const getSavedAnonAlias = (uid) => {
     if (!uid) return '';
@@ -4708,9 +4708,9 @@ const getSavedAnonAlias = (uid) => {
 const saveAnonAlias = async (uid, alias) => {
     const clean = String(alias || '').trim();
     if (!uid || !clean) return '';
-    try { localStorage.setItem(`securo_anon_alias_${uid}`, clean); } catch (_) {}
+    try { localStorage.setItem(`securo_anon_alias_${uid}`, clean); } catch (_) { }
     if (appState.profile) appState.profile.anonAlias = clean;
-    try { await saveUserProfile(uid, { anonAlias: clean }); } catch (_) {}
+    try { await saveUserProfile(uid, { anonAlias: clean }); } catch (_) { }
     return clean;
 };
 const gadMsgToMs = (val) => {
@@ -4740,10 +4740,10 @@ function updateGadUnreadBadges() {
     const modalOpen = Boolean(gadPmModal?.classList.contains('active') && !gadModeChooser?.classList.contains('active'));
     if (modalOpen && gadActiveChatMode === 'named') {
         setGadReadTs(namedTid, Date.now());
-        markThreadMessagesSeen(namedTid, 'staff').catch(() => {});
+        markThreadMessagesSeen(namedTid, 'staff').catch(() => { });
     } else if (modalOpen && gadActiveChatMode === 'anonymous') {
         setGadReadTs(anonTid, Date.now());
-        markThreadMessagesSeen(anonTid, 'staff').catch(() => {});
+        markThreadMessagesSeen(anonTid, 'staff').catch(() => { });
     }
     const namedUnread = countUnreadAdminMsgs(_cachedNamedThreadMessages, namedTid, uid);
     const anonUnread = countUnreadAdminMsgs(_cachedAnonThreadMessages, anonTid, uid);
@@ -4927,7 +4927,7 @@ function enterGadChatMode(mode) {
     if (anonToggle) anonToggle.checked = (mode === 'anonymous');
     const tid = getGadThreadId(uid, mode);
     setGadReadTs(tid, Date.now());
-    markThreadMessagesSeen(tid, 'staff').catch(() => {});
+    markThreadMessagesSeen(tid, 'staff').catch(() => { });
     updateGadUnreadBadges();
 
     if (gadModeChooser) gadModeChooser.classList.remove('active');
@@ -5282,6 +5282,8 @@ function closeEmergencyCameraPanel() {
     sosCaption.textContent = "Hold for emergency response";
     sosButton.classList.remove("is-triggered", "is-active");
     sosRing.classList.remove("is-triggered", "is-active");
+    sosButton?.classList.remove("is-triggered", "is-active");
+    sosRing?.classList.remove("is-triggered", "is-active");
     sosStage.classList.remove("is-arming", "is-launching");
     sosPage.classList.remove("is-arming", "is-launching");
     if (sosTimer) {
@@ -5479,627 +5481,786 @@ async function handleStaffResolveSos(resolution) {
 document.getElementById("markSafeBtn")?.addEventListener("click", () => handleStaffResolveSos("safe"));
 document.getElementById("cancelFalseAlarmBtn")?.addEventListener("click", () => handleStaffResolveSos("false_alarm"));
 
-sosButton.addEventListener("pointerdown", () => {
-    startSosHold();
-});
-
-["pointerup", "pointerleave", "pointercancel"].forEach((eventName) => {
-    sosButton.addEventListener(eventName, () => {
-        stopSosHold();
+if (sosButton && sosRing) {
+    sosButton.addEventListener("pointerdown", () => {
+        startSosHold();
     });
-});
 
-/* FIX: Prevent context menu on long press for SOS Button (Date: 2026-05-02) */
-/* By calling preventDefault on contextmenu, we ensure that the native long press menu doesn't cancel the pointer events, allowing the SOS long press to work continuously */
-sosButton.addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-});
-
-sosButton.addEventListener("click", () => {
-    if (appState.sosTriggered) {
-        setSosIdleState();
-    }
-});
-
-closeCameraOverlay.addEventListener("click", closeEmergencyCameraPanel);
-
-// Capture logic initialized above in the main variables block
-
-function showToast(msg, type = 'success') {
-    const toast = document.getElementById("toastNotify");
-    const toastMsg = document.getElementById("toastMsg");
-    const toastIcon = document.getElementById("toastIcon");
-
-    toastMsg.textContent = msg;
-    toastIcon.textContent = type === 'success' ? 'check_circle' : 'info';
-    toastIcon.style.color = type === 'success' ? 'var(--green)' : 'var(--amber)';
-
-    toast.classList.add("active");
-    setTimeout(() => {
-        toast.classList.remove("active");
-    }, 3000);
-}
-
-// (2026-07-13) Optimistic vault save + queued upload per shot; was blocking
-let captureUploadQueue = Promise.resolve();
-let pendingCaptureUploads = 0;
-
-function autoPostCapture(item) {
-    const uid = appState.user.uid || localStorage.getItem('securo_session_token');
-    if (!uid || !item) return Promise.resolve();
-
-    const location = appState.lastLocation || { lat: 0, lng: 0, address: "Unknown location" };
-    const tempPostId = `pending_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const optimisticItem = {
-        ...item,
-        createdAt: new Date().toISOString(),
-        postId: tempPostId,
-        userId: uid,
-        studentId: appState.user.studentId || "",
-        userName: appState.user.name || "Staff",
-        attachmentIndex: 0,
-        totalInPost: 1,
-        location,
-        gadVisible: true,
-        guardianVisible: true
-    };
-
-    currentVaultItems = deduplicateVaultItems([optimisticItem, ...(currentVaultItems || [])]);
-    saveVaultCache(currentVaultItems);
-    renderVaultItems(currentVaultItems);
-    showToast("Saved to Vault.", "success");
-
-    pendingCaptureUploads += 1;
-    captureUploadQueue = captureUploadQueue.then(async () => {
-        try {
-            const savedPost = await saveEmergencyPost({
-                userId: uid,
-                userName: appState.user.name || "Staff",
-                studentId: appState.user.studentId || "",
-                attachments: [item],
-                location
-            });
-            const realPostId = savedPost?.id || (typeof savedPost === "string" ? savedPost : null);
-            if (realPostId) {
-                const match = currentVaultItems.find((it) => it.postId === tempPostId);
-                if (match) {
-                    match.postId = realPostId;
-                    saveVaultCache(currentVaultItems);
-                    renderVaultItems(currentVaultItems);
-                }
-            }
-            if (item?.kind === "image") {
-                attachPhotoToActiveSOS(uid, item).catch(() => { });
-            }
-        } catch (err) {
-            console.warn("Auto-post failed:", err);
-            showToast("Saved locally (Offline).", "info");
-        } finally {
-            pendingCaptureUploads = Math.max(0, pendingCaptureUploads - 1);
-            if (pendingCaptureUploads === 0) {
-                loadVaultItems().catch(() => { });
-            }
-        }
-    });
-    return captureUploadQueue;
-}
-
-async function compressImage(canvas) {
-    // Instagram style compression: JPEG 0.6 quality
-    return canvas.toDataURL("image/jpeg", 0.6);
-}
-
-// (2026-07-13) Hold-to-record with drag-to-zoom & release stop; was tap/hold
-function applyCameraZoom(progress) {
-    const zoomLevel = 1 + Math.max(0, Math.min(progress, 1)) * 3.5;
-    currentCameraZoom = zoomLevel;
-
-    if (cameraPreview) {
-        cameraPreview.style.transform = `scale(${zoomLevel.toFixed(2)})`;
-        cameraPreview.style.transformOrigin = "center center";
-    }
-
-    const livePill = document.getElementById("liveStatus");
-    const liveText = livePill ? livePill.querySelector("span:not(.camera-status-dot)") : null;
-    if (liveText) {
-        liveText.textContent = zoomLevel > 1.05 ? `${zoomLevel.toFixed(1)}x Zoom` : "Live Capture";
-    }
-
-    try {
-        const [track] = emergencyStream?.getVideoTracks() || [];
-        const caps = track?.getCapabilities?.();
-        if (caps && caps.zoom) {
-            const minZ = caps.zoom.min || 1;
-            const maxZ = Math.min(caps.zoom.max || 4.5, 4.5);
-            const targetZ = minZ + (maxZ - minZ) * progress;
-            track.applyConstraints({ advanced: [{ zoom: targetZ }] }).catch(() => { });
-        }
-    } catch (_) { }
-}
-
-function resetCameraZoom() {
-    currentCameraZoom = 1;
-    if (cameraPreview) {
-        cameraPreview.style.transition = "transform 0.2s ease";
-        cameraPreview.style.transform = "scale(1)";
-        setTimeout(() => {
-            if (cameraPreview) cameraPreview.style.transition = "";
-        }, 220);
-    }
-
-    const livePill = document.getElementById("liveStatus");
-    const liveText = livePill ? livePill.querySelector("span:not(.camera-status-dot)") : null;
-    if (liveText) {
-        liveText.textContent = "Live Capture";
-    }
-
-    try {
-        const [track] = emergencyStream?.getVideoTracks() || [];
-        const caps = track?.getCapabilities?.();
-        if (caps && caps.zoom) {
-            const minZ = caps.zoom.min || 1;
-            track.applyConstraints({ advanced: [{ zoom: minZ }] }).catch(() => { });
-        }
-    } catch (_) { }
-}
-
-let isCaptureBusy = false;
-
-async function handleCaptureStart(e) {
-    if (isCaptureBusy) return;
-    if (e) {
-        try { e.preventDefault(); } catch (_) { }
-        captureTouchPointerId = e.pointerId ?? null;
-        captureTouchStartY = e.clientY ?? 0;
-    }
-    isHolding = false;
-    shouldStopRecordingImmediately = false;
-    if (holdTimer) clearTimeout(holdTimer);
-
-    holdTimer = setTimeout(async () => {
-        isHolding = true;
-        await startVideoRecording();
-    }, 300);
-}
-
-async function handleCaptureEnd(e) {
-    if (e) {
-        try { e.preventDefault(); e.stopPropagation(); } catch (_) { }
-    }
-    if (holdTimer) {
-        clearTimeout(holdTimer);
-        holdTimer = null;
-    }
-
-    const wasHolding = isHolding;
-    const wasRecording = isRecording || isStartingRecording;
-
-    resetCameraZoom();
-    isHolding = false;
-    captureTouchPointerId = null;
-
-    // (2026-07-13) Short 220ms debounce for rapid multi-shot; was 900ms blocking
-    if (!wasHolding && !wasRecording) {
-        if (isCaptureBusy) return;
-        isCaptureBusy = true;
-        try {
-            await takePhotoAndPost();
-        } finally {
-            setTimeout(() => { isCaptureBusy = false; }, 220);
-        }
-    } else {
-        await stopVideoRecording();
-    }
-}
-
-// (2026-07-13) Capture from in-app video preview first; was opening phone camera
-async function takePhotoAndPost() {
-    let item = null;
-    if (cameraPreview && cameraPreview.videoWidth) {
-        const maxDim = 960;
-        let w = cameraPreview.videoWidth;
-        let h = cameraPreview.videoHeight;
-        if (w > maxDim || h > maxDim) {
-            if (w > h) {
-                h = Math.round((h * maxDim) / w);
-                w = maxDim;
-            } else {
-                w = Math.round((w * maxDim) / h);
-                h = maxDim;
-            }
-        }
-        captureCanvas.width = w;
-        captureCanvas.height = h;
-        const ctx = captureCanvas.getContext("2d");
-        ctx.drawImage(cameraPreview, 0, 0, w, h);
-        const compressed = captureCanvas.toDataURL("image/jpeg", 0.66);
-        item = {
-            kind: "image",
-            src: compressed,
-            mimeType: "image/jpeg",
-            label: "Emergency camera capture"
-        };
-    } else if (window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.Camera) {
-        try {
-            const photo = await window.Capacitor.Plugins.Camera.getPhoto({
-                quality: 75,
-                allowEditing: false,
-                resultType: 'dataUrl',
-                source: 'CAMERA'
-            });
-            if (photo?.dataUrl) {
-                item = {
-                    kind: "image",
-                    src: photo.dataUrl,
-                    mimeType: "image/jpeg",
-                    label: "Emergency camera capture"
-                };
-            }
-        } catch (nativeErr) {
-            console.warn("Capacitor camera capture cancelled or failed:", nativeErr);
-        }
-    }
-    if (!item) return;
-    // (2026-07-13) Flash preview & queue vault save non-blockingly; was if(false)
-    if (cameraPreview) {
-        cameraPreview.style.filter = "brightness(1.8) contrast(1.15)";
-        setTimeout(() => { if (cameraPreview) cameraPreview.style.filter = ""; }, 100);
-    }
-    autoPostCapture(item);
-}
-
-async function startVideoRecording() {
-    if (!emergencyStream || typeof MediaRecorder === "undefined") return;
-    if (isRecording || isStartingRecording) return;
-
-    isStartingRecording = true;
-    shouldStopRecordingImmediately = false;
-    mediaChunks = [];
-    const options = { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 1000000 };
-
-    try {
-        mediaRecorder = new MediaRecorder(emergencyStream, options);
-    } catch (e) {
-        try {
-            mediaRecorder = new MediaRecorder(emergencyStream);
-        } catch (e2) {
-            isStartingRecording = false;
-            return;
-        }
-    }
-
-    mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) mediaChunks.push(e.data);
-    };
-
-    mediaRecorder.onstop = async () => {
-        const blob = new Blob(mediaChunks, { type: "video/webm" });
-        const src = await fileToDataUrl(blob);
-
-        await autoPostCapture({
-            kind: "video",
-            src,
-            mimeType: "video/webm",
-            label: "Emergency video clip"
+    ["pointerup", "pointerleave", "pointercancel"].forEach((eventName) => {
+        sosButton.addEventListener(eventName, () => {
+            stopSosHold();
         });
+    });
 
-        stopRecordingTicker();
-        captureAction.classList.remove("is-recording");
-    };
+    sosButton.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+    });
 
-    try {
-        mediaRecorder.start();
-        isRecording = true;
-        captureAction.classList.add("is-recording");
-        startRecordingTicker();
-    } catch (err) {
-        console.warn("Could not start MediaRecorder:", err);
-    } finally {
-        isStartingRecording = false;
-    }
-
-    if (shouldStopRecordingImmediately) {
-        shouldStopRecordingImmediately = false;
-        await stopVideoRecording();
-    }
-}
-
-async function stopVideoRecording() {
-    if (isStartingRecording) {
-        shouldStopRecordingImmediately = true;
-        return;
-    }
-    if (mediaRecorder && mediaRecorder.state !== "inactive") {
-        try {
-            mediaRecorder.stop();
-        } catch (err) {
-            console.warn("MediaRecorder stop error:", err);
+    sosButton.addEventListener("click", () => {
+        if (appState.sosTriggered) {
+            setSosIdleState();
         }
-    }
-    isRecording = false;
-    isHolding = false;
-    captureAction.classList.remove("is-recording");
-    stopRecordingTicker();
+    });
 }
 
-// (2026-07-13) Single pointer release handler; was duplicate window/lostcapture
-captureAction.addEventListener("click", (e) => e.preventDefault());
-captureAction.addEventListener("pointerdown", (e) => {
-    captureTouchPointerId = e.pointerId;
-    captureTouchStartY = e.clientY;
-    try {
-        captureAction.setPointerCapture(e.pointerId);
-    } catch (_) { }
-    handleCaptureStart(e);
-});
+// (2026-07-13) Wire Incident Report form, photo evidence & report history; replaced SOS hold
+(function initStaffIncidentReport() {
+            const form = document.getElementById("incidentReportForm");
+            const titleEl = document.getElementById("incTitle");
+            const catEl = document.getElementById("incCategory");
+            const sevEl = document.getElementById("incSeverity");
+            const dtEl = document.getElementById("incDateTime");
+            const locEl = document.getElementById("incLocationText");
+            const invEl = document.getElementById("incInvolved");
+            const descEl = document.getElementById("incDescription");
+            const fileInput = document.getElementById("incEvidenceInput");
+            const fileLabel = document.getElementById("incEvidenceLabel");
+            const previewWrap = document.getElementById("incEvidencePreviewWrap");
+            const previewImg = document.getElementById("incEvidencePreview");
+            const removeBtn = document.getElementById("incEvidenceRemoveBtn");
+            const gadCheck = document.getElementById("incSendToGad");
+            const anonCheck = document.getElementById("incAnonymous");
+            const submitBtn = document.getElementById("incSubmitBtn");
+            const statusPillText = document.getElementById("incStatusPillText");
+            const listEl = document.getElementById("myIncidentReportsList");
+            const countEl = document.getElementById("myIncidentReportsCount");
+            if (!form) return;
 
-window.addEventListener("pointermove", (e) => {
-    if (!isHolding && !isRecording && !isStartingRecording) return;
-    if (captureTouchPointerId !== null && e.pointerId !== captureTouchPointerId) return;
+            let evidenceDataUrl = "";
+            const setDefaultDt = () => {
+                if (!dtEl) return;
+                const now = new Date();
+                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                dtEl.value = now.toISOString().slice(0, 16);
+            };
+            setDefaultDt();
 
-    const deltaY = captureTouchStartY - e.clientY;
-    const progress = Math.max(0, Math.min(deltaY / 200, 1));
-    applyCameraZoom(progress);
-}, { passive: true });
+            const compressEvidenceImage = (file) => new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error("Could not read image."));
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error("Invalid image file."));
+                    img.onload = () => {
+                        const maxDim = 1024;
+                        let { width, height } = img;
+                        if (width > maxDim || height > maxDim) {
+                            const scale = Math.min(maxDim / width, maxDim / height);
+                            width = Math.round(width * scale);
+                            height = Math.round(height * scale);
+                        }
+                        const canvas = document.createElement("canvas");
+                        canvas.width = width;
+                        canvas.height = height;
+                        canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL("image/jpeg", 0.72));
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
 
-captureAction.addEventListener("pointerup", handleCaptureEnd);
-captureAction.addEventListener("pointercancel", handleCaptureEnd);
+            fileInput?.addEventListener("change", async () => {
+                const file = fileInput.files?.[0];
+                if (!file) return;
+                try {
+                    evidenceDataUrl = await compressEvidenceImage(file);
+                    if (previewImg) previewImg.src = evidenceDataUrl;
+                    if (previewWrap) previewWrap.hidden = false;
+                    if (fileLabel) fileLabel.textContent = file.name;
+                } catch (err) {
+                    showToast(err?.message || "Could not load evidence photo.", "error");
+                }
+            });
 
-switchCameraBtn.addEventListener("click", async () => {
-    facingMode = facingMode === "environment" ? "user" : "environment";
-    await startEmergencyCamera();
-});
+            removeBtn?.addEventListener("click", () => {
+                evidenceDataUrl = "";
+                if (fileInput) fileInput.value = "";
+                if (previewImg) previewImg.src = "";
+                if (previewWrap) previewWrap.hidden = true;
+                if (fileLabel) fileLabel.textContent = "Tap to upload photo evidence";
+            });
 
-galleryUploadBtn.addEventListener("click", () => {
-    galleryInput.click();
-});
-
-galleryInput.addEventListener("change", async () => {
-    const files = Array.from(galleryInput.files || []);
-    for (const file of files) {
-        // Check duration if video
-        if (file.type.startsWith("video/")) {
-            const video = document.createElement('video');
-            video.preload = 'metadata';
-            video.onloadedmetadata = async () => {
-                window.URL.revokeObjectURL(video.src);
-                if (video.duration > 61) {
-                    showStatus("File too long", "Maximum video length is 60 seconds.", "error");
+            const renderMyReports = async () => {
+                const uid = appState.user?.uid;
+                if (!uid || !listEl) return;
+                const logs = await getUserSOSLogs(uid).catch(() => []);
+                const reports = (logs || []).filter((l) => l.emergencyType === "incident_report" || l.reportTitle || l.description);
+                if (countEl) countEl.textContent = `${reports.length} report${reports.length === 1 ? "" : "s"}`;
+                if (!reports.length) {
+                    listEl.innerHTML = '<div class="empty-state">No incident reports submitted yet.</div>';
                     return;
                 }
-                const dataUrl = await fileToDataUrl(file);
+                listEl.innerHTML = reports.slice(0, 10).map((r) => {
+                    const st = String(r.status || "active").toLowerCase();
+                    const stLabel = st === "resolved" ? "Resolved" : (st === "acknowledged" ? "Investigating" : "Submitted");
+                    const when = r.submittedAtIso ? new Date(r.submittedAtIso).toLocaleString() : "Recently";
+                    return `
+                <div class="incident-history-item">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-weight:800; font-size:0.88rem; color:#0f172a;">${escapeHtml(r.reportTitle || "Incident Report")}</div>
+                        <div style="font-size:0.75rem; color:#64748b; margin-top:2px;">${escapeHtml(r.category || "Safety")} · ${escapeHtml(r.severity || "Medium")} · ${escapeHtml(stLabel)}</div>
+                        <div style="font-size:0.73rem; color:#475569; margin-top:4px;">${escapeHtml((r.description || "").slice(0, 120))}</div>
+                        <div style="font-size:0.7rem; color:#94a3b8; margin-top:3px;">${escapeHtml(when)}${r.sendToGad ? " · Sent to GAD" : ""}</div>
+                    </div>
+                    ${r.lastPhoto ? `<img class="incident-history-thumb" src="${escapeHtml(r.lastPhoto)}" alt="Evidence">` : ""}
+                </div>
+            `;
+                }).join("");
+            };
+
+            setTimeout(renderMyReports, 600);
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const uid = appState.user?.uid;
+                if (!uid) {
+                    showToast("Please sign in again to submit a report.", "error");
+                    return;
+                }
+                const title = (titleEl?.value || "").trim();
+                const locationText = (locEl?.value || "").trim();
+                const description = (descEl?.value || "").trim();
+                if (!title || !locationText || !description) {
+                    showToast("Please fill in the report title, location, and description.", "error");
+                    return;
+                }
+                if (submitBtn) submitBtn.disabled = true;
+                if (statusPillText) statusPillText.textContent = "Submitting...";
+                try {
+                    const loc = appState.lastLocation || { lat: 0, lng: 0 };
+                    await submitIncidentReport(uid, {
+                        reportTitle: title,
+                        category: catEl?.value || "Safety Concern",
+                        severity: sevEl?.value || "Medium",
+                        incidentDateTime: dtEl?.value || new Date().toISOString(),
+                        incidentLocationText: locationText,
+                        involvedParties: (invEl?.value || "").trim(),
+                        description,
+                        evidencePhoto: evidenceDataUrl,
+                        sendToGad: gadCheck ? gadCheck.checked : true,
+                        isAnonymous: anonCheck ? anonCheck.checked : false,
+                        location: loc,
+                        role: "staff",
+                        userName: appState.user?.name || "",
+                        userEmail: appState.user?.email || "",
+                        studentId: appState.user?.studentId || ""
+                    });
+                    form.reset();
+                    setDefaultDt();
+                    if (gadCheck) gadCheck.checked = true;
+                    removeBtn?.click();
+                    if (statusPillText) statusPillText.textContent = "Report Sent";
+                    showToast("Incident report submitted to Admin & GAD!", "success");
+                    renderMyReports();
+                    if (typeof loadHistoryFeed === "function") loadHistoryFeed();
+                } catch (err) {
+                    showToast(err?.message || "Failed to submit incident report.", "error");
+                } finally {
+                    if (submitBtn) submitBtn.disabled = false;
+                }
+            });
+        })();
+
+    closeCameraOverlay.addEventListener("click", closeEmergencyCameraPanel);
+
+    // Capture logic initialized above in the main variables block
+
+    function showToast(msg, type = 'success') {
+        const toast = document.getElementById("toastNotify");
+        const toastMsg = document.getElementById("toastMsg");
+        const toastIcon = document.getElementById("toastIcon");
+
+        toastMsg.textContent = msg;
+        toastIcon.textContent = type === 'success' ? 'check_circle' : 'info';
+        toastIcon.style.color = type === 'success' ? 'var(--green)' : 'var(--amber)';
+
+        toast.classList.add("active");
+        setTimeout(() => {
+            toast.classList.remove("active");
+        }, 3000);
+    }
+
+    // (2026-07-13) Optimistic vault save + queued upload per shot; was blocking
+    let captureUploadQueue = Promise.resolve();
+    let pendingCaptureUploads = 0;
+
+    function autoPostCapture(item) {
+        const uid = appState.user.uid || localStorage.getItem('securo_session_token');
+        if (!uid || !item) return Promise.resolve();
+
+        const location = appState.lastLocation || { lat: 0, lng: 0, address: "Unknown location" };
+        const tempPostId = `pending_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const optimisticItem = {
+            ...item,
+            createdAt: new Date().toISOString(),
+            postId: tempPostId,
+            userId: uid,
+            studentId: appState.user.studentId || "",
+            userName: appState.user.name || "Staff",
+            attachmentIndex: 0,
+            totalInPost: 1,
+            location,
+            gadVisible: true,
+            guardianVisible: true
+        };
+
+        currentVaultItems = deduplicateVaultItems([optimisticItem, ...(currentVaultItems || [])]);
+        saveVaultCache(currentVaultItems);
+        renderVaultItems(currentVaultItems);
+        showToast("Saved to Vault.", "success");
+
+        pendingCaptureUploads += 1;
+        captureUploadQueue = captureUploadQueue.then(async () => {
+            try {
+                const savedPost = await saveEmergencyPost({
+                    userId: uid,
+                    userName: appState.user.name || "Staff",
+                    studentId: appState.user.studentId || "",
+                    attachments: [item],
+                    location
+                });
+                const realPostId = savedPost?.id || (typeof savedPost === "string" ? savedPost : null);
+                if (realPostId) {
+                    const match = currentVaultItems.find((it) => it.postId === tempPostId);
+                    if (match) {
+                        match.postId = realPostId;
+                        saveVaultCache(currentVaultItems);
+                        renderVaultItems(currentVaultItems);
+                    }
+                }
+                if (item?.kind === "image") {
+                    attachPhotoToActiveSOS(uid, item).catch(() => { });
+                }
+            } catch (err) {
+                console.warn("Auto-post failed:", err);
+                showToast("Saved locally (Offline).", "info");
+            } finally {
+                pendingCaptureUploads = Math.max(0, pendingCaptureUploads - 1);
+                if (pendingCaptureUploads === 0) {
+                    loadVaultItems().catch(() => { });
+                }
+            }
+        });
+        return captureUploadQueue;
+    }
+
+    async function compressImage(canvas) {
+        // Instagram style compression: JPEG 0.6 quality
+        return canvas.toDataURL("image/jpeg", 0.6);
+    }
+
+    // (2026-07-13) Hold-to-record with drag-to-zoom & release stop; was tap/hold
+    function applyCameraZoom(progress) {
+        const zoomLevel = 1 + Math.max(0, Math.min(progress, 1)) * 3.5;
+        currentCameraZoom = zoomLevel;
+
+        if (cameraPreview) {
+            cameraPreview.style.transform = `scale(${zoomLevel.toFixed(2)})`;
+            cameraPreview.style.transformOrigin = "center center";
+        }
+
+        const livePill = document.getElementById("liveStatus");
+        const liveText = livePill ? livePill.querySelector("span:not(.camera-status-dot)") : null;
+        if (liveText) {
+            liveText.textContent = zoomLevel > 1.05 ? `${zoomLevel.toFixed(1)}x Zoom` : "Live Capture";
+        }
+
+        try {
+            const [track] = emergencyStream?.getVideoTracks() || [];
+            const caps = track?.getCapabilities?.();
+            if (caps && caps.zoom) {
+                const minZ = caps.zoom.min || 1;
+                const maxZ = Math.min(caps.zoom.max || 4.5, 4.5);
+                const targetZ = minZ + (maxZ - minZ) * progress;
+                track.applyConstraints({ advanced: [{ zoom: targetZ }] }).catch(() => { });
+            }
+        } catch (_) { }
+    }
+
+    function resetCameraZoom() {
+        currentCameraZoom = 1;
+        if (cameraPreview) {
+            cameraPreview.style.transition = "transform 0.2s ease";
+            cameraPreview.style.transform = "scale(1)";
+            setTimeout(() => {
+                if (cameraPreview) cameraPreview.style.transition = "";
+            }, 220);
+        }
+
+        const livePill = document.getElementById("liveStatus");
+        const liveText = livePill ? livePill.querySelector("span:not(.camera-status-dot)") : null;
+        if (liveText) {
+            liveText.textContent = "Live Capture";
+        }
+
+        try {
+            const [track] = emergencyStream?.getVideoTracks() || [];
+            const caps = track?.getCapabilities?.();
+            if (caps && caps.zoom) {
+                const minZ = caps.zoom.min || 1;
+                track.applyConstraints({ advanced: [{ zoom: minZ }] }).catch(() => { });
+            }
+        } catch (_) { }
+    }
+
+    let isCaptureBusy = false;
+
+    async function handleCaptureStart(e) {
+        if (isCaptureBusy) return;
+        if (e) {
+            try { e.preventDefault(); } catch (_) { }
+            captureTouchPointerId = e.pointerId ?? null;
+            captureTouchStartY = e.clientY ?? 0;
+        }
+        isHolding = false;
+        shouldStopRecordingImmediately = false;
+        if (holdTimer) clearTimeout(holdTimer);
+
+        holdTimer = setTimeout(async () => {
+            isHolding = true;
+            await startVideoRecording();
+        }, 300);
+    }
+
+    async function handleCaptureEnd(e) {
+        if (e) {
+            try { e.preventDefault(); e.stopPropagation(); } catch (_) { }
+        }
+        if (holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+        }
+
+        const wasHolding = isHolding;
+        const wasRecording = isRecording || isStartingRecording;
+
+        resetCameraZoom();
+        isHolding = false;
+        captureTouchPointerId = null;
+
+        // (2026-07-13) Short 220ms debounce for rapid multi-shot; was 900ms blocking
+        if (!wasHolding && !wasRecording) {
+            if (isCaptureBusy) return;
+            isCaptureBusy = true;
+            try {
+                await takePhotoAndPost();
+            } finally {
+                setTimeout(() => { isCaptureBusy = false; }, 220);
+            }
+        } else {
+            await stopVideoRecording();
+        }
+    }
+
+    // (2026-07-13) Capture from in-app video preview first; was opening phone camera
+    async function takePhotoAndPost() {
+        let item = null;
+        if (cameraPreview && cameraPreview.videoWidth) {
+            const maxDim = 960;
+            let w = cameraPreview.videoWidth;
+            let h = cameraPreview.videoHeight;
+            if (w > maxDim || h > maxDim) {
+                if (w > h) {
+                    h = Math.round((h * maxDim) / w);
+                    w = maxDim;
+                } else {
+                    w = Math.round((w * maxDim) / h);
+                    h = maxDim;
+                }
+            }
+            captureCanvas.width = w;
+            captureCanvas.height = h;
+            const ctx = captureCanvas.getContext("2d");
+            ctx.drawImage(cameraPreview, 0, 0, w, h);
+            const compressed = captureCanvas.toDataURL("image/jpeg", 0.66);
+            item = {
+                kind: "image",
+                src: compressed,
+                mimeType: "image/jpeg",
+                label: "Emergency camera capture"
+            };
+        } else if (window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.Camera) {
+            try {
+                const photo = await window.Capacitor.Plugins.Camera.getPhoto({
+                    quality: 75,
+                    allowEditing: false,
+                    resultType: 'dataUrl',
+                    source: 'CAMERA'
+                });
+                if (photo?.dataUrl) {
+                    item = {
+                        kind: "image",
+                        src: photo.dataUrl,
+                        mimeType: "image/jpeg",
+                        label: "Emergency camera capture"
+                    };
+                }
+            } catch (nativeErr) {
+                console.warn("Capacitor camera capture cancelled or failed:", nativeErr);
+            }
+        }
+        if (!item) return;
+        // (2026-07-13) Flash preview & queue vault save non-blockingly; was if(false)
+        if (cameraPreview) {
+            cameraPreview.style.filter = "brightness(1.8) contrast(1.15)";
+            setTimeout(() => { if (cameraPreview) cameraPreview.style.filter = ""; }, 100);
+        }
+        autoPostCapture(item);
+    }
+
+    async function startVideoRecording() {
+        if (!emergencyStream || typeof MediaRecorder === "undefined") return;
+        if (isRecording || isStartingRecording) return;
+
+        isStartingRecording = true;
+        shouldStopRecordingImmediately = false;
+        mediaChunks = [];
+        const options = { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 1000000 };
+
+        try {
+            mediaRecorder = new MediaRecorder(emergencyStream, options);
+        } catch (e) {
+            try {
+                mediaRecorder = new MediaRecorder(emergencyStream);
+            } catch (e2) {
+                isStartingRecording = false;
+                return;
+            }
+        }
+
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) mediaChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+            const blob = new Blob(mediaChunks, { type: "video/webm" });
+            const src = await fileToDataUrl(blob);
+
+            await autoPostCapture({
+                kind: "video",
+                src,
+                mimeType: "video/webm",
+                label: "Emergency video clip"
+            });
+
+            stopRecordingTicker();
+            captureAction.classList.remove("is-recording");
+        };
+
+        try {
+            mediaRecorder.start();
+            isRecording = true;
+            captureAction.classList.add("is-recording");
+            startRecordingTicker();
+        } catch (err) {
+            console.warn("Could not start MediaRecorder:", err);
+        } finally {
+            isStartingRecording = false;
+        }
+
+        if (shouldStopRecordingImmediately) {
+            shouldStopRecordingImmediately = false;
+            await stopVideoRecording();
+        }
+    }
+
+    async function stopVideoRecording() {
+        if (isStartingRecording) {
+            shouldStopRecordingImmediately = true;
+            return;
+        }
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            try {
+                mediaRecorder.stop();
+            } catch (err) {
+                console.warn("MediaRecorder stop error:", err);
+            }
+        }
+        isRecording = false;
+        isHolding = false;
+        captureAction.classList.remove("is-recording");
+        stopRecordingTicker();
+    }
+
+    // (2026-07-13) Single pointer release handler; was duplicate window/lostcapture
+    captureAction.addEventListener("click", (e) => e.preventDefault());
+    captureAction.addEventListener("pointerdown", (e) => {
+        captureTouchPointerId = e.pointerId;
+        captureTouchStartY = e.clientY;
+        try {
+            captureAction.setPointerCapture(e.pointerId);
+        } catch (_) { }
+        handleCaptureStart(e);
+    });
+
+    window.addEventListener("pointermove", (e) => {
+        if (!isHolding && !isRecording && !isStartingRecording) return;
+        if (captureTouchPointerId !== null && e.pointerId !== captureTouchPointerId) return;
+
+        const deltaY = captureTouchStartY - e.clientY;
+        const progress = Math.max(0, Math.min(deltaY / 200, 1));
+        applyCameraZoom(progress);
+    }, { passive: true });
+
+    captureAction.addEventListener("pointerup", handleCaptureEnd);
+    captureAction.addEventListener("pointercancel", handleCaptureEnd);
+
+    switchCameraBtn.addEventListener("click", async () => {
+        facingMode = facingMode === "environment" ? "user" : "environment";
+        await startEmergencyCamera();
+    });
+
+    galleryUploadBtn.addEventListener("click", () => {
+        galleryInput.click();
+    });
+
+    galleryInput.addEventListener("change", async () => {
+        const files = Array.from(galleryInput.files || []);
+        for (const file of files) {
+            // Check duration if video
+            if (file.type.startsWith("video/")) {
+                const video = document.createElement('video');
+                video.preload = 'metadata';
+                video.onloadedmetadata = async () => {
+                    window.URL.revokeObjectURL(video.src);
+                    if (video.duration > 61) {
+                        showStatus("File too long", "Maximum video length is 60 seconds.", "error");
+                        return;
+                    }
+                    const dataUrl = await fileToDataUrl(file);
+                    await autoPostCapture({
+                        kind: "video",
+                        src: dataUrl,
+                        mimeType: file.type,
+                        label: file.name
+                    });
+                };
+                video.src = URL.createObjectURL(file);
+            } else {
+                // (2026-07-13) Compress gallery image to avoid 400 Bad Request; was raw file
+                let dataUrl;
+                try {
+                    dataUrl = await compressImageFile(file, 960, 0.66);
+                } catch (_) {
+                    dataUrl = await fileToDataUrl(file);
+                }
                 await autoPostCapture({
-                    kind: "video",
+                    kind: "image",
                     src: dataUrl,
-                    mimeType: file.type,
+                    mimeType: "image/jpeg",
                     label: file.name
                 });
-            };
-            video.src = URL.createObjectURL(file);
-        } else {
-            // (2026-07-13) Compress gallery image to avoid 400 Bad Request; was raw file
-            let dataUrl;
-            try {
-                dataUrl = await compressImageFile(file, 960, 0.66);
-            } catch (_) {
-                dataUrl = await fileToDataUrl(file);
             }
-            await autoPostCapture({
-                kind: "image",
-                src: dataUrl,
-                mimeType: "image/jpeg",
-                label: file.name
-            });
         }
-    }
-    galleryInput.value = "";
-});
-
-// Legacy event listeners removed (Date: 2026-05-02)
-
-// (2026-07-13) Fix duplicate identifier SyntaxError; was duplicate const
-if (globalGadFab) {
-    globalGadFab.addEventListener("click", () => {
-        openGadPmModal();
+        galleryInput.value = "";
     });
-}
 
-const headerActionBtn = document.getElementById("headerAction");
-if (headerActionBtn) {
-    headerActionBtn.addEventListener("click", () => {
-        if (appState.currentPage !== "attendance") {
-            setActiveView("attendance");
-        } else {
-            setActiveView("map");
-        }
-    });
-}
+    // Legacy event listeners removed (Date: 2026-05-02)
 
-// --- ATTENDANCE & TRACKING LOGIC (Date: 2026-05-02) ---
-
-// (2026-07-13) Evaluate geofence attendance on init; was history state only
-async function initializeAttendance() {
-    const history = await loadAttendanceUI();
-    setAttendanceState(getIsTimedInFromHistory(history));
-    syncPendingAttendanceLogs().catch((error) => console.warn("Attendance background sync failed:", error));
-    if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
-        checkCampusGeofence(appState.lastLocation.lat, appState.lastLocation.lng);
-    }
-}
-
-function getIsTimedInFromHistory(history = []) {
-    return Array.isArray(history) && history[0]?.type === 'in';
-}
-
-// (2026-07-13) Dynamic live status pill sync; was text color toggle only
-function setAttendanceState(isTimedIn) {
-    appState.isTimedIn = isTimedIn;
-    timeInBtn.disabled = isTimedIn;
-    timeOutBtn.disabled = !isTimedIn;
-    // (2026-07-13) Status shows Not Timed In when empty; prev: always Timed Out
-    if (currentStatusText) {
-        if (isTimedIn) {
-            currentStatusText.textContent = "Timed In";
-        } else if (!_fullAttendanceHistory || !_fullAttendanceHistory.length) {
-            currentStatusText.textContent = "Not Timed In";
-        } else {
-            currentStatusText.textContent = "Timed Out";
-        }
-    }
-    const pill = document.getElementById("attendanceStatusPill");
-    const dot = document.getElementById("attendanceStatusDot");
-    if (pill) {
-        pill.style.background = isTimedIn ? "#ecfdf5" : "#f8fafc";
-        pill.style.borderColor = isTimedIn ? "rgba(15, 155, 103, 0.3)" : "rgba(0,0,0,0.06)";
-        pill.style.color = isTimedIn ? "#0f9b67" : "#64748b";
-    }
-    if (dot) {
-        dot.style.background = isTimedIn ? "#0f9b67" : "#94a3b8";
-        dot.style.animation = isTimedIn ? "pulse-voice 1.5s infinite" : "none";
-    }
-    refreshLocationTracking();
-}
-
-function refreshLocationTracking() {
-    const shouldTrack = !!appState.user.uid;
-    if (shouldTrack) {
-        startTracking();
-    } else {
-        stopTracking();
+    // (2026-07-13) Fix duplicate identifier SyntaxError; was duplicate const
+    if (globalGadFab) {
+        globalGadFab.addEventListener("click", () => {
+            openGadPmModal();
+        });
     }
 
-    if (shouldTrack && appState.lastLocation?.lat && appState.lastLocation?.lng && appState.user.uid) {
-        updateStudentLiveLocation(appState.user.uid, {
-            lat: appState.lastLocation.lat,
-            lng: appState.lastLocation.lng
-        }).catch((error) => console.warn("Live location sync refresh failed:", error));
-    }
-
-    updateTrackingStatusBanner();
-}
-
-function formatCampusEventTime(ts) {
-    if (!ts) ts = Date.now();
-    const d = new Date(ts);
-    const now = new Date();
-
-    let hours = d.getHours();
-    const minutes = d.getMinutes();
-    const ampm = hours >= 12 ? 'pm' : 'am';
-    hours = hours % 12;
-    hours = hours ? hours : 12;
-    const minStr = minutes > 0 ? `:${minutes < 10 ? '0' : ''}${minutes}` : '';
-    const timeStr = `${hours}${minStr}${ampm}`;
-
-    const dDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const nowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const diffDays = Math.round((nowDate - dDate) / (1000 * 60 * 60 * 24));
-
-    let dayStr = 'today';
-    if (diffDays === 1) {
-        dayStr = 'yesterday';
-    } else if (diffDays > 1) {
-        dayStr = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    }
-    return `${timeStr} ${dayStr}`;
-}
-
-// (2026-07-13) Format personal campus update from user logs; was generic storage
-function updateTrackingStatusBanner() {
-    if (!trackingStatusBanner || !trackingStatusIcon || !trackingStatusCopy) return;
-
-    const isTrackingOn = !!appState.isLocationTrackingActive;
-    const isInside = appState.isInsideCampus !== false;
-
-    trackingStatusBanner.classList.toggle("is-on", isTrackingOn);
-    trackingStatusBanner.classList.toggle("is-off", !isTrackingOn);
-    trackingStatusBanner.classList.toggle("is-inside", isTrackingOn && isInside);
-    trackingStatusBanner.classList.toggle("is-outside", isTrackingOn && !isInside);
-
-    if (isTrackingOn) {
-        const userKey = appState.user?.uid || 'guest';
-        const userExitKey = `securo_campus_exit_ts_${userKey}`;
-        const userEntryKey = `securo_campus_entry_ts_${userKey}`;
-        // (2026-07-13) Show status without faked timestamps; prev: faked exit time
-        if (isInside) {
-            trackingStatusIcon.textContent = "login";
-            const recentIn = typeof getSpecificUserLatestAttendanceLog === 'function' ? getSpecificUserLatestAttendanceLog('in') : null;
-            const recentInTs = recentIn ? getAttendanceLogDate(recentIn).getTime() : null;
-            const storedEntry = localStorage.getItem(userEntryKey);
-            const entryTs = appState.campusEntryTs || recentInTs || (storedEntry ? parseInt(storedEntry, 10) : null);
-            if (entryTs && (recentInTs || appState.campusEntryTs)) {
-                const formatted = `You went inside the campus at ${formatCampusEventTime(entryTs)}`;
-                trackingStatusCopy.textContent = formatted;
-                trackingStatusBanner.title = `${formatted}. Live campus tracking is active.`;
+    const headerActionBtn = document.getElementById("headerAction");
+    if (headerActionBtn) {
+        headerActionBtn.addEventListener("click", () => {
+            if (appState.currentPage !== "attendance") {
+                setActiveView("attendance");
             } else {
-                trackingStatusCopy.textContent = "Inside Campus Bounds";
-                trackingStatusBanner.title = "Inside campus bounds. Live tracking active.";
+                setActiveView("map");
             }
-        } else {
-            trackingStatusIcon.textContent = "logout";
-            const recentOut = typeof getSpecificUserLatestAttendanceLog === 'function' ? getSpecificUserLatestAttendanceLog('out') : null;
-            const recentOutTs = recentOut ? getAttendanceLogDate(recentOut).getTime() : null;
-            const storedExit = localStorage.getItem(userExitKey);
-            const exitTs = appState.campusExitTs || recentOutTs || (storedExit ? parseInt(storedExit, 10) : null);
-            if (exitTs && (recentOutTs || appState.campusExitTs)) {
-                const formatted = `You went out the campus at ${formatCampusEventTime(exitTs)}`;
-                trackingStatusCopy.textContent = formatted;
-                trackingStatusBanner.title = `${formatted}. Live campus tracking is active.`;
+        });
+    }
+
+    // --- ATTENDANCE & TRACKING LOGIC (Date: 2026-05-02) ---
+
+    // (2026-07-13) Evaluate geofence attendance on init; was history state only
+    async function initializeAttendance() {
+        const history = await loadAttendanceUI();
+        setAttendanceState(getIsTimedInFromHistory(history));
+        syncPendingAttendanceLogs().catch((error) => console.warn("Attendance background sync failed:", error));
+        if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
+            checkCampusGeofence(appState.lastLocation.lat, appState.lastLocation.lng);
+        }
+    }
+
+    function getIsTimedInFromHistory(history = []) {
+        return Array.isArray(history) && history[0]?.type === 'in';
+    }
+
+    // (2026-07-13) Dynamic live status pill sync; was text color toggle only
+    function setAttendanceState(isTimedIn) {
+        appState.isTimedIn = isTimedIn;
+        timeInBtn.disabled = isTimedIn;
+        timeOutBtn.disabled = !isTimedIn;
+        // (2026-07-13) Status shows Not Timed In when empty; prev: always Timed Out
+        if (currentStatusText) {
+            if (isTimedIn) {
+                currentStatusText.textContent = "Timed In";
+            } else if (!_fullAttendanceHistory || !_fullAttendanceHistory.length) {
+                currentStatusText.textContent = "Not Timed In";
             } else {
-                trackingStatusCopy.textContent = "Outside Campus Bounds";
-                trackingStatusBanner.title = "Outside campus bounds. Live tracking active.";
+                currentStatusText.textContent = "Timed Out";
             }
         }
-        return;
+        const pill = document.getElementById("attendanceStatusPill");
+        const dot = document.getElementById("attendanceStatusDot");
+        if (pill) {
+            pill.style.background = isTimedIn ? "#ecfdf5" : "#f8fafc";
+            pill.style.borderColor = isTimedIn ? "rgba(15, 155, 103, 0.3)" : "rgba(0,0,0,0.06)";
+            pill.style.color = isTimedIn ? "#0f9b67" : "#64748b";
+        }
+        if (dot) {
+            dot.style.background = isTimedIn ? "#0f9b67" : "#94a3b8";
+            dot.style.animation = isTimedIn ? "pulse-voice 1.5s infinite" : "none";
+        }
+        refreshLocationTracking();
     }
 
-    trackingStatusIcon.textContent = "location_off";
-    trackingStatusCopy.textContent = appState.locationPermissionDenied ? "Location Blocked" : "Location Off";
-    trackingStatusBanner.title = "Location is off. Enable browser location permission to activate live tracking.";
-}
+    function refreshLocationTracking() {
+        const shouldTrack = !!appState.user.uid;
+        if (shouldTrack) {
+            startTracking();
+        } else {
+            stopTracking();
+        }
 
-async function loadAttendanceUI() {
-    const remoteHistory = await getAttendanceHistory(appState.user.uid);
-    const history = getMergedAttendanceHistory(remoteHistory);
-    renderAttendanceHistory(history);
-    calculateStats(history);
-    updateAttendanceSummary(history);
-    updateTrackingStatusBanner();
-    return history;
-}
+        if (shouldTrack && appState.lastLocation?.lat && appState.lastLocation?.lng && appState.user.uid) {
+            updateStudentLiveLocation(appState.user.uid, {
+                lat: appState.lastLocation.lat,
+                lng: appState.lastLocation.lng
+            }).catch((error) => console.warn("Live location sync refresh failed:", error));
+        }
 
-// (2026-07-13) Format location with landmark/barangay; was raw lat/lng coords
-function formatAttendanceLocation(location) {
-    if (location?.address && !/^Lat\s*-?\d/i.test(location.address)) {
-        return location.address;
-    }
-    if (location?.lat && location?.lng) {
-        const landmark = getNearestLandmark(location.lat, location.lng);
-        return landmark || "Daanbantayan, Cebu";
-    }
-    if (location?.address) return location.address;
-    return "Campus Grounds";
-}
-
-let _visibleAttendanceLimit = 10;
-let _fullAttendanceHistory = [];
-
-// (2026-07-13) Max 10 initial records with load more pagination; was unlimited list
-function renderAttendanceHistory(history) {
-    _fullAttendanceHistory = Array.isArray(history) ? history : [];
-    if (_fullAttendanceHistory.length === 0) {
-        attendanceHistoryList.innerHTML = '<div style="text-align: center; padding: 24px; color: var(--muted); font-size:0.85rem;">No attendance records found.</div>';
-        return;
+        updateTrackingStatusBanner();
     }
 
-    const visibleItems = _fullAttendanceHistory.slice(0, _visibleAttendanceLimit);
-    const itemsHtml = visibleItems.map(log => {
-        const date = getAttendanceLogDate(log);
-        const timeStr = formatTime12(date);
-        const dateStr = formatDateShort(date);
-        const locStr = formatAttendanceLocation(log.location);
+    function formatCampusEventTime(ts) {
+        if (!ts) ts = Date.now();
+        const d = new Date(ts);
+        const now = new Date();
 
-        return `
+        let hours = d.getHours();
+        const minutes = d.getMinutes();
+        const ampm = hours >= 12 ? 'pm' : 'am';
+        hours = hours % 12;
+        hours = hours ? hours : 12;
+        const minStr = minutes > 0 ? `:${minutes < 10 ? '0' : ''}${minutes}` : '';
+        const timeStr = `${hours}${minStr}${ampm}`;
+
+        const dDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const nowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diffDays = Math.round((nowDate - dDate) / (1000 * 60 * 60 * 24));
+
+        let dayStr = 'today';
+        if (diffDays === 1) {
+            dayStr = 'yesterday';
+        } else if (diffDays > 1) {
+            dayStr = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        }
+        return `${timeStr} ${dayStr}`;
+    }
+
+    // (2026-07-13) Format personal campus update from user logs; was generic storage
+    function updateTrackingStatusBanner() {
+        if (!trackingStatusBanner || !trackingStatusIcon || !trackingStatusCopy) return;
+
+        const isTrackingOn = !!appState.isLocationTrackingActive;
+        const isInside = appState.isInsideCampus !== false;
+
+        trackingStatusBanner.classList.toggle("is-on", isTrackingOn);
+        trackingStatusBanner.classList.toggle("is-off", !isTrackingOn);
+        trackingStatusBanner.classList.toggle("is-inside", isTrackingOn && isInside);
+        trackingStatusBanner.classList.toggle("is-outside", isTrackingOn && !isInside);
+
+        if (isTrackingOn) {
+            const userKey = appState.user?.uid || 'guest';
+            const userExitKey = `securo_campus_exit_ts_${userKey}`;
+            const userEntryKey = `securo_campus_entry_ts_${userKey}`;
+            // (2026-07-13) Show status without faked timestamps; prev: faked exit time
+            if (isInside) {
+                trackingStatusIcon.textContent = "login";
+                const recentIn = typeof getSpecificUserLatestAttendanceLog === 'function' ? getSpecificUserLatestAttendanceLog('in') : null;
+                const recentInTs = recentIn ? getAttendanceLogDate(recentIn).getTime() : null;
+                const storedEntry = localStorage.getItem(userEntryKey);
+                const entryTs = appState.campusEntryTs || recentInTs || (storedEntry ? parseInt(storedEntry, 10) : null);
+                if (entryTs && (recentInTs || appState.campusEntryTs)) {
+                    const formatted = `You went inside the campus at ${formatCampusEventTime(entryTs)}`;
+                    trackingStatusCopy.textContent = formatted;
+                    trackingStatusBanner.title = `${formatted}. Live campus tracking is active.`;
+                } else {
+                    trackingStatusCopy.textContent = "Inside Campus Bounds";
+                    trackingStatusBanner.title = "Inside campus bounds. Live tracking active.";
+                }
+            } else {
+                trackingStatusIcon.textContent = "logout";
+                const recentOut = typeof getSpecificUserLatestAttendanceLog === 'function' ? getSpecificUserLatestAttendanceLog('out') : null;
+                const recentOutTs = recentOut ? getAttendanceLogDate(recentOut).getTime() : null;
+                const storedExit = localStorage.getItem(userExitKey);
+                const exitTs = appState.campusExitTs || recentOutTs || (storedExit ? parseInt(storedExit, 10) : null);
+                if (exitTs && (recentOutTs || appState.campusExitTs)) {
+                    const formatted = `You went out the campus at ${formatCampusEventTime(exitTs)}`;
+                    trackingStatusCopy.textContent = formatted;
+                    trackingStatusBanner.title = `${formatted}. Live campus tracking is active.`;
+                } else {
+                    trackingStatusCopy.textContent = "Outside Campus Bounds";
+                    trackingStatusBanner.title = "Outside campus bounds. Live tracking active.";
+                }
+            }
+            return;
+        }
+
+        trackingStatusIcon.textContent = "location_off";
+        trackingStatusCopy.textContent = appState.locationPermissionDenied ? "Location Blocked" : "Location Off";
+        trackingStatusBanner.title = "Location is off. Enable browser location permission to activate live tracking.";
+    }
+
+    async function loadAttendanceUI() {
+        const remoteHistory = await getAttendanceHistory(appState.user.uid);
+        const history = getMergedAttendanceHistory(remoteHistory);
+        renderAttendanceHistory(history);
+        calculateStats(history);
+        updateAttendanceSummary(history);
+        updateTrackingStatusBanner();
+        return history;
+    }
+
+    // (2026-07-13) Format location with landmark/barangay; was raw lat/lng coords
+    function formatAttendanceLocation(location) {
+        if (location?.address && !/^Lat\s*-?\d/i.test(location.address)) {
+            return location.address;
+        }
+        if (location?.lat && location?.lng) {
+            const landmark = getNearestLandmark(location.lat, location.lng);
+            return landmark || "Daanbantayan, Cebu";
+        }
+        if (location?.address) return location.address;
+        return "Campus Grounds";
+    }
+
+    let _visibleAttendanceLimit = 10;
+    let _fullAttendanceHistory = [];
+
+    // (2026-07-13) Max 10 initial records with load more pagination; was unlimited list
+    function renderAttendanceHistory(history) {
+        _fullAttendanceHistory = Array.isArray(history) ? history : [];
+        if (_fullAttendanceHistory.length === 0) {
+            attendanceHistoryList.innerHTML = '<div style="text-align: center; padding: 24px; color: var(--muted); font-size:0.85rem;">No attendance records found.</div>';
+            return;
+        }
+
+        const visibleItems = _fullAttendanceHistory.slice(0, _visibleAttendanceLimit);
+        const itemsHtml = visibleItems.map(log => {
+            const date = getAttendanceLogDate(log);
+            const timeStr = formatTime12(date);
+            const dateStr = formatDateShort(date);
+            const locStr = formatAttendanceLocation(log.location);
+
+            return `
                     <div class="attendance-log-item">
                         <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
                             <div class="log-type ${log.type}">${log.type === 'in' ? 'IN' : 'OUT'}</div>
@@ -6111,350 +6272,350 @@ function renderAttendanceHistory(history) {
                         <div class="log-time">${timeStr}</div>
                     </div>
                 `;
-    }).join('');
+        }).join('');
 
-    const remaining = _fullAttendanceHistory.length - visibleItems.length;
-    const loadMoreHtml = remaining > 0 ? `
+        const remaining = _fullAttendanceHistory.length - visibleItems.length;
+        const loadMoreHtml = remaining > 0 ? `
                 <button class="load-more-attendance-btn" id="loadMoreAttendanceBtn" type="button" onclick="loadMoreAttendance()" style="margin-top: 10px; width: 100%; padding: 12px; border-radius: 16px; background: #f8fafc; border: 1px dashed rgba(15, 155, 103, 0.25); color: #0f9b67; font-weight: 800; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.16s ease;">
                     <span>Load More Records (${remaining} remaining)</span>
                     <span class="material-symbols-outlined" style="font-size: 18px;">expand_more</span>
                 </button>
             ` : '';
 
-    attendanceHistoryList.innerHTML = itemsHtml + loadMoreHtml;
-}
-
-window.loadMoreAttendance = function () {
-    _visibleAttendanceLimit += 10;
-    renderAttendanceHistory(_fullAttendanceHistory);
-};
-
-// (2026-07-13) Add CSV and JSON export for attendance history; was view only
-document.getElementById('btnExportStudentAttendanceCsv')?.addEventListener('click', () => {
-    if (!_fullAttendanceHistory || !_fullAttendanceHistory.length) {
-        if (typeof showToast === 'function') showToast("No attendance records to export.", "info");
-        return;
+        attendanceHistoryList.innerHTML = itemsHtml + loadMoreHtml;
     }
-    const headers = ['Event Type', 'Date & Time', 'Campus Landmark / Address', 'Sync Status'];
-    const rows = _fullAttendanceHistory.map(log => {
-        const date = getAttendanceLogDate(log);
-        return [
-            (log.type || '').toUpperCase(),
-            date.toLocaleString(),
-            formatAttendanceLocation(log.location),
-            log.pending ? 'Pending Sync' : 'Synced'
-        ];
+
+    window.loadMoreAttendance = function () {
+        _visibleAttendanceLimit += 10;
+        renderAttendanceHistory(_fullAttendanceHistory);
+    };
+
+    // (2026-07-13) Add CSV and JSON export for attendance history; was view only
+    document.getElementById('btnExportStudentAttendanceCsv')?.addEventListener('click', () => {
+        if (!_fullAttendanceHistory || !_fullAttendanceHistory.length) {
+            if (typeof showToast === 'function') showToast("No attendance records to export.", "info");
+            return;
+        }
+        const headers = ['Event Type', 'Date & Time', 'Campus Landmark / Address', 'Sync Status'];
+        const rows = _fullAttendanceHistory.map(log => {
+            const date = getAttendanceLogDate(log);
+            return [
+                (log.type || '').toUpperCase(),
+                date.toLocaleString(),
+                formatAttendanceLocation(log.location),
+                log.pending ? 'Pending Sync' : 'Synced'
+            ];
+        });
+        const csvContent = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `attendance_history_${Date.now()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        if (typeof showToast === 'function') showToast("Attendance history exported as CSV.", "success");
     });
-    const csvContent = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `attendance_history_${Date.now()}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    if (typeof showToast === 'function') showToast("Attendance history exported as CSV.", "success");
-});
 
-document.getElementById('btnExportStudentAttendanceJson')?.addEventListener('click', () => {
-    if (!_fullAttendanceHistory || !_fullAttendanceHistory.length) {
-        if (typeof showToast === 'function') showToast("No attendance records to export.", "info");
-        return;
-    }
-    const data = _fullAttendanceHistory.map(log => ({
-        type: (log.type || '').toUpperCase(),
-        timestamp: getAttendanceLogDate(log).toISOString(),
-        location: formatAttendanceLocation(log.location),
-        status: log.pending ? 'Pending Sync' : 'Synced'
-    }));
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `attendance_history_${Date.now()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    if (typeof showToast === 'function') showToast("Attendance history exported as JSON.", "success");
-});
+    document.getElementById('btnExportStudentAttendanceJson')?.addEventListener('click', () => {
+        if (!_fullAttendanceHistory || !_fullAttendanceHistory.length) {
+            if (typeof showToast === 'function') showToast("No attendance records to export.", "info");
+            return;
+        }
+        const data = _fullAttendanceHistory.map(log => ({
+            type: (log.type || '').toUpperCase(),
+            timestamp: getAttendanceLogDate(log).toISOString(),
+            location: formatAttendanceLocation(log.location),
+            status: log.pending ? 'Pending Sync' : 'Synced'
+        }));
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `attendance_history_${Date.now()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        if (typeof showToast === 'function') showToast("Attendance history exported as JSON.", "success");
+    });
 
-function updateAttendanceSummary(history) {
-    const latest = history[0];
-    if (!latest) {
-        attendanceLastTime.textContent = "No records yet";
-        attendanceLastLocation.textContent = "No records yet";
-        return;
-    }
-
-    const latestDate = getAttendanceLogDate(latest);
-    attendanceLastTime.textContent = formatDateTime12(latestDate);
-    attendanceLastLocation.textContent = formatAttendanceLocation(latest.location);
-}
-
-function calculateStats(history) {
-    const daysPresent = new Set(history.filter(h => h.type === 'in').map(h => getAttendanceLogDate(h).toDateString())).size;
-    statDaysPresent.textContent = daysPresent;
-
-    const rate = Math.min(100, Math.round((daysPresent / 20) * 100)); // Target of 20 days
-    statAttendanceRate.textContent = rate + "%";
-
-    if (rate > 80) {
-        academicStandingText.textContent = "Exemplary";
-        academicStandingCopy.textContent = "You are maintaining a high attendance consistency. Great work!";
-    } else if (rate > 50) {
-        academicStandingText.textContent = "Steady";
-        academicStandingCopy.textContent = "You are on track. Keep attending your classes regularly.";
-    } else {
-        academicStandingText.textContent = "Needs Attention";
-        academicStandingCopy.textContent = "Your attendance rate is low. Try to be more consistent.";
-    }
-}
-
-// (2026-07-13) Request Capacitor location & notify student; was browser only
-// (2026-07-13) Instant attendance without lingering loader; was slow wait
-async function handleAttendance(type) {
-    const btn = type === 'in' ? timeInBtn : timeOutBtn;
-    if (!btn || btn.classList.contains("is-busy")) return;
-
-    if (type === 'in' && appState.isTimedIn) {
-        await showStatus("Already Timed In", "You already have an active time-in record.");
-        return;
-    }
-    if (type === 'out' && !appState.isTimedIn) {
-        await showStatus("Time In Required", "You need to time in first before timing out.", "error");
-        return;
-    }
-
-    setButtonBusy(btn, true);
-
-    try {
-        await ensureCapacitorLocationPermission();
-
-        const capturedAt = new Date();
-        const location = await resolveAttendanceLocation();
-
-        // Clear button spinner immediately so it doesn't linger while dialog is shown
-        setButtonBusy(btn, false);
-
-        // (2026-07-13) Disallow time in outside campus bounds; was allowing time in
-        if (type === 'in') {
-            if (!location.isInside) {
-                await showStatus("Outside Campus", "You cannot time in because you are outside CTU campus grounds. Attendance is only permitted inside the campus.", "error");
-                return;
-            }
+    function updateAttendanceSummary(history) {
+        const latest = history[0];
+        if (!latest) {
+            attendanceLastTime.textContent = "No records yet";
+            attendanceLastLocation.textContent = "No records yet";
+            return;
         }
 
-        const confirmed = await openAttendanceActionModal(type, {
-            time: formatDateTime12(capturedAt),
-            location: location.address
-        });
+        const latestDate = getAttendanceLogDate(latest);
+        attendanceLastTime.textContent = formatDateTime12(latestDate);
+        attendanceLastLocation.textContent = formatAttendanceLocation(latest.location);
+    }
 
-        if (!confirmed) {
+    function calculateStats(history) {
+        const daysPresent = new Set(history.filter(h => h.type === 'in').map(h => getAttendanceLogDate(h).toDateString())).size;
+        statDaysPresent.textContent = daysPresent;
+
+        const rate = Math.min(100, Math.round((daysPresent / 20) * 100)); // Target of 20 days
+        statAttendanceRate.textContent = rate + "%";
+
+        if (rate > 80) {
+            academicStandingText.textContent = "Exemplary";
+            academicStandingCopy.textContent = "You are maintaining a high attendance consistency. Great work!";
+        } else if (rate > 50) {
+            academicStandingText.textContent = "Steady";
+            academicStandingCopy.textContent = "You are on track. Keep attending your classes regularly.";
+        } else {
+            academicStandingText.textContent = "Needs Attention";
+            academicStandingCopy.textContent = "Your attendance rate is low. Try to be more consistent.";
+        }
+    }
+
+    // (2026-07-13) Request Capacitor location & notify student; was browser only
+    // (2026-07-13) Instant attendance without lingering loader; was slow wait
+    async function handleAttendance(type) {
+        const btn = type === 'in' ? timeInBtn : timeOutBtn;
+        if (!btn || btn.classList.contains("is-busy")) return;
+
+        if (type === 'in' && appState.isTimedIn) {
+            await showStatus("Already Timed In", "You already have an active time-in record.");
+            return;
+        }
+        if (type === 'out' && !appState.isTimedIn) {
+            await showStatus("Time In Required", "You need to time in first before timing out.", "error");
             return;
         }
 
         setButtonBusy(btn, true);
 
-        queueAttendanceLog(appState.user.uid, {
-            localId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-            type,
-            location,
-            clientTimestamp: capturedAt.toISOString()
-        });
-        const updatedHistory = getMergedAttendanceHistory(_fullAttendanceHistory, appState.user.uid);
-        setAttendanceState(type === 'in');
-        renderAttendanceHistory(updatedHistory);
-        calculateStats(updatedHistory);
-        updateAttendanceSummary(updatedHistory);
-        syncPendingAttendanceLogs().catch((error) => console.warn("Attendance sync trigger failed:", error));
+        try {
+            await ensureCapacitorLocationPermission();
 
-        const notifTitle = type === 'in' ? "Campus Entry" : "Campus Exit";
-        const notifMsg = type === 'in'
-            ? "You've entered the campus, successfully timed in."
-            : "You've exited the campus, successfully timed out.";
-        triggerDevicePushNotification(notifTitle, notifMsg);
+            const capturedAt = new Date();
+            const location = await resolveAttendanceLocation();
 
-        await showStatus(type === 'in' ? "Timed In" : "Timed Out", `Recorded at ${formatTime12(capturedAt)}.`);
-    } catch (error) {
-        console.warn("Attendance Error:", error);
-        await showStatus("Attendance Error", error?.message || "Could not capture location right now.", "error");
-    } finally {
-        setButtonBusy(btn, false);
-        btn.disabled = (type === 'in' ? appState.isTimedIn : !appState.isTimedIn);
-    }
-}
+            // Clear button spinner immediately so it doesn't linger while dialog is shown
+            setButtonBusy(btn, false);
 
-timeInBtn.addEventListener('click', () => handleAttendance('in'));
-timeOutBtn.addEventListener('click', () => handleAttendance('out'));
+            // (2026-07-13) Disallow time in outside campus bounds; was allowing time in
+            if (type === 'in') {
+                if (!location.isInside) {
+                    await showStatus("Outside Campus", "You cannot time in because you are outside CTU campus grounds. Attendance is only permitted inside the campus.", "error");
+                    return;
+                }
+            }
 
-window.addEventListener("online", () => {
-    syncPendingAttendanceLogs().catch((error) => console.warn("Attendance online sync failed:", error));
-});
+            const confirmed = await openAttendanceActionModal(type, {
+                time: formatDateTime12(capturedAt),
+                location: location.address
+            });
 
-// â”€â”€ Activity History Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            if (!confirmed) {
+                return;
+            }
 
-let _historyCache = [];
-let _historyFilter = 'all';
-let _historyLoading = false;
+            setButtonBusy(btn, true);
 
-async function loadHistoryPage() {
-    // Wait for auth to resolve if uid not yet set
-    const uid = appState.user.uid;
-    if (!uid) {
-        // Don't stack retries â€” only schedule one
-        if (!_historyLoading) {
-            _historyLoading = true;
-            setTimeout(() => { _historyLoading = false; loadHistoryPage(); }, 500);
+            queueAttendanceLog(appState.user.uid, {
+                localId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                type,
+                location,
+                clientTimestamp: capturedAt.toISOString()
+            });
+            const updatedHistory = getMergedAttendanceHistory(_fullAttendanceHistory, appState.user.uid);
+            setAttendanceState(type === 'in');
+            renderAttendanceHistory(updatedHistory);
+            calculateStats(updatedHistory);
+            updateAttendanceSummary(updatedHistory);
+            syncPendingAttendanceLogs().catch((error) => console.warn("Attendance sync trigger failed:", error));
+
+            const notifTitle = type === 'in' ? "Campus Entry" : "Campus Exit";
+            const notifMsg = type === 'in'
+                ? "You've entered the campus, successfully timed in."
+                : "You've exited the campus, successfully timed out.";
+            triggerDevicePushNotification(notifTitle, notifMsg);
+
+            await showStatus(type === 'in' ? "Timed In" : "Timed Out", `Recorded at ${formatTime12(capturedAt)}.`);
+        } catch (error) {
+            console.warn("Attendance Error:", error);
+            await showStatus("Attendance Error", error?.message || "Could not capture location right now.", "error");
+        } finally {
+            setButtonBusy(btn, false);
+            btn.disabled = (type === 'in' ? appState.isTimedIn : !appState.isTimedIn);
         }
-        return;
     }
 
-    if (_historyLoading) return;
-    _historyLoading = true;
+    timeInBtn.addEventListener('click', () => handleAttendance('in'));
+    timeOutBtn.addEventListener('click', () => handleAttendance('out'));
 
-    const timeline = document.getElementById('historyTimeline');
-    if (!timeline) { _historyLoading = false; return; }
+    window.addEventListener("online", () => {
+        syncPendingAttendanceLogs().catch((error) => console.warn("Attendance online sync failed:", error));
+    });
 
-    timeline.innerHTML = `
+    // â”€â”€ Activity History Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+    let _historyCache = [];
+    let _historyFilter = 'all';
+    let _historyLoading = false;
+
+    async function loadHistoryPage() {
+        // Wait for auth to resolve if uid not yet set
+        const uid = appState.user.uid;
+        if (!uid) {
+            // Don't stack retries â€” only schedule one
+            if (!_historyLoading) {
+                _historyLoading = true;
+                setTimeout(() => { _historyLoading = false; loadHistoryPage(); }, 500);
+            }
+            return;
+        }
+
+        if (_historyLoading) return;
+        _historyLoading = true;
+
+        const timeline = document.getElementById('historyTimeline');
+        if (!timeline) { _historyLoading = false; return; }
+
+        timeline.innerHTML = `
                 <div style="text-align:center;padding:32px 20px;color:var(--muted);">
                     <span class="material-symbols-outlined" style="font-size:40px;opacity:0.3;display:block;margin-bottom:10px;">hourglass_empty</span>
                     Loading your activity...
                 </div>`;
 
-    try {
-        // Fetch all three sources in parallel â€” each catches its own error
-        const [attendanceLogs, sosLogs, vaultPosts] = await Promise.all([
-            getAttendanceHistory(uid).catch(e => { console.warn('History: attendance fetch failed', e); return []; }),
-            getUserSOSLogs(uid).catch(e => { console.warn('History: SOS fetch failed', e); return []; }),
-            getUserEmergencyPosts(uid).catch(e => { console.warn('History: vault fetch failed', e); return []; })
-        ]);
+        try {
+            // Fetch all three sources in parallel â€” each catches its own error
+            const [attendanceLogs, sosLogs, vaultPosts] = await Promise.all([
+                getAttendanceHistory(uid).catch(e => { console.warn('History: attendance fetch failed', e); return []; }),
+                getUserSOSLogs(uid).catch(e => { console.warn('History: SOS fetch failed', e); return []; }),
+                getUserEmergencyPosts(uid).catch(e => { console.warn('History: vault fetch failed', e); return []; })
+            ]);
 
-        const events = [];
+            const events = [];
 
-        // â”€â”€ Attendance (remote) â”€â”€
-        attendanceLogs.forEach(log => {
-            const ts = log.timestamp?.toDate?.() || new Date(log.clientTimestamp || log.timestamp || Date.now());
-            events.push({
-                kind: 'attendance',
-                subtype: log.type === 'in' ? 'in' : 'out',
-                title: log.type === 'in' ? 'Timed In' : 'Timed Out',
-                sub: formatAttendanceLocation(log.location),
-                ts,
-                pending: false
+            // â”€â”€ Attendance (remote) â”€â”€
+            attendanceLogs.forEach(log => {
+                const ts = log.timestamp?.toDate?.() || new Date(log.clientTimestamp || log.timestamp || Date.now());
+                events.push({
+                    kind: 'attendance',
+                    subtype: log.type === 'in' ? 'in' : 'out',
+                    title: log.type === 'in' ? 'Timed In' : 'Timed Out',
+                    sub: formatAttendanceLocation(log.location),
+                    ts,
+                    pending: false
+                });
             });
-        });
 
-        // â”€â”€ Attendance (pending / local) â”€â”€
-        readPendingAttendanceLogs(uid).forEach(log => {
-            const ts = new Date(log.clientTimestamp || Date.now());
-            events.push({
-                kind: 'attendance',
-                subtype: log.type === 'in' ? 'in' : 'out',
-                // (2026-07-13) Fix mojibake characters in sync status; was corrupted string
-                sub: (formatAttendanceLocation(log.location) || 'Unknown location') + ' \u2022 Syncing...',
-                ts,
-                pending: true
+            // â”€â”€ Attendance (pending / local) â”€â”€
+            readPendingAttendanceLogs(uid).forEach(log => {
+                const ts = new Date(log.clientTimestamp || Date.now());
+                events.push({
+                    kind: 'attendance',
+                    subtype: log.type === 'in' ? 'in' : 'out',
+                    // (2026-07-13) Fix mojibake characters in sync status; was corrupted string
+                    sub: (formatAttendanceLocation(log.location) || 'Unknown location') + ' \u2022 Syncing...',
+                    ts,
+                    pending: true
+                });
             });
-        });
 
-        // â”€â”€ SOS alerts â”€â”€
-        sosLogs.forEach(log => {
-            const ts = log.timestamp?.toDate?.() || new Date(log.timestamp || Date.now());
-            const loc = log.location;
-            const locStr = loc?.address
-                || (typeof loc?.lat === 'number' ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'Unknown location');
-            events.push({
-                kind: 'sos',
-                subtype: 'sos',
-                title: 'SOS Alert Triggered',
-                sub: locStr,
-                ts,
-                pending: false
+            // â”€â”€ SOS alerts â”€â”€
+            sosLogs.forEach(log => {
+                const ts = log.timestamp?.toDate?.() || new Date(log.timestamp || Date.now());
+                const loc = log.location;
+                const locStr = loc?.address
+                    || (typeof loc?.lat === 'number' ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'Unknown location');
+                events.push({
+                    kind: 'sos',
+                    subtype: 'sos',
+                    title: 'SOS Alert Triggered',
+                    sub: locStr,
+                    ts,
+                    pending: false
+                });
             });
-        });
 
-        // â”€â”€ Vault / evidence posts â”€â”€
-        vaultPosts.forEach(post => {
-            const ts = post.createdAt?.toDate?.() || new Date(post.createdAt || Date.now());
-            const count = (post.attachments || []).length;
-            const locStr = post.location?.address || 'Unknown location';
-            events.push({
-                kind: 'vault',
-                subtype: 'vault',
-                // (2026-07-13) Fix mojibake separator in vault events; was corrupted
-                sub: `${count} file${count !== 1 ? 's' : ''} \u2022 ${locStr}`,
-                ts,
-                pending: false
+            // â”€â”€ Vault / evidence posts â”€â”€
+            vaultPosts.forEach(post => {
+                const ts = post.createdAt?.toDate?.() || new Date(post.createdAt || Date.now());
+                const count = (post.attachments || []).length;
+                const locStr = post.location?.address || 'Unknown location';
+                events.push({
+                    kind: 'vault',
+                    subtype: 'vault',
+                    // (2026-07-13) Fix mojibake separator in vault events; was corrupted
+                    sub: `${count} file${count !== 1 ? 's' : ''} \u2022 ${locStr}`,
+                    ts,
+                    pending: false
+                });
             });
-        });
 
-        // Sort newest first
-        events.sort((a, b) => b.ts - a.ts);
+            // Sort newest first
+            events.sort((a, b) => b.ts - a.ts);
 
-        // Deduplicate: drop pending if a synced entry exists for same type+minute
-        const seen = new Set();
-        _historyCache = events.filter(ev => {
-            const key = `${ev.subtype}_${Math.floor(ev.ts.getTime() / 60000)}`;
-            if (ev.pending && seen.has(key)) return false;
-            seen.add(key);
-            return true;
-        });
+            // Deduplicate: drop pending if a synced entry exists for same type+minute
+            const seen = new Set();
+            _historyCache = events.filter(ev => {
+                const key = `${ev.subtype}_${Math.floor(ev.ts.getTime() / 60000)}`;
+                if (ev.pending && seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
 
-    } catch (err) {
-        console.warn('History load error:', err);
-        _historyCache = [];
+        } catch (err) {
+            console.warn('History load error:', err);
+            _historyCache = [];
+        }
+
+        _historyLoading = false;
+        renderHistory();
     }
 
-    _historyLoading = false;
-    renderHistory();
-}
+    function renderHistory() {
+        const timeline = document.getElementById('historyTimeline');
+        if (!timeline) return;
 
-function renderHistory() {
-    const timeline = document.getElementById('historyTimeline');
-    if (!timeline) return;
+        const filtered = _historyFilter === 'all'
+            ? _historyCache
+            : _historyCache.filter(ev => ev.kind === _historyFilter);
 
-    const filtered = _historyFilter === 'all'
-        ? _historyCache
-        : _historyCache.filter(ev => ev.kind === _historyFilter);
-
-    if (filtered.length === 0) {
-        const label = _historyFilter === 'all' ? 'No activity recorded yet.' : `No ${_historyFilter} activity found.`;
-        timeline.innerHTML = `
+        if (filtered.length === 0) {
+            const label = _historyFilter === 'all' ? 'No activity recorded yet.' : `No ${_historyFilter} activity found.`;
+            timeline.innerHTML = `
                     <div style="text-align:center;padding:32px 20px;color:var(--muted);">
                         <span class="material-symbols-outlined" style="font-size:40px;opacity:0.3;display:block;margin-bottom:10px;">inbox</span>
                         ${label}
                     </div>`;
-        return;
-    }
+            return;
+        }
 
-    // Group by calendar day
-    const groups = new Map();
-    filtered.forEach(ev => {
-        const dayKey = ev.ts.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-        if (!groups.has(dayKey)) groups.set(dayKey, []);
-        groups.get(dayKey).push(ev);
-    });
+        // Group by calendar day
+        const groups = new Map();
+        filtered.forEach(ev => {
+            const dayKey = ev.ts.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            if (!groups.has(dayKey)) groups.set(dayKey, []);
+            groups.get(dayKey).push(ev);
+        });
 
-    const iconMap = {
-        sos: { cls: 'sos', icon: 'emergency' },
-        in: { cls: 'in', icon: 'login' },
-        out: { cls: 'out', icon: 'logout' },
-        vault: { cls: 'vault', icon: 'encrypted' }
-    };
+        const iconMap = {
+            sos: { cls: 'sos', icon: 'emergency' },
+            in: { cls: 'in', icon: 'login' },
+            out: { cls: 'out', icon: 'logout' },
+            vault: { cls: 'vault', icon: 'encrypted' }
+        };
 
-    let html = '';
-    groups.forEach((evs, day) => {
-        html += `<div class="history-day-label">${day}</div>`;
-        evs.forEach(ev => {
-            const { cls, icon } = iconMap[ev.subtype] || { cls: 'vault', icon: 'info' };
-            const timeStr = formatTime12(ev.ts);
-            // Escape user-generated content
-            const safeTitle = ev.title.replace(/</g, '&lt;');
-            const safeSub = (ev.sub || '').replace(/</g, '&lt;');
-            html += `
+        let html = '';
+        groups.forEach((evs, day) => {
+            html += `<div class="history-day-label">${day}</div>`;
+            evs.forEach(ev => {
+                const { cls, icon } = iconMap[ev.subtype] || { cls: 'vault', icon: 'info' };
+                const timeStr = formatTime12(ev.ts);
+                // Escape user-generated content
+                const safeTitle = ev.title.replace(/</g, '&lt;');
+                const safeSub = (ev.sub || '').replace(/</g, '&lt;');
+                html += `
                         <div class="history-item" data-kind="${ev.kind}">
                             <div class="history-icon ${cls}">
                                 <span class="material-symbols-outlined" style="font-size:20px;font-variation-settings:'FILL' 1;">${icon}</span>
@@ -6465,411 +6626,411 @@ function renderHistory() {
                             </div>
                             <div class="history-time">${timeStr}</div>
                         </div>`;
+            });
         });
-    });
 
-    timeline.innerHTML = html;
-}
-
-window.filterHistory = function (filter) {
-    _historyFilter = filter;
-    document.querySelectorAll('.history-filter-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.filter === filter);
-    });
-    renderHistory();
-};
-
-// Wrap setActiveView â€” history loading is now handled inside setActiveView directly above.
-
-// --- TRACKING LOGIC (Date: 2026-05-02) ---
-
-function startTracking() {
-    if (appState.trackingId) return;
-    if (!navigator.geolocation) {
-        appState.isLocationTrackingActive = false;
-        appState.locationPermissionDenied = true;
-        if (appState.user.uid) {
-            setStudentLocationSharingStatus(appState.user.uid, {
-                sharingEnabled: false,
-                sharingState: "unsupported",
-                sharingMessage: "Location services are not available on this device."
-            }).catch((error) => console.warn("Location status sync failed:", error));
-        }
-        updateTrackingStatusBanner();
-        return;
+        timeline.innerHTML = html;
     }
-    console.log("Starting real-time tracking...");
-    appState.trackingId = navigator.geolocation.watchPosition(
-        (pos) => {
-            appState.lastLocation = {
-                lat: pos.coords.latitude,
-                lng: pos.coords.longitude,
-                timestamp: new Date()
-            };
-            appState.isLocationTrackingActive = true;
-            // (2026-07-13) Sync geofence auto-out with live GPS tracker; was missing sync
-            checkCampusGeofence(pos.coords.latitude, pos.coords.longitude);
-            updateOwnLocationHighlight([pos.coords.latitude, pos.coords.longitude], false);
-            updateSosLocationDisplay(pos.coords.latitude, pos.coords.longitude);
-            updateTrackingStatusBanner();
 
-            if (appState.user.uid) {
-                updateStudentLiveLocation(appState.user.uid, {
-                    lat: pos.coords.latitude,
-                    lng: pos.coords.longitude,
-                    isInside: appState.isInsideCampus
-                }).catch(e => console.warn("Live tracking sync failed:", e));
-            }
-        },
-        (err) => {
-            console.warn("Tracking error:", err);
+    window.filterHistory = function (filter) {
+        _historyFilter = filter;
+        document.querySelectorAll('.history-filter-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.filter === filter);
+        });
+        renderHistory();
+    };
+
+    // Wrap setActiveView â€” history loading is now handled inside setActiveView directly above.
+
+    // --- TRACKING LOGIC (Date: 2026-05-02) ---
+
+    function startTracking() {
+        if (appState.trackingId) return;
+        if (!navigator.geolocation) {
             appState.isLocationTrackingActive = false;
-            appState.locationPermissionDenied = err?.code === 1;
+            appState.locationPermissionDenied = true;
             if (appState.user.uid) {
                 setStudentLocationSharingStatus(appState.user.uid, {
                     sharingEnabled: false,
-                    sharingState: err?.code === 1 ? "permission_denied" : "error",
-                    sharingMessage: err?.code === 1
-                        ? "Location permission is turned off on your child's device."
-                        : "The device could not share live location right now."
+                    sharingState: "unsupported",
+                    sharingMessage: "Location services are not available on this device."
                 }).catch((error) => console.warn("Location status sync failed:", error));
             }
             updateTrackingStatusBanner();
-        },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
-    );
-}
+            return;
+        }
+        console.log("Starting real-time tracking...");
+        appState.trackingId = navigator.geolocation.watchPosition(
+            (pos) => {
+                appState.lastLocation = {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    timestamp: new Date()
+                };
+                appState.isLocationTrackingActive = true;
+                // (2026-07-13) Sync geofence auto-out with live GPS tracker; was missing sync
+                checkCampusGeofence(pos.coords.latitude, pos.coords.longitude);
+                updateOwnLocationHighlight([pos.coords.latitude, pos.coords.longitude], false);
+                updateSosLocationDisplay(pos.coords.latitude, pos.coords.longitude);
+                updateTrackingStatusBanner();
 
-function stopTracking() {
-    if (appState.trackingId) {
-        navigator.geolocation.clearWatch(appState.trackingId);
-        appState.trackingId = null;
-        console.log("Stopped real-time tracking.");
+                if (appState.user.uid) {
+                    updateStudentLiveLocation(appState.user.uid, {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                        isInside: appState.isInsideCampus
+                    }).catch(e => console.warn("Live tracking sync failed:", e));
+                }
+            },
+            (err) => {
+                console.warn("Tracking error:", err);
+                appState.isLocationTrackingActive = false;
+                appState.locationPermissionDenied = err?.code === 1;
+                if (appState.user.uid) {
+                    setStudentLocationSharingStatus(appState.user.uid, {
+                        sharingEnabled: false,
+                        sharingState: err?.code === 1 ? "permission_denied" : "error",
+                        sharingMessage: err?.code === 1
+                            ? "Location permission is turned off on your child's device."
+                            : "The device could not share live location right now."
+                    }).catch((error) => console.warn("Location status sync failed:", error));
+                }
+                updateTrackingStatusBanner();
+            },
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+        );
     }
-    appState.isLocationTrackingActive = false;
-    if (appState.user.uid) {
-        setStudentLocationSharingStatus(appState.user.uid, {
-            sharingEnabled: false,
-            sharingState: "stopped",
-            sharingMessage: "Location sharing is currently turned off on your child's device."
-        }).catch((error) => console.warn("Location status sync failed:", error));
-    }
-    updateTrackingStatusBanner();
-}
 
-// (2026-07-13) Include campus boundary check in attendance GPS; was lat lng
-function getFallbackAttendanceLocation() {
-    if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
-        const isInside = isPointInPolygon([appState.lastLocation.lat, appState.lastLocation.lng], getCampusGeofencePolygon());
+    function stopTracking() {
+        if (appState.trackingId) {
+            navigator.geolocation.clearWatch(appState.trackingId);
+            appState.trackingId = null;
+            console.log("Stopped real-time tracking.");
+        }
+        appState.isLocationTrackingActive = false;
+        if (appState.user.uid) {
+            setStudentLocationSharingStatus(appState.user.uid, {
+                sharingEnabled: false,
+                sharingState: "stopped",
+                sharingMessage: "Location sharing is currently turned off on your child's device."
+            }).catch((error) => console.warn("Location status sync failed:", error));
+        }
+        updateTrackingStatusBanner();
+    }
+
+    // (2026-07-13) Include campus boundary check in attendance GPS; was lat lng
+    function getFallbackAttendanceLocation() {
+        if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
+            const isInside = isPointInPolygon([appState.lastLocation.lat, appState.lastLocation.lng], getCampusGeofencePolygon());
+            return {
+                lat: appState.lastLocation.lat,
+                lng: appState.lastLocation.lng,
+                address: `Lat ${appState.lastLocation.lat.toFixed(5)}, Lng ${appState.lastLocation.lng.toFixed(5)}`,
+                isInside
+            };
+        }
+
         return {
-            lat: appState.lastLocation.lat,
-            lng: appState.lastLocation.lng,
-            address: `Lat ${appState.lastLocation.lat.toFixed(5)}, Lng ${appState.lastLocation.lng.toFixed(5)}`,
+            lat: null,
+            lng: null,
+            address: "Location unavailable",
+            isInside: false
+        };
+    }
+
+    // (2026-07-13) Fast cached location resolution; was slow cold GPS wait
+    async function resolveAttendanceLocation() {
+        let lat = null;
+        let lng = null;
+
+        // Instant check: Use active tracked GPS location if available
+        if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
+            lat = appState.lastLocation.lat;
+            lng = appState.lastLocation.lng;
+        } else if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Geolocation) {
+            try {
+                const pos = await Promise.race([
+                    window.Capacitor.Plugins.Geolocation.getCurrentPosition({
+                        enableHighAccuracy: false,
+                        timeout: 1500,
+                        maximumAge: 60000
+                    }),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500))
+                ]);
+                if (pos?.coords?.latitude && pos?.coords?.longitude) {
+                    lat = pos.coords.latitude;
+                    lng = pos.coords.longitude;
+                    appState.lastLocation = { lat, lng, timestamp: new Date() };
+                }
+            } catch (_) { }
+        }
+
+        if (!lat || !lng) {
+            try {
+                const position = await new Promise((resolve, reject) => {
+                    if (!navigator.geolocation) return reject(new Error("No geolocation"));
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: false,
+                        timeout: 1500,
+                        maximumAge: 60000
+                    });
+                });
+                lat = position.coords.latitude;
+                lng = position.coords.longitude;
+                appState.lastLocation = { lat, lng, timestamp: new Date() };
+            } catch (e) {
+                if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
+                    lat = appState.lastLocation.lat;
+                    lng = appState.lastLocation.lng;
+                }
+            }
+        }
+
+        if (!lat || !lng) {
+            return getFallbackAttendanceLocation();
+        }
+
+        const isInside = isPointInPolygon([lat, lng], getCampusGeofencePolygon());
+        let address = "";
+
+        if (isInside) {
+            const campusSpot = getNearestLandmark(lat, lng);
+            address = campusSpot.startsWith("CTU") ? campusSpot : `CTU Daanbantayan (${campusSpot})`;
+        } else {
+            const localPlace = getNearestLandmark(lat, lng);
+            address = localPlace.includes("Outside") ? localPlace : `${localPlace} (Outside Campus)`;
+        }
+
+        return {
+            lat,
+            lng,
+            address,
             isInside
         };
     }
 
-    return {
-        lat: null,
-        lng: null,
-        address: "Location unavailable",
-        isInside: false
+    // Modify startSosHold to log location to DB
+    const originalStartSosHold = startSosHold;
+    startSosHold = async () => {
+        originalStartSosHold();
+        // We can log the SOS event to DB once it triggers
     };
-}
 
-// (2026-07-13) Fast cached location resolution; was slow cold GPS wait
-async function resolveAttendanceLocation() {
-    let lat = null;
-    let lng = null;
-
-    // Instant check: Use active tracked GPS location if available
-    if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
-        lat = appState.lastLocation.lat;
-        lng = appState.lastLocation.lng;
-    } else if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Geolocation) {
-        try {
-            const pos = await Promise.race([
-                window.Capacitor.Plugins.Geolocation.getCurrentPosition({
-                    enableHighAccuracy: false,
-                    timeout: 1500,
-                    maximumAge: 60000
-                }),
-                new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500))
-            ]);
-            if (pos?.coords?.latitude && pos?.coords?.longitude) {
-                lat = pos.coords.latitude;
-                lng = pos.coords.longitude;
-                appState.lastLocation = { lat, lng, timestamp: new Date() };
-            }
-        } catch (_) { }
-    }
-
-    if (!lat || !lng) {
-        try {
-            const position = await new Promise((resolve, reject) => {
-                if (!navigator.geolocation) return reject(new Error("No geolocation"));
-                navigator.geolocation.getCurrentPosition(resolve, reject, {
-                    enableHighAccuracy: false,
-                    timeout: 1500,
-                    maximumAge: 60000
-                });
+    // Update SOS Trigger to save to Firestore
+    const checkSosTrigger = setInterval(() => {
+        if (appState.sosTriggered && !appState.sosLogged) {
+            appState.sosLogged = true;
+            // (2026-07-13) Pass real staff profile name & role; was defaulting student
+            logSOS(appState.user.uid, appState.lastLocation || { lat: 0, lng: 0 }, {
+                userName: appState.profile?.name || appState.user?.name || appState.user?.displayName || "Campus Staff",
+                userEmail: appState.profile?.email || appState.user?.email || "",
+                studentId: appState.profile?.studentId || appState.user?.studentId || "",
+                role: appState.profile?.role || appState.user?.role || "staff"
             });
-            lat = position.coords.latitude;
-            lng = position.coords.longitude;
-            appState.lastLocation = { lat, lng, timestamp: new Date() };
-        } catch (e) {
-            if (appState.lastLocation?.lat && appState.lastLocation?.lng) {
-                lat = appState.lastLocation.lat;
-                lng = appState.lastLocation.lng;
+        } else if (!appState.sosTriggered) {
+            appState.sosLogged = false;
+        }
+    }, 1000);
+
+
+    setSosIdleState();
+
+    // --- CHAT LOGIC (Date: 2026-05-02) ---
+    const chatOverlay = document.getElementById("chatOverlay");
+    const chatMessages = document.getElementById("chatMessages");
+    const chatInput = document.getElementById("chatInput");
+    const sendChatBtn = document.getElementById("sendChatBtn");
+    const closeChatBtn = document.getElementById("closeChatBtn");
+    const anonymousSupportToggle = document.getElementById("anonymousSupportToggle");
+
+    let unsubscribeChat = null;
+    let currentSupportThreadId = null;
+    let currentSupportParticipantId = null;
+    let currentAnonymousSupportSessionId = null;
+
+    function syncChatViewport() {
+        if (!chatOverlay) return;
+
+        const viewportHeight = window.visualViewport?.height || window.innerHeight;
+        document.documentElement.style.setProperty("--chat-viewport-height", `${Math.round(viewportHeight)}px`);
+        const keyboardIsOpen = window.visualViewport
+            ? (window.innerHeight - window.visualViewport.height) > 120
+            : false;
+        chatOverlay.classList.toggle("keyboard-open", keyboardIsOpen);
+    }
+
+    function createAnonymousSupportSessionId() {
+        return `anon_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function getSupportThreadState() {
+        const adminId = "system_admin_securo";
+        const isAnonymous = anonymousSupportToggle?.checked !== false;
+
+        if (isAnonymous) {
+            if (!currentAnonymousSupportSessionId) {
+                currentAnonymousSupportSessionId = createAnonymousSupportSessionId();
             }
+            return {
+                adminId,
+                isAnonymous,
+                participantId: currentAnonymousSupportSessionId,
+                threadId: `support_${adminId}_${currentAnonymousSupportSessionId}`
+            };
         }
-    }
 
-    if (!lat || !lng) {
-        return getFallbackAttendanceLocation();
-    }
-
-    const isInside = isPointInPolygon([lat, lng], getCampusGeofencePolygon());
-    let address = "";
-
-    if (isInside) {
-        const campusSpot = getNearestLandmark(lat, lng);
-        address = campusSpot.startsWith("CTU") ? campusSpot : `CTU Daanbantayan (${campusSpot})`;
-    } else {
-        const localPlace = getNearestLandmark(lat, lng);
-        address = localPlace.includes("Outside") ? localPlace : `${localPlace} (Outside Campus)`;
-    }
-
-    return {
-        lat,
-        lng,
-        address,
-        isInside
-    };
-}
-
-// Modify startSosHold to log location to DB
-const originalStartSosHold = startSosHold;
-startSosHold = async () => {
-    originalStartSosHold();
-    // We can log the SOS event to DB once it triggers
-};
-
-// Update SOS Trigger to save to Firestore
-const checkSosTrigger = setInterval(() => {
-    if (appState.sosTriggered && !appState.sosLogged) {
-        appState.sosLogged = true;
-        // (2026-07-13) Pass real staff profile name & role; was defaulting student
-        logSOS(appState.user.uid, appState.lastLocation || { lat: 0, lng: 0 }, {
-            userName: appState.profile?.name || appState.user?.name || appState.user?.displayName || "Campus Staff",
-            userEmail: appState.profile?.email || appState.user?.email || "",
-            studentId: appState.profile?.studentId || appState.user?.studentId || "",
-            role: appState.profile?.role || appState.user?.role || "staff"
-        });
-    } else if (!appState.sosTriggered) {
-        appState.sosLogged = false;
-    }
-}, 1000);
-
-
-setSosIdleState();
-
-// --- CHAT LOGIC (Date: 2026-05-02) ---
-const chatOverlay = document.getElementById("chatOverlay");
-const chatMessages = document.getElementById("chatMessages");
-const chatInput = document.getElementById("chatInput");
-const sendChatBtn = document.getElementById("sendChatBtn");
-const closeChatBtn = document.getElementById("closeChatBtn");
-const anonymousSupportToggle = document.getElementById("anonymousSupportToggle");
-
-let unsubscribeChat = null;
-let currentSupportThreadId = null;
-let currentSupportParticipantId = null;
-let currentAnonymousSupportSessionId = null;
-
-function syncChatViewport() {
-    if (!chatOverlay) return;
-
-    const viewportHeight = window.visualViewport?.height || window.innerHeight;
-    document.documentElement.style.setProperty("--chat-viewport-height", `${Math.round(viewportHeight)}px`);
-    const keyboardIsOpen = window.visualViewport
-        ? (window.innerHeight - window.visualViewport.height) > 120
-        : false;
-    chatOverlay.classList.toggle("keyboard-open", keyboardIsOpen);
-}
-
-function createAnonymousSupportSessionId() {
-    return `anon_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function getSupportThreadState() {
-    const adminId = "system_admin_securo";
-    const isAnonymous = anonymousSupportToggle?.checked !== false;
-
-    if (isAnonymous) {
-        if (!currentAnonymousSupportSessionId) {
-            currentAnonymousSupportSessionId = createAnonymousSupportSessionId();
-        }
         return {
             adminId,
             isAnonymous,
-            participantId: currentAnonymousSupportSessionId,
-            threadId: `support_${adminId}_${currentAnonymousSupportSessionId}`
+            participantId: appState.user.uid,
+            threadId: [appState.user.uid, adminId].sort().join("_")
         };
     }
 
-    return {
-        adminId,
-        isAnonymous,
-        participantId: appState.user.uid,
-        threadId: [appState.user.uid, adminId].sort().join("_")
-    };
-}
+    // (2026-07-13) Redirect legacy openChat to new GAD modal; was old support overlay
+    function openChat() {
+        if (typeof openGadPmModal === "function") {
+            openGadPmModal();
+            return;
+        }
+        chatOverlay.classList.add("active");
+        syncChatViewport();
 
-// (2026-07-13) Redirect legacy openChat to new GAD modal; was old support overlay
-function openChat() {
-    if (typeof openGadPmModal === "function") {
-        openGadPmModal();
-        return;
+        // Auto-focus the input field
+        setTimeout(() => {
+            if (chatInput) chatInput.focus();
+        }, 300);
+
+        if (appState.user.uid) {
+            const supportState = getSupportThreadState();
+            currentSupportThreadId = supportState.threadId;
+            currentSupportParticipantId = supportState.participantId;
+
+            if (unsubscribeChat) unsubscribeChat();
+            unsubscribeChat = subscribeToMessagesByThread(currentSupportThreadId, (messages) => {
+                renderMessages(messages);
+            });
+        }
     }
-    chatOverlay.classList.add("active");
-    syncChatViewport();
 
-    // Auto-focus the input field
-    setTimeout(() => {
-        if (chatInput) chatInput.focus();
-    }, 300);
+    function closeChat() {
+        chatOverlay.classList.remove("active");
+        chatOverlay.classList.remove("keyboard-open");
+        if (unsubscribeChat) {
+            unsubscribeChat();
+            unsubscribeChat = null;
+        }
+    }
 
-    if (appState.user.uid) {
+    function renderMessages(messages) {
+        chatMessages.innerHTML = "";
+        if (messages.length === 0) {
+            chatMessages.innerHTML = '<div class="chat-message received">Hello! You can chat with GAD support here, and anonymous mode can stay on if you prefer privacy.<span class="chat-time">Just now</span></div>';
+        }
+
+        // Deduplicate and sort messages
+        const allMessages = [...messages].sort((a, b) => {
+            const timeA = a.timestamp?.toDate?.() || new Date(a.localTime || 0);
+            const timeB = b.timestamp?.toDate?.() || new Date(b.localTime || 0);
+            return timeA - timeB;
+        });
+
+        allMessages.forEach(msg => {
+            const isSent = msg.senderId === appState.user.uid;
+            const date = msg.timestamp?.toDate?.() || new Date(msg.localTime || Date.now());
+            const timeStr = formatTime12(date);
+
+            const msgEl = document.createElement("div");
+            msgEl.className = `chat-message ${isSent ? "sent" : "received"}`;
+            if (msg.isPending) msgEl.style.opacity = "0.7";
+            msgEl.innerHTML = `${msg.text}<span class="chat-time">${timeStr}</span>`;
+            chatMessages.appendChild(msgEl);
+        });
+        chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: "smooth" });
+    }
+
+    async function handleSendMessage() {
+        const text = chatInput.value.trim();
+        if (!text || !appState.user.uid) return;
+
         const supportState = getSupportThreadState();
+        const adminId = supportState.adminId;
+        // (2026-07-13) Tag staff chat messages with staff role; was student
+        const isAnonymous = supportState.isAnonymous;
+        const roleTag = (appState.user.role || 'staff').toLowerCase();
+        const senderLabel = isAnonymous ? "Anonymous Staff" : (appState.user.name || "Staff");
         currentSupportThreadId = supportState.threadId;
         currentSupportParticipantId = supportState.participantId;
 
-        if (unsubscribeChat) unsubscribeChat();
-        unsubscribeChat = subscribeToMessagesByThread(currentSupportThreadId, (messages) => {
-            renderMessages(messages);
-        });
-    }
-}
+        // UI Predictive Update: Show message immediately
+        const tempMsg = {
+            text,
+            senderId: appState.user.uid,
+            localTime: Date.now(),
+            isPending: true
+        };
 
-function closeChat() {
-    chatOverlay.classList.remove("active");
-    chatOverlay.classList.remove("keyboard-open");
-    if (unsubscribeChat) {
-        unsubscribeChat();
-        unsubscribeChat = null;
-    }
-}
-
-function renderMessages(messages) {
-    chatMessages.innerHTML = "";
-    if (messages.length === 0) {
-        chatMessages.innerHTML = '<div class="chat-message received">Hello! You can chat with GAD support here, and anonymous mode can stay on if you prefer privacy.<span class="chat-time">Just now</span></div>';
-    }
-
-    // Deduplicate and sort messages
-    const allMessages = [...messages].sort((a, b) => {
-        const timeA = a.timestamp?.toDate?.() || new Date(a.localTime || 0);
-        const timeB = b.timestamp?.toDate?.() || new Date(b.localTime || 0);
-        return timeA - timeB;
-    });
-
-    allMessages.forEach(msg => {
-        const isSent = msg.senderId === appState.user.uid;
-        const date = msg.timestamp?.toDate?.() || new Date(msg.localTime || Date.now());
-        const timeStr = formatTime12(date);
-
+        // Append to UI immediately for "Always Send" feel
         const msgEl = document.createElement("div");
-        msgEl.className = `chat-message ${isSent ? "sent" : "received"}`;
-        if (msg.isPending) msgEl.style.opacity = "0.7";
-        msgEl.innerHTML = `${msg.text}<span class="chat-time">${timeStr}</span>`;
+        msgEl.className = "chat-message sent";
+        msgEl.style.opacity = "0.7";
+        msgEl.innerHTML = `${text}<span class="chat-time">${formatTime12(new Date())}</span>`;
         chatMessages.appendChild(msgEl);
-    });
-    chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: "smooth" });
-}
+        chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: "smooth" });
+        chatInput.value = "";
 
-async function handleSendMessage() {
-    const text = chatInput.value.trim();
-    if (!text || !appState.user.uid) return;
-
-    const supportState = getSupportThreadState();
-    const adminId = supportState.adminId;
-    // (2026-07-13) Tag staff chat messages with staff role; was student
-    const isAnonymous = supportState.isAnonymous;
-    const roleTag = (appState.user.role || 'staff').toLowerCase();
-    const senderLabel = isAnonymous ? "Anonymous Staff" : (appState.user.name || "Staff");
-    currentSupportThreadId = supportState.threadId;
-    currentSupportParticipantId = supportState.participantId;
-
-    // UI Predictive Update: Show message immediately
-    const tempMsg = {
-        text,
-        senderId: appState.user.uid,
-        localTime: Date.now(),
-        isPending: true
-    };
-
-    // Append to UI immediately for "Always Send" feel
-    const msgEl = document.createElement("div");
-    msgEl.className = "chat-message sent";
-    msgEl.style.opacity = "0.7";
-    msgEl.innerHTML = `${text}<span class="chat-time">${formatTime12(new Date())}</span>`;
-    chatMessages.appendChild(msgEl);
-    chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: "smooth" });
-    chatInput.value = "";
-
-    try {
-        await sendChatMessage(appState.user.uid, adminId, text, senderLabel, {
-            threadId: currentSupportThreadId,
-            senderRole: roleTag,
-            recipientRole: "admin",
-            supportMode: "gad_support",
-            isAnonymous,
-            senderLabel,
-            ownerId: appState.user.uid,
-            anonymousSessionId: isAnonymous ? currentSupportParticipantId : ""
-        });
-    } catch (err) {
-        console.warn("Failed to send message:", err);
-        msgEl.style.color = "var(--error)";
-        msgEl.innerHTML += '<span style="font-size:0.5rem;display:block;">Tap to retry</span>';
-    }
-}
-
-if (anonymousSupportToggle) {
-    anonymousSupportToggle.addEventListener("change", () => {
-        if (anonymousSupportToggle.checked) {
-            currentAnonymousSupportSessionId = createAnonymousSupportSessionId();
+        try {
+            await sendChatMessage(appState.user.uid, adminId, text, senderLabel, {
+                threadId: currentSupportThreadId,
+                senderRole: roleTag,
+                recipientRole: "admin",
+                supportMode: "gad_support",
+                isAnonymous,
+                senderLabel,
+                ownerId: appState.user.uid,
+                anonymousSessionId: isAnonymous ? currentSupportParticipantId : ""
+            });
+        } catch (err) {
+            console.warn("Failed to send message:", err);
+            msgEl.style.color = "var(--error)";
+            msgEl.innerHTML += '<span style="font-size:0.5rem;display:block;">Tap to retry</span>';
         }
-        if (chatOverlay?.classList.contains("active")) {
-            if (unsubscribeChat) {
-                unsubscribeChat();
-                unsubscribeChat = null;
+    }
+
+    if (anonymousSupportToggle) {
+        anonymousSupportToggle.addEventListener("change", () => {
+            if (anonymousSupportToggle.checked) {
+                currentAnonymousSupportSessionId = createAnonymousSupportSessionId();
             }
-            openChat();
+            if (chatOverlay?.classList.contains("active")) {
+                if (unsubscribeChat) {
+                    unsubscribeChat();
+                    unsubscribeChat = null;
+                }
+                openChat();
+            }
+        });
+    }
+
+    if (sendChatBtn) sendChatBtn.addEventListener("click", handleSendMessage);
+    if (chatInput) chatInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault(); // Prevent newline in input
+            handleSendMessage();
         }
     });
-}
-
-if (sendChatBtn) sendChatBtn.addEventListener("click", handleSendMessage);
-if (chatInput) chatInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-        e.preventDefault(); // Prevent newline in input
-        handleSendMessage();
+    if (chatInput) {
+        chatInput.addEventListener("focus", () => {
+            setTimeout(syncChatViewport, 120);
+        });
     }
-});
-if (chatInput) {
-    chatInput.addEventListener("focus", () => {
-        setTimeout(syncChatViewport, 120);
+    if (closeChatBtn) closeChatBtn.addEventListener("click", closeChat);
+    if (chatOverlay) chatOverlay.addEventListener("click", (e) => {
+        if (e.target === chatOverlay) closeChat();
     });
-}
-if (closeChatBtn) closeChatBtn.addEventListener("click", closeChat);
-if (chatOverlay) chatOverlay.addEventListener("click", (e) => {
-    if (e.target === chatOverlay) closeChat();
-});
-// (2026-07-13) Prevent image drag across entire application; was draggable
-window.addEventListener('dragstart', (e) => {
-    if (e.target && e.target.tagName === 'IMG') {
-        e.preventDefault();
-    }
-}, false);
+    // (2026-07-13) Prevent image drag across entire application; was draggable
+    window.addEventListener('dragstart', (e) => {
+        if (e.target && e.target.tagName === 'IMG') {
+            e.preventDefault();
+        }
+    }, false);

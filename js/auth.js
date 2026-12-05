@@ -179,10 +179,13 @@ export const getFriendlyAuthMessage = (error, mode = "login", roleLabel = "accou
                 matchedRecord = idRecord || null;
                 if (foundEmail && foundEmail.includes('@')) {
                     email = foundEmail;
+                } else if (idRecord?.authEmail && idRecord.authEmail.includes('@')) {
+                    email = idRecord.authEmail;
                 } else if (idRecord?.email && idRecord.email.includes('@')) {
                     email = idRecord.email;
                 } else {
-                    email = roleIdToEmail(numericId, roleOverride);
+                    // (2026-07-13) Reject deleted/missing ID before trying orphan Auth; was wrong-password
+                    throw new Error(`No active account found for ${roleCap} ID ${numericId}. Please register first.`);
                 }
                 Logger.info('Auth', `${roleCap} ID login: ${cleanIdentifier} → ${email}`);
             } else if (cleanIdentifier.includes('@')) {

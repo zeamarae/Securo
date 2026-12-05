@@ -951,7 +951,9 @@ const PAGE_CONTROLLERS = {
                                     }
                                 }
                             }
-                        } catch (_) { }
+                        } catch (profileErr) {
+                        console.warn('Registration profile write issue:', profileErr);
+                    }
                     }
                 }
 
@@ -1663,6 +1665,11 @@ const PAGE_CONTROLLERS = {
                     } catch (_) {
                         profile = null;
                     }
+                    // (2026-07-13) Block login if account was declined/deleted from DB; was opening modal
+                    if (!profile || profile.isDeleted || profile.deletedAt) {
+                        await signOutPendingApprovalUser();
+                        throw new Error('This account was declined or deleted. Please register a new account.');
+                    }
 
                     const isStaffLogin = preferredRole === 'staff' || profile?.role === 'staff' || loggedEmailLower.startsWith('staff.') || loggedEmailLower.includes('staff@');
                     const activeRole = isStaffLogin ? 'staff' : (profile?.role || preferredRole);
@@ -1736,11 +1743,8 @@ const PAGE_CONTROLLERS = {
                         throw new Error("Passwords do not match.");
                     }
 
-                    let idTaken = await isStudentIdTaken(studentId).catch(() => false);
-                    if (!idTaken) {
-                        const existingRec = await findStudentUidByStudentId(studentId).catch(() => null);
-                        if (existingRec?.uid) idTaken = true;
-                    }
+                    // (2026-07-13) Check active Firestore users only on signup; was hitting orphaned links
+                    const idTaken = await isStudentIdTaken(studentId).catch(() => false);
                     if (idTaken) {
                         throw new Error(`That ${roleLabel} ID is already registered. Please sign in.`);
                     }
@@ -1761,12 +1765,21 @@ const PAGE_CONTROLLERS = {
                     try {
                         user = await signUp(authEmail, password);
                     } catch (signupErr) {
-                        sessionStorage.removeItem('securo_signup_in_progress');
                         const code = String(signupErr?.code || '');
                         if (code === 'auth/email-already-in-use') {
-                            throw new Error(`That ${roleLabel} ID is already registered. Please sign in.`);
+                            // (2026-07-13) Allow re-registering deleted ID with fresh authEmail; was blocked by orphan Auth
+                            const [localPart, domainPart] = authEmail.split('@');
+                            const retryAuthEmail = `${localPart}.${Date.now().toString(36)}@${domainPart}`;
+                            try {
+                                user = await signUp(retryAuthEmail, password);
+                            } catch (retryErr) {
+                                sessionStorage.removeItem('securo_signup_in_progress');
+                                throw retryErr;
+                            }
+                        } else {
+                            sessionStorage.removeItem('securo_signup_in_progress');
+                            throw signupErr;
                         }
-                        throw signupErr;
                     }
 
                     const finalAuthEmail = user?.email || authEmail;
@@ -1797,16 +1810,22 @@ const PAGE_CONTROLLERS = {
                             accountName: fullName,
                             submittedRole: activeRole
                         });
-                    } catch (_) { }
+                    } catch (profileErr) {
+                        console.warn('Registration profile write issue:', profileErr);
+                    }
                     try {
                         await saveAdminUserPassword(user.uid, finalAuthEmail, password);
-                    } catch (_) { }
+                    } catch (profileErr) {
+                        console.warn('Registration profile write issue:', profileErr);
+                    }
                     try {
                         const raw = localStorage.getItem('securo_user_directory');
                         const dir = raw ? JSON.parse(raw) : {};
                         dir[user.uid] = { ...(dir[user.uid] || {}), uid: user.uid, studentId, name: fullName, email: studentEmail || "", recoveryEmail: studentEmail || "", authEmail: finalAuthEmail, role: activeRole, idVerificationStatus: 'pending_approval', updatedAt: new Date().toISOString() };
                         localStorage.setItem('securo_user_directory', JSON.stringify(dir));
-                    } catch (_) { }
+                    } catch (profileErr) {
+                        console.warn('Registration profile write issue:', profileErr);
+                    }
 
                     sessionStorage.removeItem('securo_signup_in_progress');
                     await signOutPendingApprovalUser();
