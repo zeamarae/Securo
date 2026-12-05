@@ -139,8 +139,9 @@ const hasPersistedAdminSession = () => {
 
 // --- Admin Login Module ---
 (function initAdminLoginModule() {
-    const ADMIN_EMAIL = 'admin@admin.com';
-    const ADMIN_PASSWORD = 'admin123';
+    // (2026-07-13) Use ctudbsecuro@gmail.com as primary admin login; was admin@admin.com
+    const ADMIN_EMAIL = 'ctudbsecuro@gmail.com';
+    const ADMIN_PASSWORD = 'ctudbsecuro2026';
     const loginForm = document.getElementById('adminLoginForm');
     const adminEmailInput = document.getElementById('adminEmail');
     const passwordInput = document.getElementById('password');
@@ -195,8 +196,8 @@ const hasPersistedAdminSession = () => {
             sessionStorage.removeItem('securo_admin_logged_out');
             let user = null;
             if (email.toLowerCase() === ADMIN_EMAIL) {
-                if (pass !== 'admin123' && pass !== ADMIN_PASSWORD) {
-                    throw new Error("Incorrect password for admin@admin.com. Please check your security password.");
+                if (pass !== ADMIN_PASSWORD) {
+                    throw new Error("Incorrect password for ctudbsecuro@gmail.com. Please check your security password.");
                 }
                 user = await ensureAdminFirebaseSession(email, pass);
             } else {
@@ -488,7 +489,8 @@ const hasPersistedAdminSession = () => {
 
 // (2026-07-13) Import auth credentials & password updater; was absent
 // (2026-07-13) Support service admin email & real Firebase Auth session; was static list
-const ADMIN_EMAILS = ['admin@admin.com', 'zearamil9@gmail.com', 'admin.command.desk@securo.app'];
+// (2026-07-13) Remove user personal Gmail from ADMIN_EMAILS; was hiding student in Pending
+const ADMIN_EMAILS = ['ctudbsecuro@gmail.com', 'admin@admin.com', 'admin.command.desk@securo.app'];
 const ADMIN_ID = "system_admin_securo";
 let currentAdminUid = "system_admin_securo";
 let unsubscribeAdminThreads = null;
@@ -498,20 +500,20 @@ const isAdminEmail = (email) => {
 };
 
 let _adminAuthInFlight = null;
-// (2026-07-13) Fast single-trip admin auth with cached email; was 6-pass loop
-async function ensureAdminFirebaseSession(email = 'admin@admin.com', pass = 'admin123') {
+// (2026-07-13) Use ctudbsecuro@gmail.com & await role write before admin DB ops; was unawaited
+async function ensureAdminFirebaseSession(email = 'ctudbsecuro@gmail.com', pass = 'ctudbsecuro2026') {
     if (auth.currentUser && isAdminEmail(auth.currentUser.email)) {
-        saveUserProfile(auth.currentUser.uid, {
+        await saveUserProfile(auth.currentUser.uid, {
             name: 'Administrator',
-            email: 'admin@admin.com',
+            email: auth.currentUser.email || 'ctudbsecuro@gmail.com',
             role: 'admin'
         }).catch(() => { });
         return auth.currentUser;
     }
     if (_adminAuthInFlight) return _adminAuthInFlight;
     _adminAuthInFlight = (async () => {
-        const targetEmail = String(email || 'admin@admin.com').trim().toLowerCase();
-        const primaryPass = pass || 'admin123';
+        const targetEmail = String(email || 'ctudbsecuro@gmail.com').trim().toLowerCase();
+        const primaryPass = pass || 'ctudbsecuro2026';
         const fallbackEmail = 'admin.command.desk@securo.app';
         const fallbackPass = 'AdminSecuro123!';
         const cachedEmail = localStorage.getItem('securo_admin_auth_email');
@@ -520,22 +522,30 @@ async function ensureAdminFirebaseSession(email = 'admin@admin.com', pass = 'adm
             const cred = await signInWithEmailAndPassword(auth, em, pw);
             if (cred?.user) {
                 try { localStorage.setItem('securo_admin_auth_email', em); } catch (_) { }
-                saveUserProfile(cred.user.uid, { name: 'Administrator', email: 'admin@admin.com', role: 'admin' }).catch(() => { });
+                await saveUserProfile(cred.user.uid, { name: 'Administrator', email: em, role: 'admin' }).catch(() => { });
                 return cred.user;
             }
             return null;
         };
 
-        if (cachedEmail === fallbackEmail) {
-            try { const u = await trySignIn(fallbackEmail, fallbackPass); if (u) return u; } catch (_) { }
+        if (cachedEmail === targetEmail) {
+            try { const u = await trySignIn(targetEmail, primaryPass); if (u) return u; } catch (_) { }
         }
         try { const u = await trySignIn(targetEmail, primaryPass); if (u) return u; } catch (_) { }
+        try {
+            const created = await createUserWithEmailAndPassword(auth, targetEmail, primaryPass);
+            if (created?.user) {
+                try { localStorage.setItem('securo_admin_auth_email', targetEmail); } catch (_) { }
+                await saveUserProfile(created.user.uid, { name: 'Administrator', email: targetEmail, role: 'admin' }).catch(() => { });
+                return created.user;
+            }
+        } catch (_) { }
         try { const u = await trySignIn(fallbackEmail, fallbackPass); if (u) return u; } catch (_) { }
         try {
             const fbCreate = await createUserWithEmailAndPassword(auth, fallbackEmail, fallbackPass);
             if (fbCreate?.user) {
                 try { localStorage.setItem('securo_admin_auth_email', fallbackEmail); } catch (_) { }
-                saveUserProfile(fbCreate.user.uid, { name: 'Administrator', email: 'admin@admin.com', role: 'admin' }).catch(() => { });
+                await saveUserProfile(fbCreate.user.uid, { name: 'Administrator', email: targetEmail, role: 'admin' }).catch(() => { });
                 return fbCreate.user;
             }
         } catch (_) { }
@@ -1213,11 +1223,15 @@ const escapeHtml = (value = '') => String(value)
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-// (2026-07-13) Staff identification by role, name, and email; was strict role
+// (2026-07-13) Honor explicit user.role before email fallback; was overriding student as admin
 const getRoleKey = (user = {}) => {
-    if (user?.role === 'admin' || isAdminEmail(user?.email)) return 'admin';
-    if (user?.role === 'guardian') return 'guardian';
-    if (user?.role === 'staff' || String(user?.name || '').toLowerCase().includes('staff') || String(user?.email || '').toLowerCase().startsWith('staff.')) return 'staff';
+    const explicitRole = String(user?.role || '').trim().toLowerCase();
+    if (explicitRole === 'admin') return 'admin';
+    if (explicitRole === 'guardian' || explicitRole === 'parent') return 'guardian';
+    if (explicitRole === 'staff') return 'staff';
+    if (explicitRole === 'student') return 'student';
+    if (isAdminEmail(user?.email)) return 'admin';
+    if (String(user?.name || '').toLowerCase().includes('staff') || String(user?.email || '').toLowerCase().startsWith('staff.')) return 'staff';
     return 'student';
 };
 
@@ -1904,6 +1918,13 @@ function setUserEditorState(user = null, options = {}) {
     }
     if (deleteManagedUserBtn) deleteManagedUserBtn.disabled = creating || !user?.id;
 
+    // (2026-07-13) Label action button Approve & Save Account for pending users; was Save User
+    const saveBtnTextEl = document.getElementById('saveManagedUserBtnText');
+    if (saveBtnTextEl) {
+        const isPendingUser = !creating && user && getIdVerifyDisplay(user).needsReview;
+        saveBtnTextEl.textContent = creating ? 'Create User' : (isPendingUser ? 'Approve & Save Account' : 'Save User');
+    }
+
     // (2026-07-13) Populate CTU-DB ID review panel in user modal; was absent
     renderAdminUserIdPanel(creating ? null : user);
     renderRelationList(creating ? null : user);
@@ -1928,6 +1949,8 @@ function getIdVerifyDisplay(user) {
     return { key: 'unverified', label: 'Unverified', cls: 'is-pending', needsReview: true };
 }
 
+const matchedIdUserIds = new Set();
+
 function renderAdminUserIdPanel(user) {
     if (!userIdVerificationCard) return;
     if (!user || getRoleKey(user) === 'admin') {
@@ -1936,17 +1959,20 @@ function renderAdminUserIdPanel(user) {
     }
     userIdVerificationCard.hidden = false;
     const info = getIdVerifyDisplay(user);
+    const isMatchedLocally = matchedIdUserIds.has(String(user.id)) && info.key !== 'verified';
     const meta = user.idVerificationMeta || {};
     const checks = meta.checks || {};
     const isParent = getRoleKey(user) === 'guardian';
 
     if (adminUserIdStatusPill) {
-        adminUserIdStatusPill.textContent = info.label;
-        adminUserIdStatusPill.className = `id-verify-pill ${info.cls}`;
+        adminUserIdStatusPill.textContent = isMatchedLocally ? 'Matched ID' : info.label;
+        adminUserIdStatusPill.className = `id-verify-pill ${isMatchedLocally ? 'is-verified' : info.cls}`;
     }
 
     if (adminUserIdSummary) {
-        if (!user.idCardImage && info.key === 'unverified') {
+        if (isMatchedLocally) {
+            adminUserIdSummary.textContent = 'Matched ID confirmed. Click "Approve & Save Account" below to verify the account and send the email.';
+        } else if (!user.idCardImage && info.key === 'unverified') {
             adminUserIdSummary.textContent = 'No CTU-DB university ID card submitted yet.';
         } else if (isParent) {
             const cId = meta.childStudentId || user.childStudentId || meta.submittedIdNumber || 'N/A';
@@ -2002,7 +2028,14 @@ function renderAdminUserIdPanel(user) {
         }
     }
 
-    if (approveUserIdBtn) approveUserIdBtn.disabled = !user.id || info.key === 'verified';
+    if (approveUserIdBtn) {
+        approveUserIdBtn.disabled = !user.id || info.key === 'verified';
+        const showMatchedCheck = isMatchedLocally || info.key === 'verified';
+        approveUserIdBtn.classList.toggle('is-matched', showMatchedCheck);
+        approveUserIdBtn.innerHTML = showMatchedCheck
+            ? '<span class="material-symbols-outlined">check_circle</span><span>Matched ID &#10003;</span>'
+            : '<span class="material-symbols-outlined">verified</span><span>Approve CTU-DB ID</span>';
+    }
     if (rejectUserIdBtn) rejectUserIdBtn.disabled = !user.id;
 }
 
@@ -3370,10 +3403,14 @@ function dedupeUsersList(users = []) {
             name: !isGenericReporterName(u.name) ? u.name : (!isGenericReporterName(prev.name) ? prev.name : (u.name || prev.name || '')),
             email: getDisplayUserEmail(u) || getDisplayUserEmail(prev) || '',
             recoveryEmail: (u.recoveryEmail && !String(u.recoveryEmail).endsWith('@securo.app')) ? u.recoveryEmail : (prev.recoveryEmail || ''),
+            personalEmail: (u.personalEmail && !String(u.personalEmail).endsWith('@securo.app')) ? u.personalEmail : (prev.personalEmail || ''),
+            authEmail: u.authEmail || prev.authEmail || '',
             studentId: sid || prev.studentId || '',
             role: (u.role && u.role !== 'student') ? u.role : (prev.role || u.role || 'student'),
             idVerificationStatus: resolvedStatus,
+            verified: resolvedStatus ? String(resolvedStatus).toLowerCase() === 'verified' : Boolean(u.verified || prev.verified),
             idVerifiedAt: u.idVerifiedAt || prev.idVerifiedAt || '',
+            idVerificationMeta: u.idVerificationMeta || prev.idVerificationMeta || null,
             idCardImage: u.idCardImage || prev.idCardImage || ''
         };
         byKey.set(canonical, merged);
@@ -3967,7 +4004,7 @@ onAuthStateChanged(auth, async (user) => {
         // (2026-07-13) Save admin role before chat/data queries; was parallel unawaited
         await saveUserProfile(user.uid, {
             name: currentAdminName,
-            email: 'admin@admin.com',
+            email: user.email || 'ctudbsecuro@gmail.com',
             role: 'admin'
         }).catch(() => { });
         // (2026-07-13) Avoid duplicate loadAllData when switchAdminMode fires it
@@ -4058,8 +4095,8 @@ onAuthStateChanged(auth, async (user) => {
             });
             _notifBooted = true;
         };
-        const unsubOwnNotifs = subscribeToAccountNotifications(user.uid, handleAdminNotifUpdate, user.email || 'admin@admin.com');
-        const unsubDeskNotifs = subscribeToAccountNotifications(ADMIN_ID, handleAdminNotifUpdate, 'admin@admin.com');
+        const unsubOwnNotifs = subscribeToAccountNotifications(user.uid, handleAdminNotifUpdate, user.email || 'ctudbsecuro@gmail.com');
+        const unsubDeskNotifs = subscribeToAccountNotifications(ADMIN_ID, handleAdminNotifUpdate, 'ctudbsecuro@gmail.com');
         unsubscribeAdminNotifications = () => {
             try { unsubOwnNotifs?.(); } catch (_) { }
             try { unsubDeskNotifs?.(); } catch (_) { }
@@ -7132,7 +7169,14 @@ if (saveManagedUserBtn) {
                     updateUserProfile(selectedManagedUserId, payload),
                     new Promise((resolve) => setTimeout(() => resolve(true), 4000))
                 ]);
+                // (2026-07-13) Approve & Save Account confirms pending account and emails user; was Save User only
+                const existingTarget = getManagedUserById(selectedManagedUserId);
+                const wasPending = existingTarget && getIdVerifyDisplay(existingTarget).needsReview;
                 cachedUsers = dedupeUsersList((cachedUsers || []).map(u => (String(u.id) === String(selectedManagedUserId) || String(u.uid || '') === String(selectedManagedUserId)) ? { ...u, ...payload } : u));
+                if (wasPending) {
+                    inspectedIdUserIds.add(String(selectedManagedUserId));
+                    await processAdminUserDecision({ ...(existingTarget || {}), ...payload, id: selectedManagedUserId }, 'verified', saveManagedUserBtn);
+                }
                 closeUserActionMenu();
                 closeUserEditorModal();
                 applyFilters();
@@ -7145,7 +7189,9 @@ if (saveManagedUserBtn) {
                     ch.postMessage({ type: 'user_updated', userId: selectedManagedUserId, payload });
                     ch.close();
                 } catch (e) { }
-                showToast("User updated", "Saved profile details and live password updated successfully.", "success");
+                if (!wasPending) {
+                    showToast("User updated", "Saved profile details and live password updated successfully.", "success");
+                }
             }
             loadAllData(true).catch(() => { });
         } catch (error) {
@@ -7175,10 +7221,37 @@ if (deleteManagedUserBtn) {
 
 // (2026-07-13) Open full-size ID lightbox & require photo inspection; was blind approve
 let activeLightboxUser = null;
+let lightboxZoomScale = 1;
+let lightboxPanX = 0;
+let lightboxPanY = 0;
+const lightboxZoomStage = document.getElementById('lightboxZoomStage');
+const lightboxZoomLevel = document.getElementById('lightboxZoomLevel');
+const lightboxZoomInBtn = document.getElementById('lightboxZoomInBtn');
+const lightboxZoomOutBtn = document.getElementById('lightboxZoomOutBtn');
+const lightboxZoomResetBtn = document.getElementById('lightboxZoomResetBtn');
+
+// (2026-07-13) Apply zoom & pan transform on ID photo inspection; was static image
+const applyLightboxTransform = () => {
+    if (!lightboxIdPhotoImg) return;
+    lightboxIdPhotoImg.style.transform = `translate(${lightboxPanX}px, ${lightboxPanY}px) scale(${lightboxZoomScale})`;
+    if (lightboxZoomLevel) lightboxZoomLevel.textContent = `${Math.round(lightboxZoomScale * 100)}%`;
+    if (lightboxZoomStage) lightboxZoomStage.classList.toggle('is-zoomed', lightboxZoomScale > 1.02);
+};
+const setLightboxZoom = (nextScale) => {
+    lightboxZoomScale = Math.min(4, Math.max(1, Number(nextScale) || 1));
+    if (lightboxZoomScale <= 1.02) {
+        lightboxZoomScale = 1;
+        lightboxPanX = 0;
+        lightboxPanY = 0;
+    }
+    applyLightboxTransform();
+};
+
 const openAdminIdLightbox = (user, overrideImg = '', overrideChild = null) => {
     if (!user || !adminIdLightboxModal) return;
     activeLightboxUser = user;
     inspectedIdUserIds.add(String(user.id));
+    setLightboxZoom(1);
     const meta = user.idVerificationMeta || {};
     const imgSrc = overrideImg || overrideChild?.idCardImage || user.idCardImage || '';
     const nameVal = overrideChild?.name || meta.childName || meta.submittedName || user.name || 'N/A';
@@ -7205,6 +7278,49 @@ closeIdLightboxBtn?.addEventListener('click', closeAdminIdLightbox);
 adminIdLightboxModal?.addEventListener('click', (e) => {
     if (e.target === adminIdLightboxModal) closeAdminIdLightbox();
 });
+lightboxZoomInBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setLightboxZoom(lightboxZoomScale + 0.5);
+});
+lightboxZoomOutBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setLightboxZoom(lightboxZoomScale - 0.5);
+});
+lightboxZoomResetBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setLightboxZoom(1);
+});
+lightboxZoomStage?.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.25 : -0.25;
+    setLightboxZoom(lightboxZoomScale + delta);
+}, { passive: false });
+lightboxIdPhotoImg?.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    setLightboxZoom(lightboxZoomScale > 1.2 ? 1 : 2.5);
+});
+let _lbDragging = false;
+let _lbStartX = 0;
+let _lbStartY = 0;
+lightboxIdPhotoImg?.addEventListener('pointerdown', (e) => {
+    if (lightboxZoomScale <= 1.02) return;
+    _lbDragging = true;
+    _lbStartX = e.clientX - lightboxPanX;
+    _lbStartY = e.clientY - lightboxPanY;
+    lightboxZoomStage?.classList.add('is-dragging');
+    lightboxIdPhotoImg.setPointerCapture?.(e.pointerId);
+});
+window.addEventListener('pointermove', (e) => {
+    if (!_lbDragging) return;
+    lightboxPanX = e.clientX - _lbStartX;
+    lightboxPanY = e.clientY - _lbStartY;
+    applyLightboxTransform();
+});
+window.addEventListener('pointerup', () => {
+    if (!_lbDragging) return;
+    _lbDragging = false;
+    lightboxZoomStage?.classList.remove('is-dragging');
+});
 adminUserIdPhotoImg?.addEventListener('click', () => {
     const user = getManagedUserById(selectedManagedUserId);
     if (user?.idCardImage) openAdminIdLightbox(user);
@@ -7218,10 +7334,21 @@ adminUserIdChildrenGallery?.addEventListener('click', (e) => {
     const child = children[Number(img.dataset.childLightboxIdx)];
     if (user && child?.idCardImage) openAdminIdLightbox(user, child.idCardImage, child);
 });
-lightboxApproveBtn?.addEventListener('click', async () => {
+// (2026-07-13) Mark ID as matched in details view without auto-accepting; was instant approve
+const markUserIdMatchedInDetails = (user) => {
+    if (!user?.id) return;
+    inspectedIdUserIds.add(String(user.id));
+    matchedIdUserIds.add(String(user.id));
+    if (String(selectedManagedUserId) === String(user.id)) {
+        renderAdminUserIdPanel(user);
+    }
+    showToast('Matched ID', 'ID marked as matched. Click "Approve & Save Account" to confirm and notify the user.', 'info');
+};
+
+lightboxApproveBtn?.addEventListener('click', () => {
     const target = activeLightboxUser;
     closeAdminIdLightbox();
-    if (target) await processAdminUserDecision(target, 'verified', lightboxApproveBtn);
+    if (target) markUserIdMatchedInDetails(target);
 });
 lightboxDeclineBtn?.addEventListener('click', async () => {
     const target = activeLightboxUser;
@@ -7281,9 +7408,15 @@ const processAdminUserDecision = async (user, decision, triggerBtn = null) => {
         renderAdminNotifications();
         scheduleAdminUIRefresh(20);
         saveToLocalCache();
+        // (2026-07-13) Open ctudbsecuro@gmail.com Gmail compose fallback if relay needs activation; was silent
+        if (!res?.emailResult?.sent && res?.emailResult?.gmailComposeUrl) {
+            try { window.open(res.emailResult.gmailComposeUrl, '_blank', 'noopener,noreferrer'); } catch (_) { }
+        }
         const emailNote = res?.emailResult?.sent
-            ? ` Email sent to ${res.emailResult.email}.`
-            : ' (No personal email on file or offline.)';
+            ? ` Email sent from ctudbsecuro@gmail.com to ${res.emailResult.email}.`
+            : (res?.emailResult?.email
+                ? ` Opened ctudbsecuro@gmail.com compose to notify ${res.emailResult.email}.`
+                : ' (No personal email on file.)');
         showToast(
             decision === 'verified' ? 'Account Approved' : 'Account Declined & Removed',
             decision === 'verified'
@@ -7303,7 +7436,17 @@ const processAdminUserDecision = async (user, decision, triggerBtn = null) => {
     }
 };
 
-approveUserIdBtn?.addEventListener('click', () => processAdminUserDecision(getManagedUserById(selectedManagedUserId), 'verified', approveUserIdBtn));
+approveUserIdBtn?.addEventListener('click', () => {
+    const user = getManagedUserById(selectedManagedUserId);
+    if (!user) return;
+    const hasUploadedId = Boolean(user.idCardImage || user.idVerificationMeta?.submittedChildren?.some((c) => c?.idCardImage));
+    if (hasUploadedId && !inspectedIdUserIds.has(String(user.id))) {
+        openAdminIdLightbox(user);
+        showToast('Inspect ID Photo First', 'Please inspect the uploaded ID photo to confirm it matches.', 'info');
+        return;
+    }
+    markUserIdMatchedInDetails(user);
+});
 rejectUserIdBtn?.addEventListener('click', () => processAdminUserDecision(getManagedUserById(selectedManagedUserId), 'rejected', rejectUserIdBtn));
 
 pendingUsersList?.addEventListener('click', (event) => {

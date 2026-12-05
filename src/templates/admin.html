@@ -1161,8 +1161,8 @@
                             <span>Delete</span>
                         </button>
                         <button class="primary-btn" id="saveManagedUserBtn" type="button">
-                            <span class="material-symbols-outlined">save</span>
-                            <span>Save User</span>
+                            <span class="material-symbols-outlined">verified</span>
+                            <span id="saveManagedUserBtnText">Approve &amp; Save Account</span>
                         </button>
                     </div>
                 </div>
@@ -1185,8 +1185,21 @@
                 </button>
             </div>
             <div class="adm-id-lightbox-body">
-                <div class="adm-id-lightbox-img-wrap">
-                    <img id="lightboxIdPhotoImg" src="" alt="Full-size CTU-DB ID Card">
+                <!-- (2026-07-13) Add zoom & pan controls for ID inspection; was static image -->
+                <div class="adm-id-lightbox-img-wrap" id="lightboxZoomStage">
+                    <div class="adm-id-zoom-toolbar">
+                        <button type="button" id="lightboxZoomOutBtn" title="Zoom out" aria-label="Zoom out">
+                            <span class="material-symbols-outlined">zoom_out</span>
+                        </button>
+                        <span class="adm-id-zoom-level" id="lightboxZoomLevel">100%</span>
+                        <button type="button" id="lightboxZoomInBtn" title="Zoom in" aria-label="Zoom in">
+                            <span class="material-symbols-outlined">zoom_in</span>
+                        </button>
+                        <button type="button" id="lightboxZoomResetBtn" title="Reset zoom" aria-label="Reset zoom">
+                            <span class="material-symbols-outlined">restart_alt</span>
+                        </button>
+                    </div>
+                    <img id="lightboxIdPhotoImg" src="" alt="Full-size CTU-DB ID Card" draggable="false">
                 </div>
                 <div class="adm-id-lightbox-meta">
                     <div class="adm-lightbox-field"><span>Submitted Name</span><strong id="lightboxMetaName">-</strong>

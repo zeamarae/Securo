@@ -16,6 +16,7 @@ import {
     doc,
     setDoc,
     getDoc,
+    getDocFromServer,
     updateDoc,
     deleteDoc,
     orderBy,
@@ -235,7 +236,7 @@ const normalizeEmail = (email = "") => String(email || "").trim().toLowerCase();
 
 const inferUserRole = (user = {}) => {
     const explicitRole = String(user.role || "").trim().toLowerCase();
-    if (explicitRole === "admin" || normalizeEmail(user.email) === "admin@admin.com") return "admin";
+    if (explicitRole === "admin" || ["ctudbsecuro@gmail.com", "admin@admin.com"].includes(normalizeEmail(user.email))) return "admin";
     if (explicitRole === "guardian") return "guardian";
     if (explicitRole === "staff") return "staff";
     return "student";
@@ -400,7 +401,8 @@ export const saveUserDirectoryMarker = async (userId, profileData) => {
 export const getUserProfile = async (userId) => {
     try {
         const docRef = doc(db, "users", userId);
-        const docSnap = await getDoc(docRef);
+        // (2026-07-13) Prefer live server profile on login/status check; was stale local cache
+        const docSnap = await getDocFromServer(docRef).catch(() => getDoc(docRef));
         if (docSnap.exists()) {
             const data = docSnap.data();
             upsertLocalUser(userId, data);
@@ -603,7 +605,7 @@ export const submitIncidentReport = async (userId, reportData = {}) => {
     sendAccountNotification({
         recipientUid: "system_admin_securo",
         userId: "system_admin_securo",
-        recipientEmail: "admin@admin.com",
+        recipientEmail: "ctudbsecuro@gmail.com",
         type: "incident_report",
         title: `New Incident Report: ${title}`,
         message: `${resolvedName} (${studentId || role}) filed a ${severity} ${category} report${sendToGad ? " (sent to GAD)" : ""}.`,
@@ -1101,8 +1103,6 @@ export const getEmailByStudentId = async (studentId) => {
             }
         }
         return null;
-    } catch (error) {
-        console.warn("Error fetching email by student ID:", error);
     } catch (err) {
         try {
             const raw = localStorage.getItem('securo_user_directory');
@@ -1158,8 +1158,11 @@ export const submitUserIdVerification = async (uid, verification = {}) => {
     const roleNorm = String(verification.submittedRole || "student").toLowerCase();
     const nameParts = accountName.split(/\s+/).filter(Boolean);
     const payload = {
+        uid,
+        userId: uid,
         idCardImage: verification.idCardImage || "",
         idVerificationStatus: "pending_approval",
+        verified: false,
         idRejectionReason: "",
         idVerificationMeta: {
             matchScore: Number(verification.matchScore || 0),
@@ -1193,10 +1196,10 @@ export const submitUserIdVerification = async (uid, verification = {}) => {
     const idDesc = roleNorm === "guardian" || roleNorm === "parent"
         ? `Child ID #${payload.idVerificationMeta.submittedIdNumber || "N/A"}`
         : `ID #${payload.idVerificationMeta.submittedIdNumber || "N/A"}`;
-    sendAccountNotification({
+    await sendAccountNotification({
         recipientUid: "system_admin_securo",
         userId: "system_admin_securo",
-        recipientEmail: "admin@admin.com",
+        recipientEmail: "ctudbsecuro@gmail.com",
         type: "id_verification_request",
         title: `New ${roleLabel} Registration Pending Verification`,
         message: `${accountName || roleLabel} (${idDesc}) uploaded a CTU-DB ID for admin approval.`,
@@ -1229,17 +1232,56 @@ const dispatchVerificationDecisionEmail = async ({ email, name, role, decision, 
     }
     const isApproved = decision === "verified";
     const roleNorm = String(role || "student").toLowerCase();
-    const roleLabel = roleNorm === "guardian" || roleNorm === "parent" ? "Parent / Guardian" : roleNorm === "staff" ? "CTU-DB Staff" : "CTU-DB Student";
+    const roleLabel = roleNorm === "guardian" || roleNorm === "parent" ? "Guardian" : roleNorm === "staff" ? "Staff" : "Student";
     const displayName = name || roleLabel;
+    // (2026-07-13) Use formal CTU-DB Securo approved/declined templates; was generic text
     const subject = isApproved
-        ? "Securo Account Verified — Approved by Admin"
-        : "Securo Account Not Verified — Registration Declined";
-    const loginHint = (roleNorm === "guardian" || roleNorm === "parent")
-        ? `Email: ${cleanEmail}`
-        : `ID Number: ${studentId || "(your 7-digit ID)"}`;
+        ? "CTU-DB Securo: Your Account Has Been Approved"
+        : "CTU-DB Securo: Update Regarding Your Account Registration";
     const message = isApproved
-        ? `Hello ${displayName},\n\nYour Securo account has been VERIFIED and APPROVED by the Administrator.\n\nAccount Role: ${roleLabel}\nSign-In Credential: ${loginHint}\n\nYou can now log in to Securo using your credentials.`
-        : `Hello ${displayName},\n\nYour Securo account verification was DECLINED (Not Verified) by the Administrator.\nReason: ${reason || "Submitted details or university ID could not be verified."}\n\nPlease sign in and submit valid CTU-DB details/ID or contact the campus administrator.`;
+        ? `Dear ${displayName},\n\nGreetings from CTU-DB Securo!\n\nWe are pleased to inform you that your registration request (${roleLabel}) has been reviewed and approved by the administrator. Your credentials and submitted University ID have been verified.\n\nYou may now log in to your account using your registered credentials at securo.cebutech.digital.\n\nIf you encounter any issues accessing your account, please reply to this email or contact the CTU-DB Securo administration team.\n\nBest regards,\n\nCTU-DB Securo Administration\n\nCebu Technological University – Daanbantayan Campus\n\nctudbsecuro@gmail.com`
+        : `Dear ${displayName},\n\nGreetings from CTU-DB Securo.\n\nThank you for submitting your registration request. After careful review by the administrator, we regret to inform you that your account application has been declined and cannot be activated at this time.\n\nCommon reasons for declined applications include:\n\n- Incomplete, blurry, or unreadable University ID upload\n- Mismatched personal credentials (name, ID number, or role)\n- Unverified enrollment or affiliation with Cebu Technological University – Daanbantayan Campus${reason ? `\n\nReviewer Note: ${reason}` : ""}\n\nYou are welcome to register again with accurate details and a clear copy of your valid CTU-DB University ID. If you believe this was made in error, please reach out to us at ctudbsecuro@gmail.com.\n\nSincerely,\n\nCTU-DB Securo Administration\n\nCebu Technological University – Daanbantayan Campus\n\nctudbsecuro@gmail.com`;
+    const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=ctudbsecuro@gmail.com&to=${encodeURIComponent(cleanEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+
+    // (2026-07-13) Queue mail doc & support EmailJS/FormSubmit from ctudbsecuro@gmail.com; was FormSubmit only
+    addDoc(collection(db, "mail"), {
+        to: [cleanEmail],
+        from: "CTU-DB Securo Admin <ctudbsecuro@gmail.com>",
+        replyTo: "ctudbsecuro@gmail.com",
+        senderEmail: "ctudbsecuro@gmail.com",
+        message: {
+            subject,
+            text: message,
+            html: `<p>${message.replace(/\n/g, "<br>")}</p>`
+        },
+        createdAt: serverTimestamp()
+    }).catch(() => { });
+
+    try {
+        const ejsRaw = window.SECURO_EMAILJS_CONFIG || JSON.parse(localStorage.getItem("securo_emailjs_config") || "null");
+        if (ejsRaw?.serviceId && ejsRaw?.templateId && ejsRaw?.publicKey) {
+            const ejsRes = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    service_id: ejsRaw.serviceId,
+                    template_id: ejsRaw.templateId,
+                    user_id: ejsRaw.publicKey,
+                    template_params: {
+                        to_email: cleanEmail,
+                        to_name: displayName,
+                        from_email: "ctudbsecuro@gmail.com",
+                        reply_to: "ctudbsecuro@gmail.com",
+                        subject,
+                        message
+                    }
+                })
+            });
+            if (ejsRes.ok) {
+                return { sent: true, email: cleanEmail, provider: "emailjs", gmailComposeUrl };
+            }
+        }
+    } catch (_) { }
 
     try {
         const ctrl = new AbortController();
@@ -1247,16 +1289,23 @@ const dispatchVerificationDecisionEmail = async ({ email, name, role, decision, 
         const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(cleanEmail)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify({ _subject: subject, _captcha: "false", message }),
+            body: JSON.stringify({
+                _subject: subject,
+                _replyto: "ctudbsecuro@gmail.com",
+                _captcha: "false",
+                from_email: "ctudbsecuro@gmail.com",
+                sender: "CTU-DB Securo Admin <ctudbsecuro@gmail.com>",
+                message
+            }),
             signal: ctrl.signal
         });
         clearTimeout(timer);
         const json = await res.json().catch(() => null);
         const ok = Boolean(res?.ok && json?.success !== "false" && json?.success !== false);
-        return { sent: ok, email: cleanEmail, reason: ok ? "" : (json?.message || "email_delivery_pending") };
+        return { sent: ok, email: cleanEmail, provider: "formsubmit", gmailComposeUrl, reason: ok ? "" : (json?.message || "email_delivery_pending") };
     } catch (err) {
         console.warn("Approval email dispatch failed:", err);
-        return { sent: false, email: cleanEmail, reason: err?.message || "network_error" };
+        return { sent: false, email: cleanEmail, gmailComposeUrl, reason: err?.message || "network_error" };
     }
 };
 
@@ -1274,7 +1323,7 @@ export const reviewUserIdVerification = async (uid, decision, adminNote = "", us
         verified: isApproved,
         idRejectionReason: isApproved ? "" : String(adminNote || "CTU-DB ID details did not match your account.").trim(),
         idVerifiedAt: nowIso,
-        idVerifiedBy: auth.currentUser?.email || "admin@admin.com"
+        idVerifiedBy: auth.currentUser?.email || "ctudbsecuro@gmail.com"
     };
 
     // (2026-07-13) Merge live Firestore profile to catch personal email; was hint only
@@ -1284,7 +1333,19 @@ export const reviewUserIdVerification = async (uid, decision, adminNote = "", us
     const targetEmail = candidateEmails.find((em) => em && !String(em).trim().toLowerCase().endsWith("@securo.app")) || "";
 
     if (isApproved) {
-        await updateUserProfile(targetUid, payload);
+        // (2026-07-13) Require live Firestore approval write to succeed; was swallowing permission-denied
+        try {
+            await setDoc(doc(db, "users", targetUid), {
+                ...payload,
+                updatedAt: serverTimestamp()
+            }, { merge: true });
+            upsertLocalUser(targetUid, payload);
+            syncActiveProfileCache(targetUid, payload);
+        } catch (writeErr) {
+            throw new Error(isPermissionDeniedError(writeErr)
+                ? "Firestore denied approval update. Sign in as ctudbsecuro@gmail.com and deploy firestore.rules."
+                : (writeErr?.message || "Could not save verified status to Firestore."));
+        }
     }
 
     const emailResult = await dispatchVerificationDecisionEmail({
@@ -2300,7 +2361,7 @@ export const subscribeToMessagesByThread = (threadId, callback) => {
 
     const myUid = auth.currentUser?.uid || "";
     const myEmail = String(auth.currentUser?.email || "").toLowerCase();
-    const isAdminUser = myEmail === "admin@admin.com" || myEmail === "zearamil9@gmail.com" || myUid === "system_admin_securo";
+    const isAdminUser = myEmail === "ctudbsecuro@gmail.com" || myEmail === "admin@admin.com" || myUid === "system_admin_securo";
     const unsubs = [];
 
     if (isAdminUser || !myUid) {

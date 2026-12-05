@@ -230,8 +230,8 @@ export const getFriendlyAuthMessage = (error, mode = "login", roleLabel = "accou
                     const errStr = String(authErr?.code || authErr?.message || "").toLowerCase();
                     const numericCand = studentIdValidation.valid ? cleanIdentifier.replace(/\D/g, '') : null;
                     let adminSetPwd = await getAdminUserPassword(email);
-                    if (!adminSetPwd && email.toLowerCase() === 'admin@admin.com' && rawPwd === 'admin123') {
-                        adminSetPwd = 'admin123';
+                    if (!adminSetPwd && email.toLowerCase() === 'ctudbsecuro@gmail.com' && rawPwd === 'ctudbsecuro2026') {
+                        adminSetPwd = 'ctudbsecuro2026';
                     }
                     if (!adminSetPwd && numericCand) {
                         adminSetPwd = await getAdminUserPassword(roleIdToEmail(numericCand, roleOverride));
@@ -385,7 +385,7 @@ export const getFriendlyAuthMessage = (error, mode = "login", roleLabel = "accou
                 if (userId) {
                     const savedRole = String(localStorage.getItem('securo_user_role') || '').toLowerCase();
                     await updateUserPresence(userId, false).catch(() => {});
-                    if (savedRole === 'admin' || String(user?.email || '').toLowerCase() === 'admin@admin.com') {
+                    if (savedRole === 'admin' || ['ctudbsecuro@gmail.com', 'admin@admin.com'].includes(String(user?.email || '').toLowerCase())) {
                         await updateUserPresence('system_admin_securo', false).catch(() => {});
                     }
                 }

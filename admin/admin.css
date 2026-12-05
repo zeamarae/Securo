@@ -2468,7 +2468,30 @@ body {
 .adm-id-review-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+}
+/* (2026-07-13) Center & stretch ID review and editor buttons; was left/right aligned */
+.adm-id-review-actions button {
+    flex: 1 1 200px;
+    justify-content: center;
+}
+#approveUserIdBtn.is-matched {
+    background: linear-gradient(135deg, #059669, #047857);
+    box-shadow: 0 6px 18px rgba(5, 150, 105, 0.28);
+}
+#userEditorForm .editor-actions {
+    width: 100%;
+    justify-content: center;
+    gap: 10px;
+}
+#userEditorForm .editor-actions .inline-fields {
+    display: contents;
+}
+#userEditorForm .editor-actions button {
+    flex: 1 1 160px;
+    justify-content: center;
 }
 
 /* (2026-07-13) Style topbar notification bell, dropdown, & Pending section; was absent */
@@ -2849,19 +2872,75 @@ body {
     .adm-id-lightbox-body { grid-template-columns: 1fr; }
 }
 .adm-id-lightbox-img-wrap {
+    position: relative;
     background: #0f172a;
     border-radius: 12px;
     padding: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 240px;
+    min-height: 280px;
+    max-height: 440px;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
 }
 .adm-id-lightbox-img-wrap img {
     max-width: 100%;
-    max-height: 420px;
+    max-height: 410px;
     object-fit: contain;
     border-radius: 8px;
+    transform-origin: center center;
+    transition: transform 0.08s ease-out;
+    cursor: zoom-in;
+}
+.adm-id-lightbox-img-wrap.is-zoomed img {
+    cursor: grab;
+}
+.adm-id-lightbox-img-wrap.is-dragging img {
+    cursor: grabbing;
+    transition: none;
+}
+/* (2026-07-13) Floating zoom toolbar inside ID inspection stage; was absent */
+.adm-id-zoom-toolbar {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+}
+.adm-id-zoom-toolbar button {
+    border: none;
+    background: transparent;
+    color: #f8fafc;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.adm-id-zoom-toolbar button:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+.adm-id-zoom-toolbar .material-symbols-outlined {
+    font-size: 18px;
+}
+.adm-id-zoom-level {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    min-width: 42px;
+    text-align: center;
 }
 .adm-id-lightbox-meta {
     display: flex;

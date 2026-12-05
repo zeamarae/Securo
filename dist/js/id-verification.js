@@ -59,7 +59,7 @@ const loadImageElement = (source) => new Promise((resolve, reject) => {
 /**
  * Compress an ID card photo into a crisp JPEG data URL for OCR and Firestore preview.
  */
-export const compressIdCardImage = async (source, maxWidth = 1100, quality = 0.85) => {
+export const compressIdCardImage = async (source, maxWidth = 960, quality = 0.8) => {
     const img = await loadImageElement(source);
     const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
     const width = Math.max(1, Math.round(img.width * scale));
@@ -71,7 +71,11 @@ export const compressIdCardImage = async (source, maxWidth = 1100, quality = 0.8
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(img, 0, 0, width, height);
-    return canvas.toDataURL('image/jpeg', quality);
+    // (2026-07-13) Keep compressed ID image under 420KB for Firestore 1MB limit; was unbounded
+    let out = canvas.toDataURL('image/jpeg', quality);
+    if (out.length > 420000) out = canvas.toDataURL('image/jpeg', 0.6);
+    if (out.length > 420000) out = canvas.toDataURL('image/jpeg', 0.42);
+    return out;
 };
 
 /**
@@ -321,8 +325,9 @@ export const runCtuIdVerification = async ({ fileOrDataUrl, idNumber, fullName, 
 /**
  * Return true only once an Admin has approved the user's CTU-DB ID.
  */
+// (2026-07-13) Accept verified status or verified boolean consistently; was status string only
 export const isAccountAdminApproved = (profile) => {
-    return String(profile?.idVerificationStatus || '').toLowerCase() === 'verified';
+    return String(profile?.idVerificationStatus || '').toLowerCase() === 'verified' || profile?.verified === true;
 };
 
 /**

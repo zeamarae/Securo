@@ -11,10 +11,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
     
-    // (2026-07-13) Support admin emails in rules; was admin@admin.com only
+    // (2026-07-13) Support ctudbsecuro@gmail.com admin email in rules; was legacy only
     function isAdmin() {
       return isSignedIn() && (
-        request.auth.token.email in ['admin@admin.com', 'zearamil9@gmail.com'] ||
+        request.auth.token.email in ['ctudbsecuro@gmail.com', 'admin@admin.com'] ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
     }

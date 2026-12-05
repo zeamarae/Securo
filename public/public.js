@@ -558,8 +558,8 @@ const PAGE_CONTROLLERS = {
         const onboardingForm = document.getElementById('onboardingForm');
         const onboardingFirstName = document.getElementById('onboardingFirstName');
         const onboardingLastName = document.getElementById('onboardingLastName');
-        const onboardingYear = document.getElementById('onboardingYear');
-        const onboardingSection = document.getElementById('onboardingSection');
+        const onboardingProgram = document.getElementById('onboardingProgram');
+        const onboardingSex = document.getElementById('onboardingSex');
         const onboardingAvatarInitials = document.getElementById('onboardingAvatarInitials');
         const onboardingAvatarImg = document.getElementById('onboardingAvatarImg');
         const onboardingTakeCamBtn = document.getElementById('onboardingTakeCamBtn');
@@ -575,39 +575,10 @@ const PAGE_CONTROLLERS = {
         const onboardingErrorMsg = document.getElementById('onboardingErrorMsg');
         const onboardingSubmitBtn = document.getElementById('onboardingSubmitBtn');
 
-        // (2026-07-13) OTP-like jump to section & backspace to year; prev: no navigation
-        if (onboardingYear) {
-            onboardingYear.addEventListener('focus', () => onboardingYear.select());
-            onboardingYear.addEventListener('keydown', (e) => {
-                if (/^[1-5]$/.test(e.key)) {
-                    onboardingYear.value = e.key;
-                    e.preventDefault();
-                    if (onboardingSection) {
-                        onboardingSection.focus();
-                        onboardingSection.select();
-                    }
-                }
-            });
-            onboardingYear.addEventListener('input', () => {
-                onboardingYear.value = onboardingYear.value.replace(/[^1-5]/g, '').slice(0, 1);
-                if (onboardingYear.value && onboardingSection) {
-                    onboardingSection.focus();
-                    onboardingSection.select();
-                }
-            });
-        }
-
-        if (onboardingSection) {
-            onboardingSection.addEventListener('input', () => {
-                onboardingSection.value = onboardingSection.value.replace(/[^a-zA-Z]/g, '').slice(0, 4).toUpperCase();
-            });
-            onboardingSection.addEventListener('keydown', (e) => {
-                if (e.key === 'Backspace' && (!onboardingSection.value || (onboardingSection.selectionStart === 0 && onboardingSection.selectionEnd === 0))) {
-                    if (onboardingYear) {
-                        onboardingYear.focus();
-                        onboardingYear.select();
-                    }
-                }
+        // (2026-07-13) Program & Sex inputs replace year/section jump handlers; was year/section
+        if (onboardingProgram) {
+            onboardingProgram.addEventListener('input', () => {
+                onboardingProgram.value = onboardingProgram.value.slice(0, 60);
             });
         }
 
@@ -1256,17 +1227,17 @@ const PAGE_CONTROLLERS = {
             showToast("Photo captured", "Profile picture updated from camera.", "success");
         });
 
-        // (2026-07-13) Show Department & hide Section for staff onboarding; was hidden
+        // (2026-07-13) Toggle Program/Sex for students & Department for staff; was Year & Section
         function openOnboardingModal(userContext) {
             onboardingUserContext = userContext;
             onboardingErrorMsg.textContent = '';
             const isStaff = (userContext?.role || preferredRole) === 'staff';
-            const yearSecGroup = document.getElementById('onboardingYearSectionGroup');
+            const programSexGroup = document.getElementById('onboardingProgramSexGroup');
             const deptGroup = document.getElementById('onboardingDepartmentGroup');
-            if (yearSecGroup) yearSecGroup.style.display = isStaff ? 'none' : 'block';
+            if (programSexGroup) programSexGroup.style.display = isStaff ? 'none' : 'block';
             if (deptGroup) deptGroup.style.display = isStaff ? 'block' : 'none';
-            if (onboardingYear) onboardingYear.required = !isStaff;
-            if (onboardingSection) onboardingSection.required = !isStaff;
+            if (onboardingProgram) onboardingProgram.required = !isStaff;
+            if (onboardingSex) onboardingSex.required = !isStaff;
             const subtitleEl = document.querySelector('#onboardingModal .onboarding-subtitle');
             if (subtitleEl) {
                 subtitleEl.textContent = isStaff
@@ -1294,22 +1265,24 @@ const PAGE_CONTROLLERS = {
                 return;
             }
 
-            // (2026-07-13) Save staff department with empty section; was section Staff
+            // (2026-07-13) Validate & save student Program and Sex; was Year & Section
             const isStaff = (onboardingUserContext?.role || preferredRole) === 'staff';
             const department = isStaff ? (document.getElementById('onboardingDepartment')?.value?.trim() || '') : '';
+            let program = '';
+            let sex = '';
             let section = '';
             if (!isStaff) {
-                const year = onboardingYear.value.trim();
-                const sectionLetter = onboardingSection.value.trim().toUpperCase();
-                if (!/^[1-5]$/.test(year)) {
-                    onboardingErrorMsg.textContent = "Year level must be a number from 1 to 5.";
+                program = (onboardingProgram?.value || '').trim();
+                sex = (onboardingSex?.value || '').trim();
+                if (!program) {
+                    onboardingErrorMsg.textContent = "Please select your degree program.";
                     return;
                 }
-                if (sectionLetter.length < 1 || sectionLetter.length > 4) {
-                    onboardingErrorMsg.textContent = "Section must be 1–4 letters (e.g. A, BSIT).";
+                if (!sex) {
+                    onboardingErrorMsg.textContent = "Please select your sex.";
                     return;
                 }
-                section = `${year}-${sectionLetter}`;
+                section = program;
             }
 
             const fullName = `${firstName} ${lastName}`;
@@ -1331,6 +1304,8 @@ const PAGE_CONTROLLERS = {
                     lastName,
                     name: fullName,
                     initials,
+                    program,
+                    sex,
                     section,
                     department,
                     photoURL: onboardingPhotoData || '',
@@ -1600,6 +1575,7 @@ const PAGE_CONTROLLERS = {
                     return;
                 }
                 if (isAccountAdminApproved(prof)) {
+                    sessionStorage.removeItem('securo_require_id_verify');
                     completePortalEntryRedirect(roleGuess);
                     return;
                 }
@@ -1675,6 +1651,10 @@ const PAGE_CONTROLLERS = {
                     const activeRole = isStaffLogin ? 'staff' : (profile?.role || preferredRole);
                     const recoveryEmail = (profile?.email && !profile.email.endsWith('@securo.app')) ? profile.email : (profile?.recoveryEmail || '');
 
+                    // (2026-07-13) Clear pending verify flag once approved; was re-triggering gate
+                    if (isAccountAdminApproved(profile)) {
+                        sessionStorage.removeItem('securo_require_id_verify');
+                    }
                     // Require Admin approval of CTU-DB ID before granting dashboard access
                     if ((activeRole === 'student' || activeRole === 'staff') && !isAccountAdminApproved(profile)) {
                         const st = String(profile?.idVerificationStatus || '').toLowerCase();
@@ -1701,7 +1681,7 @@ const PAGE_CONTROLLERS = {
                     }
 
                     const hasValidName = Boolean(profile?.name && profile.name !== 'Student' && profile.name !== 'Staff Member');
-                    const hasRequiredProfile = isStaffLogin ? hasValidName : (hasValidName && Boolean(profile?.section));
+                    const hasRequiredProfile = isStaffLogin ? hasValidName : (hasValidName && Boolean(profile?.program || profile?.section) && Boolean(profile?.sex));
                     if (profile && profile.onboardingCompleted === false && !hasRequiredProfile) {
                         sessionStorage.removeItem('securo_login_in_progress');
                         setButtonBusy(submitBtn, false);
@@ -1783,36 +1763,38 @@ const PAGE_CONTROLLERS = {
                     }
 
                     const finalAuthEmail = user?.email || authEmail;
-                    try {
-                        await saveUserProfile(user.uid, {
-                            studentId,
-                            name: fullName,
-                            firstName,
-                            lastName,
-                            initials,
-                            email: studentEmail || "",
-                            recoveryEmail: studentEmail || "",
-                            authEmail: finalAuthEmail,
-                            role: activeRole,
-                            onboardingCompleted: false,
-                            createdAt: new Date().toISOString()
-                        });
-                        await submitUserIdVerification(user.uid, {
-                            idCardImage: idScanResult.compressedImage,
-                            ocrMatched: Boolean(idScanResult.passed),
-                            matchScore: idScanResult.matchScore,
-                            checks: idScanResult.checks,
-                            detectedIds: idScanResult.detectedIds,
-                            ocrSnippet: idScanResult.ocrSnippet,
-                            ocrAvailable: idScanResult.ocrAvailable,
-                            submittedIdNumber: studentId,
-                            submittedName: fullName,
-                            accountName: fullName,
-                            submittedRole: activeRole
-                        });
-                    } catch (profileErr) {
-                        console.warn('Registration profile write issue:', profileErr);
-                    }
+                    // (2026-07-13) Persist complete pending profile & ID atomically; was swallowing errors
+                    await saveUserProfile(user.uid, {
+                        uid: user.uid,
+                        userId: user.uid,
+                        studentId,
+                        name: fullName,
+                        firstName,
+                        lastName,
+                        initials,
+                        email: studentEmail || "",
+                        personalEmail: studentEmail || "",
+                        recoveryEmail: studentEmail || "",
+                        authEmail: finalAuthEmail,
+                        role: activeRole,
+                        idVerificationStatus: 'pending_approval',
+                        verified: false,
+                        onboardingCompleted: false,
+                        createdAt: new Date().toISOString()
+                    });
+                    await submitUserIdVerification(user.uid, {
+                        idCardImage: idScanResult.compressedImage,
+                        ocrMatched: Boolean(idScanResult.passed),
+                        matchScore: idScanResult.matchScore,
+                        checks: idScanResult.checks,
+                        detectedIds: idScanResult.detectedIds,
+                        ocrSnippet: idScanResult.ocrSnippet,
+                        ocrAvailable: idScanResult.ocrAvailable,
+                        submittedIdNumber: studentId,
+                        submittedName: fullName,
+                        accountName: fullName,
+                        submittedRole: activeRole
+                    });
                     try {
                         await saveAdminUserPassword(user.uid, finalAuthEmail, password);
                     } catch (profileErr) {

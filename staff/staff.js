@@ -5485,40 +5485,19 @@ if (sosButton && sosRing) {
     sosButton.addEventListener("pointerdown", () => {
         startSosHold();
     });
-
     ["pointerup", "pointerleave", "pointercancel"].forEach((eventName) => {
         sosButton.addEventListener(eventName, () => {
             stopSosHold();
         });
     });
-
-    /* By calling preventDefault on contextmenu, we ensure that the native long press menu doesn't cancel the pointer events, allowing the SOS long press to work continuously */
     sosButton.addEventListener("contextmenu", (e) => {
         e.preventDefault();
-    });
-    sosButton.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-    });
-    sosButton.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-    });
-
-    sosButton.addEventListener("click", () => {
-        if (appState.sosTriggered) {
-            setSosIdleState();
-        }
     });
     sosButton.addEventListener("click", () => {
         if (appState.sosTriggered) {
             setSosIdleState();
         }
     });
-}
-sosButton.addEventListener("click", () => {
-    if (appState.sosTriggered) {
-        setSosIdleState();
-    }
-});
 }
 
 // (2026-07-13) Wire Incident Report form, photo evidence & report history; replaced SOS hold
