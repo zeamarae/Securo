@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./admin-B10EBqW_.js","./install-sw-iof8POlb.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./admin-lCZGQxvs.js","./install-sw-iof8POlb.js","./preload-helper-DTATth7K.js"])))=>i.map(i=>d[i]);
 import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";r();var o=e(),s=`<!-- (2026-07-13) Consolidated admin login, dashboard & analytics views; was 3 files -->\r
 <section id="adminLoginSection" class="admin-view-section is-hidden">\r
     <div class="login-container">\r
@@ -896,14 +896,14 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";r
                         <div class="panel-card">\r
                             <div class="card-head adm-u79">\r
                                 <div>\r
-                                    <div class="capsule adm-u80">DIGITAL VAULT REPOSITORY</div>\r
-                                    <h2 class="adm-u81">Student Uploaded Evidence &amp; Media</h2>\r
-                                    <p class="adm-u82">All photos, images, and evidence media stored in the digital\r
-                                        vault by students</p>\r
+                                    <!-- (2026-07-13) Switch Admin Vault to Incident Reports; was SOS media -->\r
+                                    <div class="capsule adm-u80">INCIDENT REPORTS VAULT</div>\r
+                                    <h2 class="adm-u81">Incident Reports &amp; Evidence Compilation</h2>\r
+                                    <p class="adm-u82">All submitted incident reports, investigation status, locations, and attached evidence</p>\r
                                 </div>\r
                                 <div class="adm-u83">\r
                                     <button class="ghost-btn adm-u77" id="btnRefreshVault" type="button"\r
-                                        title="Synchronize digital vault evidence">\r
+                                        title="Synchronize incident reports vault">\r
                                         <span class="material-symbols-outlined">sync</span>\r
                                         <span>Sync Vault</span>\r
                                     </button>\r
@@ -915,26 +915,26 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";r
                                 <div class="adm-u85">\r
                                     <span class="material-symbols-outlined adm-u86">search</span>\r
                                     <input type="text" id="vaultSearchInput" class="glass-input adm-u87"\r
-                                        placeholder="Search by student name, ID, or location...">\r
+                                        placeholder="Search by reporter name, ID, title, or location...">\r
                                 </div>\r
                                 <div class="adm-u88">\r
                                     <button class="filter-chip vault-filter-chip active" data-vault-filter="all"\r
-                                        type="button">All Media</button>\r
+                                        type="button">All Reports</button>\r
                                     <button class="filter-chip vault-filter-chip" data-vault-filter="image"\r
-                                        type="button">Images</button>\r
-                                    <button class="filter-chip vault-filter-chip" data-vault-filter="video"\r
-                                        type="button">Videos</button>\r
+                                        type="button">With Photo</button>\r
+                                    <button class="filter-chip vault-filter-chip" data-vault-filter="gad"\r
+                                        type="button">Sent to GAD</button>\r
                                 </div>\r
                                 <div class="adm-u89">\r
-                                    Showing <strong id="vaultCountLabel" class="adm-u90">0</strong> items\r
+                                    Showing <strong id="vaultCountLabel" class="adm-u90">0</strong> reports\r
                                 </div>\r
                             </div>\r
 \r
                             <!-- Vault Evidence Grid -->\r
                             <div class="vault-evidence-grid" id="adminVaultGrid">\r
                                 <div class="messages-empty adm-u91">\r
-                                    <span class="material-symbols-outlined adm-u92">photo_library</span>\r
-                                    <p class="adm-u93">No student vault media uploaded yet.</p>\r
+                                    <span class="material-symbols-outlined adm-u92">assignment</span>\r
+                                    <p class="adm-u93">No incident reports submitted yet.</p>\r
                                 </div>\r
                             </div>\r
                         </div>\r
@@ -1700,4 +1700,4 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";r
             </div>\r
         </div>\r
     </div>\r
-</div>`,c=t(),l=()=>a(()=>import(`./admin-B10EBqW_.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));
+</div>`,c=t(),l=()=>a(()=>import(`./admin-lCZGQxvs.js`),__vite__mapDeps([0,1,2]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));

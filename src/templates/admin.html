@@ -895,14 +895,14 @@
                         <div class="panel-card">
                             <div class="card-head adm-u79">
                                 <div>
-                                    <div class="capsule adm-u80">DIGITAL VAULT REPOSITORY</div>
-                                    <h2 class="adm-u81">Student Uploaded Evidence &amp; Media</h2>
-                                    <p class="adm-u82">All photos, images, and evidence media stored in the digital
-                                        vault by students</p>
+                                    <!-- (2026-07-13) Switch Admin Vault to Incident Reports; was SOS media -->
+                                    <div class="capsule adm-u80">INCIDENT REPORTS VAULT</div>
+                                    <h2 class="adm-u81">Incident Reports &amp; Evidence Compilation</h2>
+                                    <p class="adm-u82">All submitted incident reports, investigation status, locations, and attached evidence</p>
                                 </div>
                                 <div class="adm-u83">
                                     <button class="ghost-btn adm-u77" id="btnRefreshVault" type="button"
-                                        title="Synchronize digital vault evidence">
+                                        title="Synchronize incident reports vault">
                                         <span class="material-symbols-outlined">sync</span>
                                         <span>Sync Vault</span>
                                     </button>
@@ -914,26 +914,26 @@
                                 <div class="adm-u85">
                                     <span class="material-symbols-outlined adm-u86">search</span>
                                     <input type="text" id="vaultSearchInput" class="glass-input adm-u87"
-                                        placeholder="Search by student name, ID, or location...">
+                                        placeholder="Search by reporter name, ID, title, or location...">
                                 </div>
                                 <div class="adm-u88">
                                     <button class="filter-chip vault-filter-chip active" data-vault-filter="all"
-                                        type="button">All Media</button>
+                                        type="button">All Reports</button>
                                     <button class="filter-chip vault-filter-chip" data-vault-filter="image"
-                                        type="button">Images</button>
-                                    <button class="filter-chip vault-filter-chip" data-vault-filter="video"
-                                        type="button">Videos</button>
+                                        type="button">With Photo</button>
+                                    <button class="filter-chip vault-filter-chip" data-vault-filter="gad"
+                                        type="button">Sent to GAD</button>
                                 </div>
                                 <div class="adm-u89">
-                                    Showing <strong id="vaultCountLabel" class="adm-u90">0</strong> items
+                                    Showing <strong id="vaultCountLabel" class="adm-u90">0</strong> reports
                                 </div>
                             </div>
 
                             <!-- Vault Evidence Grid -->
                             <div class="vault-evidence-grid" id="adminVaultGrid">
                                 <div class="messages-empty adm-u91">
-                                    <span class="material-symbols-outlined adm-u92">photo_library</span>
-                                    <p class="adm-u93">No student vault media uploaded yet.</p>
+                                    <span class="material-symbols-outlined adm-u92">assignment</span>
+                                    <p class="adm-u93">No incident reports submitted yet.</p>
                                 </div>
                             </div>
                         </div>

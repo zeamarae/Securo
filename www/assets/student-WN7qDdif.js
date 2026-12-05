@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./student-ChYBY-Lz.js","./install-sw-iof8POlb.js","./preload-helper-DTATth7K.js","./emergency-contacts-vO2ACJUb.js","./gad-messenger-ui-BB6RNB1J.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./student-CfGXW19w.js","./install-sw-iof8POlb.js","./preload-helper-DTATth7K.js","./emergency-contacts-vO2ACJUb.js","./gad-messenger-ui-BB6RNB1J.js"])))=>i.map(i=>d[i]);
 import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/* empty css                  */r();var o=e(),s=`<!-- (2026-07-13) Dramatic intro preloader with logo; was immediate page view -->\r
     <div id="securo-preloader-overlay">\r
         <div class="securo-preloader-bg"></div>\r
@@ -196,11 +196,11 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
                                     <span class="material-symbols-outlined stu-u15">shield_lock</span>\r
                                 </div>\r
                                 <div class="stu-u16">\r
+                                    <!-- (2026-07-13) Compile incident reports in Evidence Vault; was SOS media -->\r
                                     <h1 class="page-title stu-u17">\r
-                                        Digital Vault</h1>\r
+                                        Evidence Vault</h1>\r
                                     <p class="page-copy stu-u18">\r
-                                        Captured media is encrypted and securely timestamped on the verification-ready\r
-                                        ledger.</p>\r
+                                        Compilation of all incident reports you have submitted, including status, location, and attached evidence.</p>\r
                                 </div>\r
                             </div>\r
 \r
@@ -210,14 +210,14 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
                                     <div class="stu-u21">\r
                                         <div>\r
                                             <div class="mini-label stu-u22">\r
-                                                Total Secured Evidence</div>\r
+                                                Total Incident Reports</div>\r
                                             <div class="section-title stu-u23" id="vaultTotalEvidence">\r
-                                                0 Files</div>\r
+                                                0 Reports</div>\r
                                         </div>\r
                                         <div class="stu-u24">\r
                                             <div class="stu-u25">\r
-                                                <span class="material-symbols-outlined stu-u26">lock</span>\r
-                                                <span>AES-256 Active</span>\r
+                                                <span class="material-symbols-outlined stu-u26">verified_user</span>\r
+                                                <span>Verified Archive</span>\r
                                             </div>\r
                                         </div>\r
                                     </div>\r
@@ -252,17 +252,15 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
                                     </div>\r
                                 </div>\r
 \r
-                                <!-- Media Grid -->\r
-                                <div class="vault-grid" id="vaultGrid">\r
+                                <!-- Incident Reports Compilation Grid -->\r
+                                <div class="vault-grid vault-reports-mode" id="vaultGrid">\r
                                     <div class="vault-empty stu-u33">\r
                                         <div class="icon-badge stu-u34">\r
-                                            <span class="material-symbols-outlined stu-u35">photo_library</span>\r
+                                            <span class="material-symbols-outlined stu-u35">assignment</span>\r
                                         </div>\r
-                                        <strong class="stu-u36">No\r
-                                            Media Stored Yet</strong>\r
+                                        <strong class="stu-u36">No Incident Reports Stored Yet</strong>\r
                                         <p class="stu-u37">\r
-                                            Photos and video recordings captured during emergency SOS will automatically\r
-                                            appear here securely.</p>\r
+                                            All incident reports and attached evidence you submit will be compiled here securely.</p>\r
                                     </div>\r
                                 </div>\r
                             </div>\r
@@ -1248,4 +1246,4 @@ import{a as e,i as t,n,o as r,r as i,t as a}from"./preload-helper-DTATth7K.js";/
             </div>\r
         </div>\r
     </div>\r
-`,c=t(),l=()=>a(()=>import(`./student-ChYBY-Lz.js`),__vite__mapDeps([0,1,2,3,4]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));
+`,c=t(),l=()=>a(()=>import(`./student-CfGXW19w.js`),__vite__mapDeps([0,1,2,3,4]),import.meta.url);function u(){return(0,c.jsx)(n,{templateHtml:s,loadController:l})}var d=document.getElementById(`root`);d&&(0,o.createRoot)(d).render((0,c.jsx)(i,{children:(0,c.jsx)(u,{})}));

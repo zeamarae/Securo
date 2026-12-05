@@ -1545,83 +1545,59 @@ function getPlayableVideoUrl(src) {
     }
 }
 
+// (2026-07-13) Render Evidence Vault as incident reports compilation; was SOS media
 function renderVaultItems(items) {
     if (!vaultGrid || !vaultTotalEvidence) return;
-    vaultTotalEvidence.textContent = `${items.length} File${items.length === 1 ? "" : "s"}`;
+    const reports = Array.isArray(items) ? items : [];
+    vaultTotalEvidence.textContent = `${reports.length} Report${reports.length === 1 ? "" : "s"}`;
+    vaultGrid.classList.add("vault-reports-mode");
+    exitVaultSelectionMode();
 
-    if (!items.length) {
-        exitVaultSelectionMode();
-        vaultGrid.innerHTML = '<div class="vault-empty">No media posted yet.</div>';
+    if (!reports.length) {
+        vaultGrid.innerHTML = '<div class="vault-empty">No incident reports stored yet.</div>';
         return;
     }
 
-    syncVaultSelectionState(items);
-
-    vaultGrid.innerHTML = items.map((item, index) => {
-        // (2026-07-13) Handle cached Firestore {seconds} timestamps; was Invalid Date
-        const rawCreated = item.createdAt?.toDate?.()
-            || (typeof item.createdAt?.seconds === "number" ? new Date(item.createdAt.seconds * 1000) : new Date(item.createdAt || Date.now()));
-        const createdAt = Number.isNaN(rawCreated.getTime()) ? new Date() : rawCreated;
-        const kind = item.kind === "image" ? "image-hand" : item.kind === "video" ? "video" : item.kind === "audio" ? "audio" : "file";
-        const icon = item.kind === "image" ? "image" : item.kind === "video" ? "videocam" : item.kind === "audio" ? "mic" : "description";
-        const selectionKey = getVaultSelectionKey(item);
-        const isSelected = selectedVaultKeys.has(selectionKey);
-        const isVideo = item.kind === "video";
-        const playableUrl = isVideo ? getPlayableVideoUrl(item.src) : "";
-        // (2026-07-13) Vault video thumbnail with play badge; prev: raw video tag
-        const preview = item.kind === "image"
-            ? `<img class="vault-preview" src="${item.src}" alt="${item.label || "Vault image"}">`
-            : item.kind === "video"
-                ? (item.thumbnail
-                    ? `<img class="vault-preview" src="${item.thumbnail}" alt="Video thumbnail">
-                               <div class="vault-video-badge"><span class="material-symbols-outlined">play_arrow</span></div>`
-                    : `<div class="vault-video-box" style="background:linear-gradient(135deg, #181528, #2a1f47);">
-                                   <video class="vault-preview" src="${playableUrl}" muted playsinline webkit-playsinline preload="metadata" style="object-fit:cover; pointer-events:none;"></video>
-                                   <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0.1), rgba(0,0,0,0.4));"></div>
-                                   <div class="vault-video-badge"><span class="material-symbols-outlined">play_arrow</span></div>
-                               </div>`)
-                : "";
-        const centerIcon = item.kind === "audio"
-            ? '<div style="display:flex;justify-content:center;padding-bottom:16px;"><span class="material-symbols-outlined" style="font-size:46px;">graphic_eq</span></div>'
-            : item.kind === "file"
-                ? '<div style="display:flex;justify-content:center;padding-bottom:18px;"><span class="material-symbols-outlined" style="font-size:42px;">description</span></div>'
-                : "";
-
-        const landmark = getNearestLandmark(item.location?.lat || item.location?.latitude, item.location?.lng || item.location?.longitude);
-
-        let coords = "Location unavailable";
-        if (item.location) {
-            const lat = item.location.lat || item.location.latitude;
-            const lng = item.location.lng || item.location.longitude;
-            if (typeof lat === 'number' && typeof lng === 'number') {
-                coords = `Lat ${lat.toFixed(5)}, Lng ${lng.toFixed(5)}`;
-            } else if (item.location.address) {
-                coords = item.location.address;
-            }
-        }
-
+    vaultGrid.innerHTML = reports.map((r, index) => {
+        const rawCreated = r.submittedAtIso || r.incidentDateTime || r.timestamp?.toDate?.() || (typeof r.timestamp?.seconds === "number" ? new Date(r.timestamp.seconds * 1000) : Date.now());
+        const createdAt = new Date(rawCreated);
+        const whenStr = Number.isNaN(createdAt.getTime()) ? "Recently" : `${formatDateShort(createdAt)} ${formatTime12(createdAt)}`;
+        const st = String(r.status || "active").toLowerCase();
+        const stLabel = st === "resolved" ? "Resolved" : (st === "acknowledged" ? "Investigating" : "Submitted");
+        const stClass = st === "resolved" ? "is-resolved" : (st === "acknowledged" ? "is-investigating" : "is-submitted");
+        const sev = String(r.severity || "Medium");
+        const sevClass = `sev-${sev.toLowerCase().replace(/[^a-z]/g, "") || "medium"}`;
+        const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         return `
-                    <article class="vault-tile ${kind} ${appState.vaultSelectionMode ? "selection-mode" : ""} ${isSelected ? "selected" : ""}" data-vault-index="${index}" data-vault-key="${selectionKey}">
-                        <button class="tile-delete" 
-                                data-delete-post="${item.postId}" 
-                                data-delete-index="${item.attachmentIndex}" 
-                                data-delete-total="${item.totalInPost}"
-                                aria-label="Delete media">
-                            <span class="material-symbols-outlined">delete</span>
+            <article class="vault-report-card" data-vault-report-index="${index}">
+                <div class="vault-report-top">
+                    <div class="vault-report-title-wrap">
+                        <h3 class="vault-report-title">${esc(r.reportTitle || "Incident Report")}</h3>
+                        <span class="vault-report-time">${esc(whenStr)}</span>
+                    </div>
+                    <span class="vault-report-status ${stClass}">${esc(stLabel)}</span>
+                </div>
+                <div class="vault-report-badges">
+                    <span class="vault-report-pill">${esc(r.category || "Safety Concern")}</span>
+                    <span class="vault-report-pill ${sevClass}">${esc(sev)}</span>
+                    ${r.sendToGad ? '<span class="vault-report-pill is-gad">Sent to GAD</span>' : ""}
+                    ${r.isAnonymous ? '<span class="vault-report-pill">Anonymous</span>' : ""}
+                </div>
+                ${r.incidentLocationText ? `<div class="vault-report-meta"><strong>Location:</strong> ${esc(r.incidentLocationText)}</div>` : ""}
+                ${r.involvedParties ? `<div class="vault-report-meta"><strong>Involved:</strong> ${esc(r.involvedParties)}</div>` : ""}
+                <p class="vault-report-desc">${esc(r.description || "No description provided.")}</p>
+                ${r.lastPhoto ? `
+                    <div class="vault-report-evidence">
+                        <img class="vault-report-thumb" src="${esc(r.lastPhoto)}" alt="Incident evidence" data-vault-report-photo="${index}">
+                        <button type="button" class="vault-report-photo-btn" data-vault-report-photo="${index}">
+                            <span class="material-symbols-outlined">zoom_in</span>
+                            <span>View Photo Evidence</span>
                         </button>
-                        <button class="tile-download" onclick="event.stopPropagation(); downloadMedia('${item.src}', 'securo_${item.kind}_${createdAt.getTime()}')">
-                            <span class="material-symbols-outlined">download</span>
-                        </button>
-                        ${preview}
-                        <div class="vault-select-indicator"><span class="material-symbols-outlined" style="font-size:16px;">check</span></div>
-                        <div class="tile-corner"><span class="material-symbols-outlined">${icon}</span></div>
-                        ${centerIcon}
-                        <div class="tile-meta" style="position: relative; z-index: 1; opacity: 0.8; font-size: 0.6rem;">${formatDateShort(createdAt)} ${formatTime12(createdAt)}</div>
-                    </article>
-                `;
+                    </div>
+                ` : ""}
+            </article>
+        `;
     }).join("");
-
-    updateVaultSelectionToolbar();
 }
 
 function getVaultSelectionKey(item) {
@@ -1746,46 +1722,30 @@ function loadVaultFromCache(uid) {
     return false;
 }
 
+// (2026-07-13) Load sent incident reports into Evidence Vault; was SOS emergency_posts
 async function loadVaultItems() {
     const uid = appState.user.uid || localStorage.getItem('securo_session_token');
     if (!uid) {
-        loadVaultFromCache();
+        currentVaultItems = [];
+        renderVaultItems([]);
         return;
     }
-    if (!currentVaultItems || !currentVaultItems.length) {
-        loadVaultFromCache(uid);
-    }
     try {
-        const posts = await getUserEmergencyPosts(uid);
-        // (2026-07-13) Backfill guardianVisible=true on legacy posts; was undefined
-        posts.forEach((post) => {
-            if (post?.id && !String(post.id).startsWith('local_') && post.guardianVisible === undefined) {
-                toggleEmergencyPostGuardianAccess(post.id, true).catch(() => { });
-            }
-        });
-        const rawItems = posts.flatMap((post) => (post.attachments || []).map((attachment, index) => ({
-            ...attachment,
-            createdAt: post.createdAt,
-            postId: post.id,
-            userId: post.userId || uid,
-            studentId: post.studentId || appState.user.studentId || "",
-            userName: post.userName || appState.user.name || "",
-            attachmentIndex: index,
-            totalInPost: (post.attachments || []).length,
-            location: post.location,
-            gadVisible: post.gadVisible !== false,
-            guardianVisible: post.guardianVisible !== false
-        })));
-        currentVaultItems = deduplicateVaultItems(rawItems);
-        saveVaultCache(currentVaultItems);
+        const logs = await getUserSOSLogs(uid).catch(() => []);
+        const reports = (logs || [])
+            .filter((l) => l.emergencyType === "incident_report" || l.reportTitle || l.description)
+            .sort((a, b) => {
+                const ta = new Date(a.submittedAtIso || a.incidentDateTime || a.timestamp?.toDate?.() || 0).getTime();
+                const tb = new Date(b.submittedAtIso || b.incidentDateTime || b.timestamp?.toDate?.() || 0).getTime();
+                return tb - ta;
+            });
+        currentVaultItems = reports;
         renderVaultItems(currentVaultItems);
     } catch (err) {
-        console.warn("Vault load from network failed:", err);
-        if (!currentVaultItems.length) loadVaultFromCache(uid);
+        console.warn("Vault incident reports load failed:", err);
+        renderVaultItems(currentVaultItems || []);
     }
 }
-
-loadVaultFromCache();
 
 // (2026-07-13) Parallel bulk vault deletion; was slow sequential loop
 async function deleteSelectedVaultItems(itemsToDelete) {
@@ -1832,7 +1792,23 @@ if (vaultGrid) {
         }
 
         if (appState.vaultSelectionMode) {
-            const tile = e.target.closest(".vault-tile");
+            const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
+        if (reportPhotoTrigger) {
+            const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
+            const r = currentVaultItems[idx];
+            if (r?.lastPhoto) {
+                openVaultItemDetails({
+                    kind: "image",
+                    src: r.lastPhoto,
+                    label: r.reportTitle || "Incident Evidence",
+                    createdAt: r.submittedAtIso || r.incidentDateTime,
+                    location: r.location || { address: r.incidentLocationText || "" }
+                });
+            }
+            return;
+        }
+
+        const tile = e.target.closest(".vault-tile");
             if (tile) {
                 const index = parseInt(tile.dataset.vaultIndex);
                 const item = currentVaultItems[index];
@@ -1878,6 +1854,22 @@ if (vaultGrid) {
             return; // Prevent triggering tile click
         }
 
+        const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
+        if (reportPhotoTrigger) {
+            const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
+            const r = currentVaultItems[idx];
+            if (r?.lastPhoto) {
+                openVaultItemDetails({
+                    kind: "image",
+                    src: r.lastPhoto,
+                    label: r.reportTitle || "Incident Evidence",
+                    createdAt: r.submittedAtIso || r.incidentDateTime,
+                    location: r.location || { address: r.incidentLocationText || "" }
+                });
+            }
+            return;
+        }
+
         const tile = e.target.closest(".vault-tile");
         if (tile) {
             const index = parseInt(tile.dataset.vaultIndex);
@@ -1892,6 +1884,22 @@ if (vaultGrid) {
             e.preventDefault();
             return;
         }
+        const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
+        if (reportPhotoTrigger) {
+            const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
+            const r = currentVaultItems[idx];
+            if (r?.lastPhoto) {
+                openVaultItemDetails({
+                    kind: "image",
+                    src: r.lastPhoto,
+                    label: r.reportTitle || "Incident Evidence",
+                    createdAt: r.submittedAtIso || r.incidentDateTime,
+                    location: r.location || { address: r.incidentLocationText || "" }
+                });
+            }
+            return;
+        }
+
         const tile = e.target.closest(".vault-tile");
         if (!tile) return;
 
@@ -5650,6 +5658,7 @@ if (sosButton && sosRing) {
             if (statusPillText) statusPillText.textContent = "Report Sent";
             showToast("Incident report submitted to Admin & GAD!", "success");
             renderMyReports();
+            loadVaultItems().catch(() => { });
             if (typeof loadHistoryFeed === "function") loadHistoryFeed();
         } catch (err) {
             showToast(err?.message || "Failed to submit incident report.", "error");

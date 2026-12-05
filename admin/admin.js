@@ -7640,81 +7640,49 @@ adminChatInput.addEventListener('keydown', (e) => {
 
 // (2026-07-13) Vault filter state hoisted to top; was TDZ at line 4930
 
+// (2026-07-13) Compile incident reports for Admin Vault; was SOS emergency_posts
 function getAllVaultItems() {
     const items = [];
-    (cachedEmergencyPosts || []).forEach(post => {
-        // (2026-07-13) Hide vault items when GAD Visibility is off; was showing all
-        if (post.gadVisible === false) return;
-        const uId = post.userId || post.uid;
-        const user = cachedUsers.find(u => String(u.id) === String(uId) || String(u.uid) === String(uId) || (u.studentId && String(u.studentId) === String(post.studentId))) || {};
-        const uEmail = String(user.email || post.email || '').toLowerCase();
-        const isStaff = user.role === 'staff' || post.role === 'staff' || uEmail.startsWith('staff.') || uEmail.includes('staff@');
-        const uploaderRole = isStaff ? 'staff' : 'student';
-        // (2026-07-13) Resolve real uploader name in vault; was fallback Student
-        const studentName = resolveRealPersonName(user, [post.studentName, post.userName, post.author], uploaderRole, uEmail);
-        const studentId = user.studentId || post.studentId || '';
-        const time = post.createdAt?.toDate ? post.createdAt.toDate() : (post.createdAt?.seconds ? new Date(post.createdAt.seconds * 1000) : new Date(post.createdAt || 0));
-        const location = post.location || null;
-
-        const rawAttachments = Array.isArray(post.attachments) && post.attachments.length > 0
-            ? post.attachments
-            : (post.photo || post.photoURL || post.image ? [{ kind: 'image', url: post.photo || post.photoURL || post.image, thumb: post.photo || post.photoURL || post.image }] : []);
-
-        rawAttachments.forEach((att, idx) => {
-            const url = att.url || att.src || att.data || att.thumb;
-            if (!url) return;
-            const kind = att.kind || (String(url).startsWith('data:video') || String(url).includes('.mp4') ? 'video' : 'image');
-            items.push({
-                id: `${post.id || 'p'}_${idx}`,
-                postId: post.id,
-                userId: uId,
-                studentName,
-                studentId,
-                role: uploaderRole,
-                userPhoto: user.photoURL || null,
-                url,
-                thumb: att.thumb || url,
-                kind,
-                time,
-                location,
-                name: att.name || `Vault_Evidence_${idx + 1}`
-            });
-        });
-    });
-
-    // (2026-07-13) Filter valid photo strings from SOS logs; was accepting any truthy
     (cachedSosLogs || []).forEach(log => {
-        const url = log.photoURL || log.photo || log.attachment || log.image;
-        if (!url) return;
-        if (typeof url !== 'string' || (!url.startsWith('http') && !url.startsWith('data:image') && !url.startsWith('data:video') && url.length < 15)) return;
-        const uId = log.userId || log.studentId;
+        if (log.emergencyType !== 'incident_report' && !log.reportTitle && !log.description) return;
+        const rawUrl = log.lastPhoto || log.photoURL || log.photo || log.attachment || log.image || '';
+        const hasPhoto = typeof rawUrl === 'string' && (rawUrl.startsWith('http') || rawUrl.startsWith('data:image'));
+        const uId = log.userId || log.studentId || '';
         const user = cachedUsers.find(u => String(u.id) === String(uId) || String(u.uid) === String(uId) || (u.studentId && String(u.studentId) === String(log.studentId))) || {};
         const uEmail = String(user.email || log.userEmail || '').toLowerCase();
         const isStaff = user.role === 'staff' || log.role === 'staff' || uEmail.startsWith('staff.') || uEmail.includes('staff@');
         const uploaderRole = isStaff ? 'staff' : 'student';
-        // (2026-07-13) Resolve real SOS uploader name in vault; was fallback Student
         const studentName = resolveRealPersonName(user, [log.studentName, log.userName], uploaderRole, uEmail);
         const studentId = user.studentId || log.studentId || '';
-        const time = log.timestamp?.toDate ? log.timestamp.toDate() : (log.timestamp?.seconds ? new Date(log.timestamp.seconds * 1000) : new Date(log.timestamp || 0));
-        const location = log.location || null;
+        const rawTime = log.submittedAtIso || log.incidentDateTime || (log.timestamp?.toDate ? log.timestamp.toDate() : (log.timestamp?.seconds ? new Date(log.timestamp.seconds * 1000) : log.timestamp || 0));
+        const time = new Date(rawTime);
+        const safeTime = Number.isNaN(time.getTime()) ? new Date(0) : time;
 
-        if (!items.some(it => it.url === url)) {
-            items.push({
-                id: `sos_${log.id || Math.random().toString(36).slice(2, 7)}`,
-                postId: log.id,
-                userId: uId,
-                studentName,
-                studentId,
-                role: uploaderRole,
-                userPhoto: user.photoURL || null,
-                url,
-                thumb: url,
-                kind: String(url).startsWith('data:video') || String(url).includes('.mp4') ? 'video' : 'image',
-                time,
-                location,
-                name: `SOS_Evidence_${log.id || 'log'}`
-            });
-        }
+        items.push({
+            id: `inc_${log.id || Math.random().toString(36).slice(2, 7)}`,
+            postId: log.id,
+            userId: uId,
+            studentName,
+            studentId,
+            role: uploaderRole,
+            userPhoto: user.photoURL || null,
+            url: hasPhoto ? rawUrl : '',
+            thumb: hasPhoto ? rawUrl : '',
+            kind: hasPhoto ? 'image' : 'report',
+            hasPhoto,
+            time: safeTime,
+            location: log.location || (log.incidentLocationText ? { address: log.incidentLocationText } : null),
+            incidentLocationText: log.incidentLocationText || log.location?.address || '',
+            reportTitle: log.reportTitle || 'Incident Report',
+            category: log.category || 'Safety Concern',
+            severity: log.severity || 'Medium',
+            status: log.status || 'active',
+            description: log.description || '',
+            involvedParties: log.involvedParties || '',
+            sendToGad: Boolean(log.sendToGad),
+            isAnonymous: Boolean(log.isAnonymous),
+            name: log.reportTitle || `Incident_${log.id || 'report'}`
+        });
     });
 
     items.sort((a, b) => b.time.getTime() - a.time.getTime());
@@ -7773,13 +7741,13 @@ function renderAdminVaultGallery() {
             return p.studentName.toLowerCase().includes(query) || String(p.studentId).toLowerCase().includes(query);
         });
 
-        if (countLabel) countLabel.textContent = `${filteredPersons.length} Student Profiles`;
+        if (countLabel) countLabel.textContent = `${filteredPersons.length} Reporter Profiles`;
 
         if (filteredPersons.length === 0) {
             grid.innerHTML = `
                         <div class="messages-empty" style="grid-column: 1 / -1; padding:48px 16px; text-align:center;">
-                            <span class="material-symbols-outlined" style="font-size:44px; opacity:0.3; color:var(--muted);">groups</span>
-                            <p style="margin:8px 0 0; font-size:0.88rem; font-weight:600; color:var(--muted);">${personList.length === 0 ? 'No student vault uploads registered yet.' : 'No students match current search.'}</p>
+                            <span class="material-symbols-outlined" style="font-size:44px; opacity:0.3; color:var(--muted);">assignment</span>
+                            <p style="margin:8px 0 0; font-size:0.88rem; font-weight:600; color:var(--muted);">${personList.length === 0 ? 'No incident reports submitted yet.' : 'No reporters match current search.'}</p>
                         </div>
                     `;
             return;
@@ -7790,12 +7758,12 @@ function renderAdminVaultGallery() {
         grid.innerHTML = `
                     <div style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:4px; padding:12px 16px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:14px;">
                         <div>
-                            <div style="font-size:0.92rem; font-weight:800; color:var(--ink);">Choose Student to View Specific Vault</div>
-                            <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">Select an account below to view all timestamped evidence photos and recordings.</div>
+                            <div style="font-size:0.92rem; font-weight:800; color:var(--ink);">Choose Reporter to View Incident Reports</div>
+                            <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">Select an account below to review all submitted incident reports and attached evidence.</div>
                         </div>
                         <button type="button" class="ghost-btn" onclick="window.selectVaultPerson('__all__')" style="background:white; border-radius:10px; padding:6px 14px; font-size:0.78rem; font-weight:700; color:#7c3aed; border:1px solid #ddd6fe;">
-                            <span class="material-symbols-outlined" style="font-size:16px;">photo_library</span>
-                            <span>View All Files (${allItems.length})</span>
+                            <span class="material-symbols-outlined" style="font-size:16px;">assignment</span>
+                            <span>View All Reports (${allItems.length})</span>
                         </button>
                     </div>
                     <div class="vault-persons-grid" style="grid-column: 1 / -1;">
@@ -7818,15 +7786,15 @@ function renderAdminVaultGallery() {
                                             </div>
                                         </div>
                                         <span class="mini-chip" style="background:#f3e8ff; color:#7c3aed; border:1px solid #d8b4fe; font-weight:700; white-space:nowrap;">
-                                            ${p.items.length} ${p.items.length === 1 ? 'File' : 'Files'}
+                                            ${p.items.length} ${p.items.length === 1 ? 'Report' : 'Reports'}
                                         </span>
                                     </div>
                                     <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; margin:4px 0;">
                                         ${p.items.slice(0, 4).map(it => `
-                                            <div style="aspect-ratio:1/1; background:#181528; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
-                                                ${it.kind === 'image'
+                                            <div style="aspect-ratio:1/1; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                                                ${it.hasPhoto
                     ? `<img src="${escapeHtml(it.thumb || it.url)}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.src='../assets/images/logo with text.png';">`
-                    : `<span class="material-symbols-outlined" style="font-size:18px; color:#94a3b8;">videocam</span>`
+                    : `<span class="material-symbols-outlined" style="font-size:20px; color:#7c3aed;">assignment</span>`
                 }
                                             </div>
                                         `).join('')}
@@ -7861,18 +7829,20 @@ function renderAdminVaultGallery() {
             const matchUser = String(item.userId) === selectedVaultPersonId || String(item.studentId) === selectedVaultPersonId || String(item.studentName) === selectedVaultPersonId;
             if (!matchUser) return false;
         }
-        if (currentVaultFilter !== 'all' && item.kind !== currentVaultFilter) return false;
+        if (currentVaultFilter === 'image' && !item.hasPhoto) return false;
+        if (currentVaultFilter === 'gad' && !item.sendToGad) return false;
         if (query) {
             const matchName = item.studentName.toLowerCase().includes(query);
             const matchId = String(item.studentId).toLowerCase().includes(query);
-            const matchFile = (item.name || '').toLowerCase().includes(query);
-            const matchLoc = (item.location?.address || '').toLowerCase().includes(query);
-            if (!matchName && !matchId && !matchFile && !matchLoc) return false;
+            const matchTitle = (item.reportTitle || '').toLowerCase().includes(query);
+            const matchCat = (item.category || '').toLowerCase().includes(query);
+            const matchLoc = (item.incidentLocationText || item.location?.address || '').toLowerCase().includes(query);
+            if (!matchName && !matchId && !matchTitle && !matchCat && !matchLoc) return false;
         }
         return true;
     });
 
-    if (countLabel) countLabel.textContent = `${filtered.length} files`;
+    if (countLabel) countLabel.textContent = `${filtered.length} reports`;
 
     const topBarHtml = `
                 <div style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px; padding:12px 18px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:16px;">
@@ -7883,16 +7853,16 @@ function renderAdminVaultGallery() {
                         </button>
                         <div>
                             <div style="font-size:0.98rem; font-weight:800; color:var(--ink);">${escapeHtml(activePersonName)} ${escapeHtml(activePersonIdTag)}</div>
-                            <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">Showing ${filtered.length} secured evidence items</div>
+                            <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">Showing ${filtered.length} incident report${filtered.length === 1 ? '' : 's'}</div>
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
                         <label style="font-size:0.75rem; font-weight:700; color:var(--muted);">Switch Person:</label>
                         <select onchange="window.selectVaultPerson(this.value)" style="padding:6px 12px; font-size:0.8rem; border-radius:8px; border:1px solid var(--border); background:white; font-weight:700; color:var(--ink); outline:none;">
-                            <option value="__all__" ${isAll ? 'selected' : ''}>All Students (${allItems.length} files)</option>
+                            <option value="__all__" ${isAll ? 'selected' : ''}>All Reporters (${allItems.length} reports)</option>
                             ${personList.map(p => `
                                 <option value="${escapeHtml(p.key)}" ${p.key === selectedVaultPersonId ? 'selected' : ''}>
-                                    ${escapeHtml(p.studentName)} (${p.items.length} files)
+                                    ${escapeHtml(p.studentName)} (${p.items.length} ${p.items.length === 1 ? 'report' : 'reports'})
                                 </option>
                             `).join('')}
                         </select>
@@ -7903,34 +7873,36 @@ function renderAdminVaultGallery() {
     if (filtered.length === 0) {
         grid.innerHTML = topBarHtml + `
                     <div class="messages-empty" style="grid-column: 1 / -1; padding:48px 16px; text-align:center;">
-                        <span class="material-symbols-outlined" style="font-size:44px; opacity:0.3; color:var(--muted);">photo_library</span>
-                        <p style="margin:8px 0 0; font-size:0.88rem; font-weight:600; color:var(--muted);">No media found for this student under current filter.</p>
+                        <span class="material-symbols-outlined" style="font-size:44px; opacity:0.3; color:var(--muted);">assignment</span>
+                        <p style="margin:8px 0 0; font-size:0.88rem; font-weight:600; color:var(--muted);">No incident reports found under current filter.</p>
                     </div>
                 `;
         return;
     }
 
-    // (2026-07-13) Paginate vault evidence items; was rendering all media at once
+    // (2026-07-13) Render incident report cards in Admin Vault; was SOS media cards
     const { items: pagedVaultItems } = paginateList(filtered, 'vaultItems', 12);
     grid.innerHTML = topBarHtml + pagedVaultItems.map(item => {
         const initials = item.studentName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'S';
         const timeStr = item.time.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + ' • ' + item.time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
-        const isImage = item.kind === 'image';
+        const stLower = String(item.status || 'active').toLowerCase();
+        const stLabel = stLower === 'resolved' ? 'Resolved' : (stLower === 'acknowledged' ? 'Investigating' : 'Submitted');
+        const stBg = stLower === 'resolved' ? '#dcfce7' : (stLower === 'acknowledged' ? '#fef3c7' : '#eff6ff');
+        const stColor = stLower === 'resolved' ? '#15803d' : (stLower === 'acknowledged' ? '#b45309' : '#1d4ed8');
 
         return `
                     <div class="vault-evidence-card" data-item-id="${escapeHtml(item.id)}" style="min-height:280px;">
-                        <div class="vault-media-preview-wrap" onclick="window.openVaultLightbox('${escapeHtml(item.id)}')" style="width:100%; height:180px; min-height:180px; background:#181528; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:pointer;">
-                            ${isImage
-                ? `<img src="${escapeHtml(item.thumb || item.url)}" alt="${escapeHtml(item.name)}" loading="lazy" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.onerror=null; this.src='../assets/images/logo with text.png';">`
-                : `<div style="display:flex; flex-direction:column; align-items:center; gap:6px; color:#94a3b8;">
-                                    <span class="material-symbols-outlined" style="font-size:40px;">videocam</span>
-                                    <span style="font-size:0.75rem; font-weight:700;">Video Recording</span>
-                                   </div>`
+                        <div class="vault-media-preview-wrap" ${item.hasPhoto ? `onclick="window.openVaultLightbox('${escapeHtml(item.id)}')" style="width:100%; height:170px; min-height:170px; background:#181528; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:pointer;"` : `style="width:100%; min-height:110px; background:linear-gradient(135deg,#f5f3ff,#eef2ff); position:relative; padding:14px; display:flex; flex-direction:column; justify-content:center; gap:6px; border-bottom:1px solid #e2e8f0;"`}>
+                            ${item.hasPhoto
+                ? `<img src="${escapeHtml(item.thumb || item.url)}" alt="${escapeHtml(item.reportTitle)}" loading="lazy" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.onerror=null; this.src='../assets/images/logo with text.png';">
+                   <span class="vault-media-badge"><span class="material-symbols-outlined" style="font-size:12px;">image</span><span>EVIDENCE PHOTO</span></span>`
+                : `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                     <span style="font-size:0.7rem; font-weight:800; color:#6d28d9; text-transform:uppercase; letter-spacing:0.04em;">${escapeHtml(item.category)}</span>
+                     <span style="padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:800; background:${stBg}; color:${stColor};">${stLabel}</span>
+                   </div>
+                   <div style="font-size:0.92rem; font-weight:800; color:#0f172a; line-height:1.25;">${escapeHtml(item.reportTitle)}</div>
+                   <div style="font-size:0.72rem; color:#475569; font-weight:600;">Severity: ${escapeHtml(item.severity)}${item.sendToGad ? ' • Sent to GAD' : ''}</div>`
             }
-                            <span class="vault-media-badge">
-                                <span class="material-symbols-outlined" style="font-size:12px;">${isImage ? 'image' : 'videocam'}</span>
-                                <span>${isImage ? 'IMAGE' : 'VIDEO'}</span>
-                            </span>
                         </div>
                         <div class="vault-evidence-body">
                             <div class="vault-student-row">
@@ -7943,27 +7915,29 @@ function renderAdminVaultGallery() {
                                         <div style="font-size:0.68rem; color:var(--muted);">${item.studentId ? '#' + escapeHtml(item.studentId) : (item.role === 'staff' ? 'Staff' : 'Student')}</div>
                                     </div>
                                 </div>
-                                <!-- (2026-07-13) Render dynamic Staff/Student role pill; was hardcoded STUDENT -->
                                 <span class="role-pill ${item.role === 'staff' ? 'staff' : 'student'}" style="font-size:0.56rem; padding:1px 5px;">${item.role === 'staff' ? 'STAFF' : 'STUDENT'}</span>
                             </div>
+                            ${item.hasPhoto ? `<div style="font-size:0.82rem; font-weight:800; color:var(--ink); margin-top:2px;">${escapeHtml(item.reportTitle)}</div>
+                            <div style="font-size:0.7rem; font-weight:700; color:#6d28d9;">${escapeHtml(item.category)} • ${escapeHtml(item.severity)} • ${stLabel}</div>` : ''}
+                            <div style="font-size:0.74rem; color:#334155; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${escapeHtml(item.description || 'No description provided.')}</div>
                             <div style="font-size:0.72rem; color:var(--muted); display:flex; align-items:center; gap:4px;">
                                 <span class="material-symbols-outlined" style="font-size:14px;">schedule</span>
                                 <span>${timeStr}</span>
                             </div>
-                            ${item.location?.address ? `
+                            ${item.incidentLocationText ? `
                                 <div style="font-size:0.7rem; color:var(--muted); display:flex; align-items:center; gap:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                                     <span class="material-symbols-outlined" style="font-size:14px; color:#dc2626;">location_on</span>
-                                    <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.location.address)}</span>
+                                    <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.incidentLocationText)}</span>
                                 </div>
                             ` : ''}
                             <div class="vault-actions-row">
-                                <button type="button" class="action-btn" onclick="window.openVaultLightbox('${escapeHtml(item.id)}')" style="background:#f8fafc; border:1px solid var(--border); height:28px; padding:0 8px; border-radius:4px; font-size:0.72rem; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+                                ${item.hasPhoto ? `<button type="button" class="action-btn" onclick="window.openVaultLightbox('${escapeHtml(item.id)}')" style="background:#f8fafc; border:1px solid var(--border); height:28px; padding:0 8px; border-radius:4px; font-size:0.72rem; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
                                     <span class="material-symbols-outlined" style="font-size:14px; color:#7c3aed;">visibility</span>
-                                    <span>Inspect</span>
-                                </button>
-                                <a href="${escapeHtml(item.url)}" download="${escapeHtml(item.name || 'vault_evidence.jpg')}" class="action-btn" style="background:#f8fafc; border:1px solid var(--border); height:28px; padding:0 8px; border-radius:4px; font-size:0.72rem; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:4px; text-decoration:none;" title="Download evidence">
-                                    <span class="material-symbols-outlined" style="font-size:14px;">download</span>
-                                    <span>Download</span>
+                                    <span>Inspect Photo</span>
+                                </button>` : ''}
+                                <a href="../public/incident-report.html?id=${encodeURIComponent(item.postId)}" class="action-btn" style="background:#f8fafc; border:1px solid var(--border); height:28px; padding:0 8px; border-radius:4px; font-size:0.72rem; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:4px; text-decoration:none;">
+                                    <span class="material-symbols-outlined" style="font-size:14px; color:#7c3aed;">description</span>
+                                    <span>Open Report</span>
                                 </a>
                             </div>
                         </div>
@@ -8099,13 +8073,14 @@ const btnRefreshVault = document.getElementById('btnRefreshVault');
 if (btnRefreshVault) {
     btnRefreshVault.addEventListener('click', async () => {
         try {
-            const ep = await getAllEmergencyPosts();
-            if (Array.isArray(ep)) cachedEmergencyPosts = ep;
+            // (2026-07-13) Refresh incident reports for Admin Vault; was getAllEmergencyPosts
+            const logs = await getAllSosLogs();
+            if (Array.isArray(logs)) cachedSosLogs = logs;
         } catch (e) {
             console.warn("Vault refresh error:", e);
         }
         window.renderAdminVaultGallery();
-        showToast("Vault Synchronized", "Digital vault evidence gallery updated.", "info");
+        showToast("Vault Synchronized", "Incident reports vault updated.", "info");
     });
 }
 
