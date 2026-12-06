@@ -6553,3 +6553,136 @@
     font-weight: 700;
     cursor: pointer;
 }
+
+/* (2026-07-13) CTU geofence pinpoint map picker in incident form; was text input only */
+.incident-map-picker-wrap {
+    gap: 8px;
+}
+.incident-map-picker-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.incident-map-picker-head > span {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #334155;
+}
+.incident-map-picker-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.incident-pin-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+.incident-pin-chip.is-pinned {
+    background: #fee2e2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+.incident-pin-reset-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.incident-location-map {
+    width: 100%;
+    height: 240px;
+    border-radius: 14px;
+    border: 1.5px solid #cbd5e1;
+    overflow: hidden;
+    background: #eff6ff;
+    z-index: 1;
+}
+
+/* (2026-07-13) Digital Vault incident folder cards & back button; was flat report cards */
+.vault-folder-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.vault-folder-card:hover {
+    transform: translateY(-2px);
+    border-color: #93c5fd;
+    box-shadow: 0 10px 24px rgba(2, 132, 199, 0.1);
+}
+.vault-folder-icon-wrap {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #0284c7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.vault-folder-icon-wrap .material-symbols-outlined { font-size: 26px; }
+.vault-folder-info {
+    flex: 1;
+    min-width: 0;
+}
+.vault-folder-name {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.vault-folder-sub {
+    font-size: 0.74rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+.vault-folder-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.vault-folder-chevron {
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+.vault-folder-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}

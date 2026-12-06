@@ -4,7 +4,7 @@ import { auth, db, firebaseConfig } from '../js/firebase-config.js';
 import { onAuthStateChanged, getAuth, signInWithEmailAndPassword, signOut, updatePassword, createUserWithEmailAndPassword, confirmPasswordReset } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { doc, onSnapshot, collection, query, where, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 // (2026-07-13) Import CTU-DB ID verifier & approval helpers; was no ID verification
-import { getUserProfile, getAcceptedLinksForGuardian, getAllLinksForGuardian, subscribeToGuardianLinks, getAllUsers, getStudentBootstrapProfile, subscribeToStudentLocation, subscribeToStudentAttendance, logAttendance, getAttendanceHistory, getGADPosts, getAllEmergencyPosts, readLocalEmergencyPosts, getUserEmergencyPosts, getGuardianSharedEmergencyPosts, subscribeToGuardianSharedEmergencyPosts, findStudentUidByStudentId, createGuardianLinkRequest, respondToGuardianLink, removeGuardianLink, updateGuardianLinkStudentId, toggleLikeGADPost, sendAccountNotification, subscribeToAccountNotifications, markAccountNotificationRead, sendChatMessage, subscribeToMessagesByThread, deleteChatMessage, markThreadMessagesSeen, subscribeToAdminPresence, updateUserPresence, sendGuardianLocationReminder, subscribeToCampusMapConfig, subscribeToStudentSOS, deleteCurrentUserAccount, findUserByEmail, syncGuardianLinksForGuardian, saveUserProfile, saveAdminUserPassword, getAdminUserPassword, startUserPresenceHeartbeat, playMessagePing, submitUserIdVerification } from '../js/db.js';
+import { getUserProfile, getAcceptedLinksForGuardian, getAllLinksForGuardian, subscribeToGuardianLinks, getAllUsers, getStudentBootstrapProfile, subscribeToStudentLocation, subscribeToStudentAttendance, logAttendance, getAttendanceHistory, getGADPosts, getAllEmergencyPosts, readLocalEmergencyPosts, getUserEmergencyPosts, getGuardianSharedEmergencyPosts, subscribeToGuardianSharedEmergencyPosts, getUserSOSLogs, findStudentUidByStudentId, createGuardianLinkRequest, respondToGuardianLink, removeGuardianLink, updateGuardianLinkStudentId, toggleLikeGADPost, sendAccountNotification, subscribeToAccountNotifications, markAccountNotificationRead, sendChatMessage, subscribeToMessagesByThread, deleteChatMessage, markThreadMessagesSeen, subscribeToAdminPresence, updateUserPresence, sendGuardianLocationReminder, subscribeToCampusMapConfig, subscribeToStudentSOS, deleteCurrentUserAccount, findUserByEmail, syncGuardianLinksForGuardian, saveUserProfile, saveAdminUserPassword, getAdminUserPassword, startUserPresenceHeartbeat, playMessagePing, submitUserIdVerification } from '../js/db.js';
 import { login, signUp, forgotPassword, getFriendlyAuthMessage } from '../js/auth.js';
 import { createCtuIdUploaderController, isAccountAdminApproved } from '../js/id-verification.js';
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
@@ -3340,14 +3340,28 @@ window.switchParentMode = function(mode) {
             });
         }
 
+        // (2026-07-13) Keep student incident reports private from linked guardians; was showing reports
+        function renderGuardianIncidentVault() {
+            const container = document.getElementById('sharedVaultGrid');
+            const empty = document.getElementById('vaultEmpty');
+            currentSharedVaultItems = [];
+            if (container) container.innerHTML = '';
+            if (empty) {
+                empty.style.display = 'block';
+                const h3 = empty.querySelector('h3');
+                const p = empty.querySelector('p');
+                if (h3) h3.textContent = 'No Shared Vault Items';
+                if (p) p.textContent = 'Student incident reports remain confidential between the student and Campus Admin / GAD.';
+            }
+        }
+
         async function loadSharedVault(studentUid, studentId = null, childName = null) {
             const loadToken = ++_vaultLoadToken;
             if (_sharedVaultUnsub) { try { _sharedVaultUnsub(); } catch (_) {} _sharedVaultUnsub = null; }
-            renderVaultSkeleton(6);
+            renderVaultSkeleton(4);
             const shimmerStart = Date.now();
 
             try {
-                const targetName = (childName || document.getElementById('activeStudentName')?.textContent || activeLink?.studentName || '').trim();
                 let targetUid = studentUid || activeLink?.studentUid;
                 const targetSid = studentId || activeLink?.studentId;
 
@@ -3356,19 +3370,21 @@ window.switchParentMode = function(mode) {
                     if (studentRecord?.uid) targetUid = studentRecord.uid;
                 }
 
-                const posts = await getGuardianSharedEmergencyPosts(targetUid, targetSid, targetName).catch(() => []);
+                const initialReports = targetUid ? await getUserSOSLogs(targetUid).catch(() => []) : [];
                 const elapsed = Date.now() - shimmerStart;
                 if (elapsed < 240) {
                     await new Promise((r) => setTimeout(r, 240 - elapsed));
                 }
                 if (loadToken !== _vaultLoadToken) return;
-                renderSharedVaultPosts(posts);
+                renderGuardianIncidentVault(initialReports);
 
-                if (targetUid || targetSid) {
-                    _sharedVaultUnsub = subscribeToGuardianSharedEmergencyPosts(targetUid, targetSid, (livePosts) => {
+                if (targetUid) {
+                    const q = query(collection(db, "sos_logs"), where("userId", "==", targetUid));
+                    _sharedVaultUnsub = onSnapshot(q, (snap) => {
                         if (loadToken !== _vaultLoadToken) return;
-                        renderSharedVaultPosts(livePosts);
-                    });
+                        const liveReports = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                        renderGuardianIncidentVault(liveReports);
+                    }, () => { });
                 }
             } catch (err) {
                 console.warn("Vault loading failed:", err);

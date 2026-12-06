@@ -150,9 +150,11 @@
                         <!-- (2026-07-13) Command Center sidebar navigation; was simulator tab -->
                         <div class="sidebar-label">Operations</div>
                         <div class="nav-stack">
+                            <!-- (2026-07-13) Rename Command Stats to General Statistics; was Command Stats -->
                             <button class="tab-btn active" data-tab="stats">
                                 <span class="material-symbols-outlined">monitoring</span>
                                 <span>Command Stats</span>
+                                <span>General Statistics</span>
                             </button>
                             <!-- (2026-07-13) Rename Live SOS Queue to Incident Hotspots; was duplicate spans -->
                             <button class="tab-btn" data-tab="sos">
@@ -355,24 +357,40 @@
                         </div>
                     </div>
                     <section class="admin-section active" id="sec-stats">
-                        <div class="stats-grid">
-                            <div class="metric-card">
+                        <!-- (2026-07-13) Clean 6 sibling color-coded stat cards; was nested divs -->
+                        <div class="stats-grid general-stats-grid">
+                            <div class="metric-card metric-card-clickable stat-card-yellow" id="statCardTotalUsers"
+                                role="button" tabindex="0" data-stat-nav="users:all">
                                 <div class="metric-label">Total Users</div>
-                                <!-- (2026-07-13) Placeholder dash during initial load; was static 0 -->
                                 <div class="metric-value" id="metricUsers">--</div>
-                                <div class="metric-sub">Visible accounts</div>
+                                <div class="metric-sub">Verified accounts</div>
                             </div>
-                            <div class="metric-card">
+                            <div class="metric-card metric-card-clickable stat-card-purple" id="statCardStudents"
+                                role="button" tabindex="0" data-stat-nav="users:student">
                                 <div class="metric-label">Students</div>
                                 <div class="metric-value" id="metricStudents">--</div>
-                                <div class="metric-sub">Student profiles</div>
+                                <div class="metric-sub">Verified students</div>
                             </div>
-                            <div class="metric-card">
+                            <div class="metric-card metric-card-clickable stat-card-blue" id="statCardStaff"
+                                role="button" tabindex="0" data-stat-nav="users:staff">
+                                <div class="metric-label">Staff</div>
+                                <div class="metric-value" id="metricStaff">--</div>
+                                <div class="metric-sub">Verified staff</div>
+                            </div>
+                            <div class="metric-card metric-card-clickable stat-card-red" id="statCardGuardians"
+                                role="button" tabindex="0" data-stat-nav="users:guardian">
                                 <div class="metric-label">Guardians</div>
                                 <div class="metric-value" id="metricGuardians">--</div>
-                                <div class="metric-sub">Guardian profiles</div>
+                                <div class="metric-sub">Verified guardians</div>
                             </div>
-                            <div class="metric-card">
+                            <div class="metric-card metric-card-clickable stat-card-black" id="statCardUnverified"
+                                role="button" tabindex="0" data-stat-nav="users:id_review">
+                                <div class="metric-label">Unverified Users</div>
+                                <div class="metric-value" id="metricUnverified">--</div>
+                                <div class="metric-sub">Pending verification</div>
+                            </div>
+                            <div class="metric-card metric-card-clickable stat-card-teal" id="statCardConversations"
+                                role="button" tabindex="0" data-stat-nav="messages">
                                 <div class="metric-label">Conversations</div>
                                 <div class="metric-value" id="metricThreads">--</div>
                                 <div class="metric-sub">Support threads</div>
@@ -380,57 +398,61 @@
                         </div>
 
                         <div class="chart-grid">
-                            <div class="panel-card chart-card">
-                                <div>
-                                    <div class="eyebrow">Roles</div>
-                                    <h2 class="chart-title">User Distribution</h2>
-                                    <p class="chart-copy">A quick view of student, guardian, and admin account balance.
-                                    </p>
-                                </div>
-                                <div class="role-chart-wrap">
-                                    <div class="role-chart" id="roleChart">
-                                        <div class="role-chart-center">
-                                            <div>
-                                                <strong id="roleChartTotal">--</strong>
-                                                <span class="adm-u23">accounts</span>
+                                                <div class="panel-card chart-card">
+                                                    <div>
+                                                        <div class="eyebrow">Roles</div>
+                                                        <h2 class="chart-title">User Distribution</h2>
+                                                        <p class="chart-copy">A quick view of student, guardian, and
+                                                            admin account balance.
+                                                        </p>
+                                                    </div>
+                                                    <div class="role-chart-wrap">
+                                                        <div class="role-chart" id="roleChart">
+                                                            <div class="role-chart-center">
+                                                                <div>
+                                                                    <strong id="roleChartTotal">--</strong>
+                                                                    <span class="adm-u23">accounts</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div class="legend-list" id="roleLegend"></div>
+                                                    </div>
+                                                </div>
+                                                <div class="panel-card chart-card">
+                                                    <div>
+                                                        <div class="eyebrow">Reach</div>
+                                                        <h2 class="chart-title">Platform Activity</h2>
+                                                        <p class="chart-copy">Visual reach snapshot for users, GAD
+                                                            posts, and support
+                                                            conversations.</p>
+                                                    </div>
+                                                    <div class="bar-list" id="statsBarList"></div>
+                                                </div>
+                                                <div class="panel-card chart-card readable-card">
+                                                    <div>
+                                                        <div class="eyebrow">Reporters</div>
+                                                        <h2 class="chart-title">Most Active Reporters</h2>
+                                                        <p class="chart-copy">Students and staff who sent the most SOS
+                                                            or evidence reports.
+                                                        </p>
+                                                    </div>
+                                                    <div class="table-list" id="reporterStatsList"></div>
+                                                </div>
+                                                <div class="panel-card chart-card readable-card">
+                                                    <div>
+                                                        <div class="eyebrow">Notifications</div>
+                                                        <h2 class="chart-title">Admin Notification History</h2>
+                                                        <p class="chart-copy">Recent system-facing account notifications
+                                                            for the admin
+                                                            account.</p>
+                                                    </div>
+                                                    <div class="table-list" id="adminNotificationHistory"></div>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                    <div class="legend-list" id="roleLegend"></div>
-                                </div>
-                            </div>
-                            <div class="panel-card chart-card">
-                                <div>
-                                    <div class="eyebrow">Reach</div>
-                                    <h2 class="chart-title">Platform Activity</h2>
-                                    <p class="chart-copy">Visual reach snapshot for users, GAD posts, and support
-                                        conversations.</p>
-                                </div>
-                                <div class="bar-list" id="statsBarList"></div>
-                            </div>
-                            <div class="panel-card chart-card readable-card">
-                                <div>
-                                    <div class="eyebrow">Reporters</div>
-                                    <h2 class="chart-title">Most Active Reporters</h2>
-                                    <p class="chart-copy">Students and staff who sent the most SOS or evidence reports.
-                                    </p>
-                                </div>
-                                <div class="table-list" id="reporterStatsList"></div>
-                            </div>
-                            <div class="panel-card chart-card readable-card">
-                                <div>
-                                    <div class="eyebrow">Notifications</div>
-                                    <h2 class="chart-title">Admin Notification History</h2>
-                                    <p class="chart-copy">Recent system-facing account notifications for the admin
-                                        account.</p>
-                                </div>
-                                <div class="table-list" id="adminNotificationHistory"></div>
-                            </div>
-                        </div>
-                        <!-- (2026-07-13) Inline cache hydration for stats; was delayed blank DOM -->
+                                            <!-- (2026-07-13) Inline cache hydration for stats; was delayed blank DOM -->
 
 
-                        <!-- (2026-07-13) Remove Account Snapshot container; was #statsUserList card -->
+                                            <!-- (2026-07-13) Remove Account Snapshot container; was #statsUserList card -->
                     </section>
 
                     <!-- (2026-07-13) Add dedicated SOS Triggers tab and table; was stats map only -->
@@ -1412,11 +1434,14 @@
                 <div class="adm-u176">
                     <span class="material-symbols-outlined adm-u177">lock</span>
                     <div>
-                        <h3 id="vaultLightboxTitle" class="adm-u178">Student Vault Evidence</h3>
+                        <!-- (2026-07-13) Default title to Incident Report; was Student Vault Evidence -->
+                        <h3 id="vaultLightboxTitle" class="adm-u178">Incident Report</h3>
                         <p id="vaultLightboxSubtitle" class="adm-u179">Digital Vault Secure Repository</p>
                     </div>
                 </div>
                 <div class="adm-u83">
+                    <!-- (2026-07-13) Place status pill in lightbox header; was redundant inside body -->
+                    <span id="vaultLightboxStatusPill" style="padding:5px 11px; border-radius:999px; font-size:0.72rem; font-weight:800; background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; white-space:nowrap;">Pending Review</span>
                     <!-- (2026-07-13) Add fullscreen toggle to lightbox; was close button only -->
                     <button id="btnVaultFullscreen" type="button" class="ghost-btn adm-u180"
                         title="Toggle Fullscreen View">
@@ -1440,8 +1465,9 @@
                             <div class="thread-avatar student adm-u186" id="vaultLightboxAvatar">S</div>
                             <div class="adm-u187">
                                 <div id="vaultLightboxStudentName" class="adm-u188">Student Name</div>
+                                <!-- (2026-07-13) Dynamic role pill for Student/Staff in lightbox; was hardcoded -->
                                 <div class="adm-u189">
-                                    <span class="role-pill student adm-u190">STUDENT</span>
+                                    <span id="vaultLightboxRolePill" class="role-pill student adm-u190">STUDENT</span>
                                     <span id="vaultLightboxStudentId" class="adm-u191">#1234567</span>
                                 </div>
                             </div>
@@ -1454,11 +1480,15 @@
                     <div>
                         <div class="adm-u185">Location Coordinates</div>
                         <div id="vaultLightboxLocation" class="adm-u193">Campus Area</div>
+                        <!-- (2026-07-13) Add pinned location map in lightbox; was text only -->
+                        <div id="vaultLightboxMap" class="vault-lightbox-map" style="width:100%; height:170px; border-radius:10px; margin-top:8px; border:1px solid #e2e8f0; overflow:hidden; display:none;"></div>
                     </div>
                     <div>
                         <div class="adm-u185">File Metadata</div>
                         <div id="vaultLightboxFileType" class="adm-u194">Format: Image</div>
                     </div>
+                    <!-- (2026-07-13) Move Accept & Message actions to right sidebar; was in left scroll -->
+                    <div id="vaultLightboxAdminActions" style="display:flex; flex-direction:column; gap:8px;"></div>
                     <div class="adm-u195">
                         <a id="vaultLightboxDownloadBtn" href="" download="" class="action-btn adm-u196">
                             <span class="material-symbols-outlined adm-u10">download</span>

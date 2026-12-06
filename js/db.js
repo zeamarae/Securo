@@ -4,7 +4,9 @@
  * Description: Handles Firestore database operations with improved error handling
  */
 
-import { db, auth } from './firebase-config.js';
+// (2026-07-13) Import Firebase Storage for incident video evidence; was db & auth only
+import { db, auth, storage } from './firebase-config.js';
+import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 // (2026-07-13) Import auth & deletion functions; was db only
 import { deleteUser, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import {
@@ -522,7 +524,8 @@ export const attachPhotoToActiveSOS = async (userId, photoItem) => {
 // (2026-07-13) Replace SOS with full Incident Report + GAD routing & evidence photo; was SOS-only
 export const submitIncidentReport = async (userId, reportData = {}) => {
     if (!userId) throw new Error("Missing user ID for incident report.");
-    const fallback = getCachedUserMeta(userId);
+    // (2026-07-13) Read cached user from readLocalUsers; was undefined getCachedUserMeta
+    const fallback = readLocalUsers().find((u) => String(u.id || u.uid || "") === String(userId)) || {};
     const profile = await getUserProfile(userId).catch(() => null);
     const role = String(reportData.role || profile?.role || fallback.role || "student").toLowerCase();
     const email = reportData.userEmail || profile?.recoveryEmail || profile?.email || fallback.email || auth.currentUser?.email || "";
@@ -538,17 +541,87 @@ export const submitIncidentReport = async (userId, reportData = {}) => {
     const incidentDateTime = String(reportData.incidentDateTime || new Date().toISOString()).trim();
     const involvedParties = String(reportData.involvedParties || "").trim();
     const sendToGad = reportData.sendToGad !== false;
+    const isAnonymous = Boolean(reportData.isAnonymous);
+    // (2026-07-13) Use saved messaging alias for anonymous reports; was generic anonymous
+    const anonymousAlias = isAnonymous
+        ? String(reportData.anonymousAlias || profile?.anonAlias || fallback.anonAlias || `${role === "staff" ? "Staff" : "Student"}-${Math.floor(1000 + Math.random() * 9000)}`).trim()
+        : "";
     const evidencePhoto = String(reportData.evidencePhoto || "").trim();
-    const location = reportData.location || { lat: 0, lng: 0 };
+    // (2026-07-13) Upload incident video to Storage & persist 2-3 photos/1 video array; was 1 photo
+    const rawAttachments = Array.isArray(reportData.evidenceAttachments) ? reportData.evidenceAttachments : [];
+    const processedAttachments = [];
+    for (const att of rawAttachments.slice(0, 3)) {
+        if (!att) continue;
+        const kind = att.kind === "video" ? "video" : "image";
+        let finalUrl = String(att.url || "").trim();
+        if (kind === "video" && att.file instanceof Blob) {
+            try {
+                const safeName = String(att.name || "evidence.mp4").replace(/[^a-z0-9._-]+/gi, "_");
+                const sRef = storageRef(storage, `incident_evidence/${userId}/${Date.now()}_${safeName}`);
+                await uploadBytes(sRef, att.file, { contentType: att.file.type || "video/mp4" });
+                finalUrl = await getDownloadURL(sRef);
+            } catch (uploadErr) {
+                console.warn("Video Storage upload fallback:", uploadErr);
+                if (!finalUrl.startsWith("data:video") || finalUrl.length > 800000) finalUrl = "";
+            }
+        }
+        if (finalUrl && (finalUrl.startsWith("http") || finalUrl.startsWith("data:"))) {
+            processedAttachments.push({
+                kind,
+                url: finalUrl,
+                name: String(att.name || (kind === "video" ? "evidence_video.mp4" : "evidence_photo.jpg")),
+                durationSec: kind === "video" ? Math.round(Number(att.durationSec || 0)) : 0
+            });
+        }
+    }
+    const primaryMediaUrl = processedAttachments[0]?.url || evidencePhoto;
+    const primaryMediaKind = processedAttachments[0]?.kind || (evidencePhoto ? "image" : "");
+    const rawLoc = reportData.location || {};
+    const location = {
+        lat: Number(rawLoc.lat || 0),
+        lng: Number(rawLoc.lng || 0),
+        address: String(rawLoc.address || incidentLocationText || ""),
+        isInside: rawLoc.isInside !== false,
+        outOfBounds: Boolean(rawLoc.outOfBounds)
+    };
 
+    // (2026-07-13) Compute per-user incident reportNumber reusing deleted unless GAD off
+    const usedReportNumbers = new Set();
+    try {
+        const userUidStr = String(userId);
+        const existingUserLogs = [];
+        try {
+            const snap = await getDocs(query(collection(db, "sos_logs"), where("userId", "==", userUidStr)));
+            snap.forEach((d) => existingUserLogs.push({ id: d.id, ...d.data() }));
+        } catch (_) {
+            readLocalSosLogs().forEach((l) => {
+                if (String(l.userId || l.studentUid || "") === userUidStr) existingUserLogs.push(l);
+            });
+        }
+        const incLogs = existingUserLogs.filter((l) => String(l.emergencyType || "").toLowerCase() === "incident_report");
+        let fallbackSeq = 1;
+        incLogs
+            .sort((a, b) => new Date(a.submittedAtIso || a.timestamp || 0).getTime() - new Date(b.submittedAtIso || b.timestamp || 0).getTime())
+            .forEach((l) => {
+                const isDeleted = Boolean(l.deleted || l.isDeleted || String(l.status || "").toLowerCase() === "deleted");
+                const gadOff = l.gadVisible === false || l.sendToGad === false;
+                const num = Number(l.reportNumber) > 0 ? Math.floor(Number(l.reportNumber)) : fallbackSeq++;
+                if (!isDeleted || gadOff) usedReportNumbers.add(num);
+            });
+    } catch (_) { }
+    let nextReportNumber = 1;
+    while (usedReportNumbers.has(nextReportNumber)) nextReportNumber += 1;
+
+    // (2026-07-13) Save sanitized incident payload with reportNumber & isAnonymous; was unnumbered
     const docPayload = {
-        userId,
-        studentUid: userId,
+        userId: String(userId),
+        studentUid: String(userId),
         userName: resolvedName,
         userEmail: email,
-        studentId,
+        studentId: String(studentId || ""),
         role,
         emergencyType: "incident_report",
+        reportNumber: nextReportNumber,
         reportTitle: title,
         category,
         severity,
@@ -557,8 +630,14 @@ export const submitIncidentReport = async (userId, reportData = {}) => {
         incidentDateTime,
         involvedParties,
         sendToGad,
-        hasPhoto: Boolean(evidencePhoto),
-        lastPhoto: evidencePhoto,
+        gadVisible: sendToGad,
+        isAnonymous,
+        anonymousAlias,
+        adminReceived: true,
+        hasPhoto: Boolean(primaryMediaUrl),
+        lastPhoto: primaryMediaUrl,
+        mediaKind: primaryMediaKind,
+        evidenceAttachments: processedAttachments,
         location,
         status: "active",
         submittedAtIso: new Date().toISOString(),
@@ -566,6 +645,10 @@ export const submitIncidentReport = async (userId, reportData = {}) => {
     };
 
     const docRef = await addDoc(collection(db, "sos_logs"), docPayload);
+    try {
+        const localLogs = readLocalSosLogs();
+        writeLocalSosLogs([{ id: docRef.id, ...docPayload, timestamp: new Date().toISOString() }, ...localLogs]);
+    } catch (_) { }
 
     addDoc(collection(db, "attendance"), {
         userId,
@@ -589,32 +672,38 @@ export const submitIncidentReport = async (userId, reportData = {}) => {
             involvedParties ? `Involved/Witnesses: ${involvedParties}` : "",
             `Details: ${description}`
         ].filter(Boolean).join("\n");
-        await sendGADMessage({
+        const gadSent = await sendGADMessage({
             studentUid: userId,
-            studentName: resolvedName,
-            studentId,
+            studentName: isAnonymous ? anonymousAlias : resolvedName,
+            studentId: isAnonymous ? "" : studentId,
             role,
-            isAnonymous: Boolean(reportData.isAnonymous),
+            isAnonymous,
+            anonymousAlias,
             subject: `Incident Report: ${title}`,
             category: "incident_report",
             message: gadSummary,
             location
-        }).catch(() => { });
+        }).catch(() => null);
+        if (gadSent?.id) {
+            updateDoc(doc(db, "sos_logs", docRef.id), { gadMessageId: gadSent.id }).catch(() => { });
+        }
     }
 
+    const notifSenderLabel = isAnonymous ? `${anonymousAlias} (Anonymous)` : `${resolvedName} (${studentId || role})`;
     sendAccountNotification({
         recipientUid: "system_admin_securo",
         userId: "system_admin_securo",
         recipientEmail: "ctudbsecuro@gmail.com",
         type: "incident_report",
         title: `New Incident Report: ${title}`,
-        message: `${resolvedName} (${studentId || role}) filed a ${severity} ${category} report${sendToGad ? " (sent to GAD)" : ""}.`,
+        message: `${notifSenderLabel} filed a ${severity} ${category} report${sendToGad ? " (sent to GAD)" : ""}.`,
         relatedId: docRef.id,
         sourceUserId: userId,
-        sourceName: resolvedName,
+        sourceName: isAnonymous ? "Anonymous (Verified Account)" : resolvedName,
         priority: severity.toLowerCase() === "urgent" || severity.toLowerCase() === "high" ? "high" : "normal"
     }).catch(() => { });
 
+    // (2026-07-13) Do not notify linked guardians of student incident reports; was notifying guardians
     return { id: docRef.id, ...docPayload };
 };
 
@@ -867,6 +956,33 @@ export const purgeLegacySosOnlyLogs = async () => {
         }
     } catch (error) {
         console.warn("Purge legacy sos_logs failed:", error);
+    }
+    return { deletedCount };
+};
+
+// (2026-07-13) Clear all SOS & incident hotspot history from DB; was keeping old logs
+export const purgeAllSosHistory = async () => {
+    let deletedCount = 0;
+    try {
+        writeLocalSosLogs([]);
+        localStorage.removeItem("securo_sos_logs");
+    } catch (_) { }
+
+    try {
+        const snap = await getDocs(collection(db, "sos_logs"));
+        const docs = snap?.docs || [];
+        if (docs.length > 0) {
+            await Promise.all(docs.map(async (d) => {
+                try {
+                    await deleteDoc(doc(db, "sos_logs", d.id));
+                    deletedCount += 1;
+                } catch (err) {
+                    console.warn("Failed to delete sos_logs doc:", d.id, err);
+                }
+            }));
+        }
+    } catch (error) {
+        console.warn("Purge all sos_logs failed:", error);
     }
     return { deletedCount };
 };
@@ -1869,6 +1985,146 @@ export const acknowledgeSOSLog = async (sosId, adminName = "Administrator") => {
         return true;
     } catch (err) {
         console.warn("acknowledgeSOSLog failed:", err);
+        return false;
+    }
+};
+
+// (2026-07-13) Accept & investigate report + notify reporter; was missing
+export const acceptAndInvestigateIncidentReport = async (sosId, opts = {}) => {
+    if (!sosId) return false;
+    const adminName = String(opts.adminName || "Admin").trim();
+    const userId = String(opts.userId || "").trim();
+    const reportTitle = String(opts.reportTitle || "Incident Report").trim();
+    const reportNumber = Number(opts.reportNumber) > 0 ? Math.floor(Number(opts.reportNumber)) : 1;
+    try {
+        await updateDoc(doc(db, "sos_logs", sosId), {
+            status: "acknowledged",
+            acceptedByAdmin: true,
+            acknowledgedBy: adminName,
+            acknowledgedAt: serverTimestamp()
+        });
+        try {
+            const localLogs = readLocalSosLogs();
+            const updated = localLogs.map((l) => String(l.id) === String(sosId)
+                ? { ...l, status: "acknowledged", acceptedByAdmin: true, acknowledgedBy: adminName, acknowledgedAt: new Date().toISOString() }
+                : l);
+            writeLocalSosLogs(updated);
+        } catch (_) { }
+        if (userId) {
+            await sendAccountNotification({
+                recipientUid: userId,
+                userId,
+                type: "incident_status_update",
+                title: "Accepted & Under Investigation",
+                message: `Your incident report "${reportTitle}" (Incident Report #${reportNumber}) has been accepted and is now under investigation.`,
+                relatedId: sosId
+            }).catch(() => { });
+        }
+        return true;
+    } catch (err) {
+        console.warn("acceptAndInvestigateIncidentReport failed:", err);
+        return false;
+    }
+};
+
+// (2026-07-13) Route Admin report reply into live GAD Support thread & gad_messages; was bare chat
+export const replyToIncidentReport = async (sosId, opts = {}) => {
+    const replyText = String(opts.replyText || "").trim();
+    const userId = String(opts.userId || "").trim();
+    if (!sosId || !replyText || !userId) return false;
+    const adminUid = String(opts.adminUid || "system_admin_securo").trim();
+    const adminName = String(opts.adminName || "GAD / Admin Office").trim();
+    const reportTitle = String(opts.reportTitle || "Incident Report").trim();
+    const reportNumber = Number(opts.reportNumber) > 0 ? Math.floor(Number(opts.reportNumber)) : 1;
+    const isAnon = Boolean(opts.isAnonymous);
+    const anonymousAlias = isAnon ? String(opts.anonymousAlias || "").trim() : "";
+    const recipientRole = String(opts.role || "student").toLowerCase();
+    const threadParticipant = isAnon ? `${userId}__anon` : `${userId}__official`;
+    const threadId = [threadParticipant, "system_admin_securo"].sort().join("_");
+    const repliedAtIso = new Date().toISOString();
+    try {
+        await updateDoc(doc(db, "sos_logs", sosId), {
+            adminReply: replyText,
+            adminRepliedBy: adminName,
+            adminRepliedAt: repliedAtIso
+        }).catch(() => { });
+        try {
+            const localLogs = readLocalSosLogs();
+            const updated = localLogs.map((l) => String(l.id) === String(sosId)
+                ? { ...l, adminReply: replyText, adminRepliedBy: adminName, adminRepliedAt: repliedAtIso }
+                : l);
+            writeLocalSosLogs(updated);
+        } catch (_) { }
+        const formattedMsg = `Admin Replied to your report: "${reportTitle}" (Incident Report #${reportNumber})\n${replyText}`;
+        await sendChatMessage("system_admin_securo", userId, formattedMsg, adminName, {
+            threadId,
+            senderRole: "admin",
+            recipientRole,
+            supportMode: "gad_support",
+            isAnonymous: isAnon,
+            anonymousAlias,
+            reportId: sosId,
+            reportTitle,
+            reportNumber,
+            adminUid
+        }).catch(() => { });
+        if (opts.gadMessageId) {
+            await updateDoc(doc(db, "gad_messages", String(opts.gadMessageId)), {
+                reply: formattedMsg,
+                repliedBy: adminName,
+                repliedAt: serverTimestamp(),
+                status: "replied"
+            }).catch(() => { });
+        } else {
+            try {
+                const gSnap = await getDocs(query(collection(db, "gad_messages"), where("studentUid", "==", userId)));
+                const targetGad = gSnap.docs.find((d) => {
+                    const gd = d.data() || {};
+                    return String(gd.subject || "").includes(reportTitle) && Boolean(gd.isAnonymous) === isAnon;
+                });
+                if (targetGad) {
+                    await updateDoc(doc(db, "gad_messages", targetGad.id), {
+                        reply: formattedMsg,
+                        repliedBy: adminName,
+                        repliedAt: serverTimestamp(),
+                        status: "replied"
+                    }).catch(() => { });
+                }
+            } catch (_) { }
+        }
+        await sendAccountNotification({
+            recipientUid: userId,
+            userId,
+            type: "incident_admin_reply",
+            title: "Admin Replied to your report",
+            message: `Report: "${reportTitle}" (Incident Report #${reportNumber}) — ${replyText}`,
+            relatedId: threadId
+        }).catch(() => { });
+        return true;
+    } catch (err) {
+        console.warn("replyToIncidentReport failed:", err);
+        return false;
+    }
+};
+
+// (2026-07-13) Toggle incident report GAD visibility for Admin access; was missing
+export const setIncidentReportGadVisibility = async (sosId, isVisible) => {
+    if (!sosId) return false;
+    const nextVal = Boolean(isVisible);
+    try {
+        await updateDoc(doc(db, "sos_logs", sosId), {
+            gadVisible: nextVal
+        });
+        try {
+            const localLogs = readLocalSosLogs();
+            const updated = localLogs.map((l) => String(l.id) === String(sosId)
+                ? { ...l, gadVisible: nextVal }
+                : l);
+            writeLocalSosLogs(updated);
+        } catch (_) { }
+        return true;
+    } catch (err) {
+        console.warn("setIncidentReportGadVisibility failed:", err);
         return false;
     }
 };

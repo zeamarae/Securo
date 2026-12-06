@@ -3,8 +3,8 @@ import { Logger, UI, Permissions, Validation, Format, Storage, Network, Device }
 import { renderEmergencyContactWidget } from '../js/emergency-contacts.js';
 import { checkAuth, logout } from '../js/auth.js';
 import { auth } from '../js/firebase-config.js';
-// (2026-07-13) Import message deletion & admin presence helpers; was missing
-import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, submitIncidentReport, resolveActiveSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, deleteAccountNotification, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
+// (2026-07-13) Import incident report GAD visibility helper; was missing
+import { getUserProfile, subscribeToUserProfile, saveUserProfile, saveUserDirectoryMarker, getGADPosts, toggleLikeGADPost, logAttendance, getAttendanceHistory, logSOS, submitIncidentReport, setIncidentReportGadVisibility, resolveActiveSOS, getUserSOSLogs, saveEmergencyPost, getUserEmergencyPosts, deleteEmergencyPost, updateEmergencyPostAttachments, getEmergencyPostById, toggleEmergencyPostAccess, toggleEmergencyPostGuardianAccess, sendChatMessage, subscribeToMessages, subscribeToMessagesByThread, deleteChatMessage, deleteGADMessage, markThreadMessagesSeen, subscribeToAdminPresence, subscribeToGuardianRequests, getLinksForStudent, createGuardianLinkFromStudent, respondToGuardianLink, removeGuardianLink, updateStudentLiveLocation, syncGuardianLinksForStudent, setStudentLocationSharingStatus, subscribeToAccountNotifications, markAccountNotificationRead, deleteAccountNotification, sendAccountNotification, subscribeToStudentLinks, sendGADMessage, subscribeToGADMessages, subscribeToCampusMapConfig, notifyGuardiansOfGeofenceEvent, attachPhotoToActiveSOS, fetchLatestCampusMapConfig, startUserPresenceHeartbeat, playMessagePing } from '../js/db.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import '../js/install-sw.js';
 // (2026-07-13) Import Messenger-style GAD popover & back button helper; was modal
@@ -1541,59 +1541,490 @@ function getPlayableVideoUrl(src) {
     }
 }
 
-// (2026-07-13) Render Evidence Vault as incident reports compilation; was SOS media
+// (2026-07-13) Render Digital Vault as clickable incident folders with Admin receipt; was flat cards
+let activeVaultFolderIndex = null;
+
 function renderVaultItems(items) {
     if (!vaultGrid || !vaultTotalEvidence) return;
     const reports = Array.isArray(items) ? items : [];
-    vaultTotalEvidence.textContent = `${reports.length} Report${reports.length === 1 ? "" : "s"}`;
+    vaultTotalEvidence.textContent = `${reports.length} Folder${reports.length === 1 ? "" : "s"}`;
     vaultGrid.classList.add("vault-reports-mode");
     exitVaultSelectionMode();
 
     if (!reports.length) {
-        vaultGrid.innerHTML = '<div class="vault-empty">No incident reports stored yet.</div>';
+        activeVaultFolderIndex = null;
+        vaultGrid.innerHTML = '<div class="vault-empty">No incident report folders yet.</div>';
         return;
     }
 
+    const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const getAdminReceiptInfo = (r) => {
+        if (r.gadVisible === false) return { label: "Private (GAD Off)", cls: "is-private", icon: "visibility_off" };
+        const st = String(r.status || "active").toLowerCase();
+        if (st === "resolved") return { label: "Resolved by Admin", cls: "is-resolved", icon: "task_alt" };
+        // (2026-07-13) Reflect Accepted & Under Investigation status; was Received Investigating
+        if (st === "acknowledged") return { label: "Accepted · Under Investigation", cls: "is-investigating", icon: "fact_check" };
+        return { label: "Received by Admin", cls: "is-submitted", icon: "mark_email_read" };
+    };
+
+    // (2026-07-13) Match Admin vault card UI + GAD Visibility toggle on student vault
+    const chronological = [...reports].sort((a, b) => {
+        const ta = new Date(a.submittedAtIso || a.incidentDateTime || a.timestamp?.toDate?.() || 0).getTime();
+        const tb = new Date(b.submittedAtIso || b.incidentDateTime || b.timestamp?.toDate?.() || 0).getTime();
+        return ta - tb;
+    });
+    const usedNums = new Set();
+    chronological.forEach((r) => { if (Number(r.reportNumber) > 0) usedNums.add(Math.floor(Number(r.reportNumber))); });
+    let seqNum = 1;
+    chronological.forEach((r) => {
+        if (!Number(r.reportNumber) || Number(r.reportNumber) <= 0) {
+            while (usedNums.has(seqNum)) seqNum += 1;
+            r._computedReportNumber = seqNum;
+            usedNums.add(seqNum);
+        } else {
+            r._computedReportNumber = Math.floor(Number(r.reportNumber));
+        }
+    });
+
+    const profileName = appState.profile?.name || appState.user?.name || "Student";
+    const profileStudentId = appState.profile?.studentId || appState.user?.studentId || "";
+    const profilePhoto = appState.profile?.photoURL || appState.user?.photoURL || "";
+    const profileInitials = profileName.split(" ").filter(Boolean).map((n) => n[0]).join("").toUpperCase().slice(0, 2) || "S";
+
+    activeVaultFolderIndex = null;
     vaultGrid.innerHTML = reports.map((r, index) => {
         const rawCreated = r.submittedAtIso || r.incidentDateTime || r.timestamp?.toDate?.() || (typeof r.timestamp?.seconds === "number" ? new Date(r.timestamp.seconds * 1000) : Date.now());
         const createdAt = new Date(rawCreated);
-        const whenStr = Number.isNaN(createdAt.getTime()) ? "Recently" : `${formatDateShort(createdAt)} ${formatTime12(createdAt)}`;
-        const st = String(r.status || "active").toLowerCase();
-        const stLabel = st === "resolved" ? "Resolved" : (st === "acknowledged" ? "Investigating" : "Submitted");
-        const stClass = st === "resolved" ? "is-resolved" : (st === "acknowledged" ? "is-investigating" : "is-submitted");
+        const datePart = Number.isNaN(createdAt.getTime()) ? "Recently" : createdAt.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+        const timePart = Number.isNaN(createdAt.getTime()) ? "" : createdAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
+        const whenStr = timePart ? `${datePart} • ${timePart}` : datePart;
+        const reportNum = r._computedReportNumber || r.reportNumber || (index + 1);
         const sev = String(r.severity || "Medium");
-        const sevClass = `sev-${sev.toLowerCase().replace(/[^a-z]/g, "") || "medium"}`;
-        const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        // (2026-07-13) Color-code student vault card by urgency level; was static lavender
+        const sevKey = sev.toLowerCase();
+        const sevTheme = sevKey === "critical"
+            ? { accent: "#dc2626", bg: "#fef2f2", headerBg: "linear-gradient(135deg, #fef2f2, #fee2e2)", fg: "#b91c1c", border: "#fecaca" }
+            : (sevKey === "high"
+                ? { accent: "#ea580c", bg: "#fff7ed", headerBg: "linear-gradient(135deg, #fff7ed, #ffedd5)", fg: "#c2410c", border: "#fed7aa" }
+                : (sevKey === "low"
+                    ? { accent: "#059669", bg: "#ecfdf5", headerBg: "linear-gradient(135deg, #ecfdf5, #d1fae5)", fg: "#047857", border: "#a7f3d0" }
+                    : { accent: "#d97706", bg: "#fffbeb", headerBg: "linear-gradient(135deg, #fffbeb, #fef3c7)", fg: "#b45309", border: "#fde68a" }));
+        const isGadOn = r.gadVisible !== false;
+        const locText = r.incidentLocationText || r.location?.address || "";
+        const receipt = getAdminReceiptInfo(r);
+        const dispName = r.userName || profileName;
+        const dispId = r.studentId || profileStudentId;
+
         return `
-            <article class="vault-report-card" data-vault-report-index="${index}">
-                <div class="vault-report-top">
-                    <div class="vault-report-title-wrap">
-                        <h3 class="vault-report-title">${esc(r.reportTitle || "Incident Report")}</h3>
-                        <span class="vault-report-time">${esc(whenStr)}</span>
+            <article class="stu-vault-report-card" data-vault-folder-open="${index}" role="button" tabindex="0" style="background:#ffffff; border:1px solid ${sevTheme.border}; border-top:4px solid ${sevTheme.accent}; border-radius:16px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.06); display:flex; flex-direction:column; cursor:pointer;">
+                <div style="background:${sevTheme.headerBg}; border-bottom:1px solid ${sevTheme.border}; padding:18px 16px 16px; display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center;">
+                    <div style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;">
+                        <span style="display:inline-flex; align-items:center; gap:5px; font-size:0.72rem; font-weight:800; color:${sevTheme.fg}; text-transform:uppercase; letter-spacing:0.03em;">
+                            <span class="material-symbols-outlined" style="font-size:16px;">folder_open</span>
+                            <span>INCIDENT REPORT #${esc(reportNum)} • ${esc(r.category || "OTHER")}</span>
+                        </span>
+                        <span style="padding:3px 10px; border-radius:999px; font-size:0.68rem; font-weight:800; background:${sevTheme.bg}; color:${sevTheme.fg}; border:1px solid ${sevTheme.border};">
+                            ${esc(sev.toUpperCase())} PRIORITY
+                        </span>
                     </div>
-                    <span class="vault-report-status ${stClass}">${esc(stLabel)}</span>
+                    <h3 style="margin:6px 0; font-size:1.2rem; font-weight:800; color:#0f172a; line-height:1.25; word-break:break-word;">
+                        ${esc(r.reportTitle || "Incident Report")}
+                    </h3>
+                    <div style="display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;">
+                        ${r.lastPhoto ? '<span style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; color:#5b21b6; background:#ffffff; padding:4px 12px; border-radius:999px; border:1px solid #ddd6fe;"><span class="material-symbols-outlined" style="font-size:14px;">image</span>Photo Evidence</span>' : ""}
+                        ${r.adminReply ? '<span style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; color:#1d4ed8; background:#eff6ff; padding:4px 10px; border-radius:999px; border:1px solid #bfdbfe;"><span class="material-symbols-outlined" style="font-size:14px;">reply</span>Admin Replied</span>' : ""}
+                    </div>
                 </div>
-                <div class="vault-report-badges">
-                    <span class="vault-report-pill">${esc(r.category || "Safety Concern")}</span>
-                    <span class="vault-report-pill ${sevClass}">${esc(sev)}</span>
-                    ${r.sendToGad ? '<span class="vault-report-pill is-gad">Sent to GAD</span>' : ""}
-                    ${r.isAnonymous ? '<span class="vault-report-pill">Anonymous</span>' : ""}
-                </div>
-                ${r.incidentLocationText ? `<div class="vault-report-meta"><strong>Location:</strong> ${esc(r.incidentLocationText)}</div>` : ""}
-                ${r.involvedParties ? `<div class="vault-report-meta"><strong>Involved:</strong> ${esc(r.involvedParties)}</div>` : ""}
-                <p class="vault-report-desc">${esc(r.description || "No description provided.")}</p>
-                ${r.lastPhoto ? `
-                    <div class="vault-report-evidence">
-                        <img class="vault-report-thumb" src="${esc(r.lastPhoto)}" alt="Incident evidence" data-vault-report-photo="${index}">
-                        <button type="button" class="vault-report-photo-btn" data-vault-report-photo="${index}">
-                            <span class="material-symbols-outlined">zoom_in</span>
-                            <span>View Photo Evidence</span>
+                <div style="padding:14px 16px 16px; display:flex; flex-direction:column; gap:10px; flex:1;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                            <div style="width:34px; height:34px; border-radius:50%; background:#f3e8ff; color:#6d28d9; font-weight:800; font-size:0.78rem; display:flex; align-items:center; justify-content:center; overflow:hidden; border:2px solid #c4b5fd; flex-shrink:0;">
+                                ${profilePhoto ? `<img src="${esc(profilePhoto)}" alt="" style="width:100%; height:100%; object-fit:cover;">` : esc(profileInitials)}
+                            </div>
+                            <div style="min-width:0;">
+                                <div style="font-size:0.88rem; font-weight:800; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(dispName)}</div>
+                                <div style="font-size:0.72rem; color:#64748b;">${dispId ? "#" + esc(dispId) : "Student"}</div>
+                            </div>
+                        </div>
+                        <span style="padding:3px 10px; border-radius:999px; font-size:0.64rem; font-weight:800; background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe; text-transform:uppercase;">STUDENT</span>
+                    </div>
+                    <div style="font-size:0.76rem; color:#475569; display:flex; align-items:center; gap:6px;">
+                        <span class="material-symbols-outlined" style="font-size:15px; color:#64748b;">schedule</span>
+                        <span>${esc(whenStr)}</span>
+                    </div>
+                    ${locText ? `
+                        <div style="font-size:0.76rem; color:#475569; display:flex; align-items:center; gap:6px;">
+                            <span class="material-symbols-outlined" style="font-size:15px; color:#dc2626; flex-shrink:0;">location_on</span>
+                            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(locText)}</span>
+                        </div>
+                    ` : ""}
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; background:#f8fafc; border:1px solid #e2e8f0; margin-top:2px;" data-vault-gad-wrap="1">
+                        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                            <div style="width:34px; height:34px; border-radius:10px; background:#f3e8ff; color:#6d28d9; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                <span class="material-symbols-outlined" style="font-size:19px;">${isGadOn ? "visibility" : "visibility_off"}</span>
+                            </div>
+                            <div style="min-width:0;">
+                                <div style="font-size:0.82rem; font-weight:800; color:#0f172a;">GAD Visibility</div>
+                                <div style="font-size:0.7rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${isGadOn ? "Shared with GAD Response Team" : "Private — Admin cannot view"}</div>
+                            </div>
+                        </div>
+                        <button type="button" role="switch" aria-checked="${isGadOn ? "true" : "false"}" data-vault-gad-toggle="${index}" title="Toggle GAD Visibility" style="width:46px; height:26px; border-radius:999px; border:none; padding:3px; background:${isGadOn ? "#10b981" : "#cbd5e1"}; display:flex; align-items:center; justify-content:${isGadOn ? "flex-end" : "flex-start"}; cursor:pointer; flex-shrink:0; transition:background 0.2s;">
+                            <span style="width:20px; height:20px; border-radius:50%; background:#ffffff; box-shadow:0 1px 3px rgba(0,0,0,0.2); display:block;"></span>
                         </button>
                     </div>
-                ` : ""}
+                    <div style="border-top:1px solid #f1f5f9; padding-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                        <button type="button" data-vault-folder-open="${index}" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:9px; border:1px solid #ddd6fe; background:#f5f3ff; color:#5b21b6; font-size:0.78rem; font-weight:800; cursor:pointer;">
+                            <span class="material-symbols-outlined" style="font-size:16px;">visibility</span>
+                            <span>View Incident Details</span>
+                        </button>
+                        <span class="vault-report-status ${receipt.cls}" style="font-size:0.68rem;">${esc(receipt.label)}</span>
+                    </div>
+                </div>
             </article>
         `;
     }).join("");
+}
+
+// (2026-07-13) Full 2-column student incident modal with map, photo viewer & GAD toggle
+let studentVaultModalMapInstance = null;
+function closeStudentIncidentModal() {
+    if (studentVaultModalMapInstance) {
+        try { studentVaultModalMapInstance.remove(); } catch (_) { }
+        studentVaultModalMapInstance = null;
+    }
+    const overlay = document.getElementById("studentIncidentVaultModal");
+    if (overlay) {
+        overlay.classList.remove("active");
+        overlay.style.display = "none";
+    }
+    const photoOverlay = document.getElementById("studentVaultPhotoOverlay");
+    if (photoOverlay) photoOverlay.style.display = "none";
+}
+
+function openStudentVaultPhotoOverlay(url, title) {
+    if (!url) return;
+    const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    let overlay = document.getElementById("studentVaultPhotoOverlay");
+    if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "studentVaultPhotoOverlay";
+        overlay.style.cssText = "position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.88);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;";
+        overlay.addEventListener("click", (e) => {
+            if (e.target === overlay) overlay.style.display = "none";
+        });
+        document.body.appendChild(overlay);
+    }
+    overlay.innerHTML = `
+        <div style="width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;color:#ffffff;gap:12px;">
+            <div style="font-size:0.95rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(title || "Photo Evidence")}</div>
+            <button type="button" id="closeStudentPhotoOverlayBtn" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.12);color:#ffffff;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                <span class="material-symbols-outlined" style="font-size:20px;">close</span>
+            </button>
+        </div>
+        <img src="${esc(url)}" alt="Photo evidence" style="max-width:92vw;max-height:80vh;border-radius:12px;object-fit:contain;box-shadow:0 20px 50px rgba(0,0,0,0.45);background:#0f172a;">
+    `;
+    overlay.style.display = "flex";
+    const closeBtn = document.getElementById("closeStudentPhotoOverlayBtn");
+    if (closeBtn) closeBtn.onclick = () => { overlay.style.display = "none"; };
+}
+
+function openStudentIncidentModal(index) {
+    const r = currentVaultItems[index];
+    if (!r) return;
+    const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const reportNum = r._computedReportNumber || r.reportNumber || (index + 1);
+    const reportNumLabel = `Incident Report #${reportNum}`;
+    const sev = String(r.severity || "Medium");
+    const isGadOn = r.gadVisible !== false;
+    const stLower = String(r.status || "active").toLowerCase();
+    const statusLabel = !isGadOn
+        ? "Private (GAD Off)"
+        : (stLower === "resolved" ? "Resolved by Admin" : (stLower === "acknowledged" ? "Accepted · Under Investigation" : "Received by Admin"));
+    const rawSubmitted = r.submittedAtIso || r.timestamp?.toDate?.() || (typeof r.timestamp?.seconds === "number" ? new Date(r.timestamp.seconds * 1000) : Date.now());
+    const submittedDt = new Date(rawSubmitted);
+    const submittedStr = !Number.isNaN(submittedDt.getTime())
+        ? submittedDt.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" }) + " at " + submittedDt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true })
+        : "Recently";
+    const incDt = r.incidentDateTime ? new Date(r.incidentDateTime) : submittedDt;
+    const incDtStr = !Number.isNaN(incDt.getTime())
+        ? incDt.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" }) + " at " + incDt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true })
+        : "Not specified";
+
+    const profileName = r.userName || appState.profile?.name || appState.user?.name || "Student";
+    const profileId = r.studentId || appState.profile?.studentId || appState.user?.studentId || "";
+    const initials = profileName.split(" ").filter(Boolean).map((n) => n[0]).join("").toUpperCase().slice(0, 2) || "S";
+    const rawLat = Number(r.location?.lat || 0);
+    const rawLng = Number(r.location?.lng || 0);
+    const hasCoords = Math.abs(rawLat) > 0.001 && Math.abs(rawLng) > 0.001;
+    const locAddr = r.incidentLocationText || r.location?.address || "Campus Area";
+    const locFull = hasCoords ? `${locAddr} (${rawLat.toFixed(5)}, ${rawLng.toFixed(5)})` : locAddr;
+
+    let overlay = document.getElementById("studentIncidentVaultModal");
+    if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "studentIncidentVaultModal";
+        overlay.style.cssText = "position:fixed;inset:0;z-index:10040;background:rgba(15,23,42,0.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;";
+        overlay.addEventListener("click", (e) => {
+            if (e.target === overlay) closeStudentIncidentModal();
+        });
+        document.body.appendChild(overlay);
+    }
+
+    const sevKey = sev.toLowerCase();
+    const sevColors = sevKey === "critical"
+        ? { border: "#fecaca", fg: "#b91c1c", pillBg: "#fee2e2" }
+        : (sevKey === "high"
+            ? { border: "#fed7aa", fg: "#c2410c", pillBg: "#ffedd5" }
+            : (sevKey === "low"
+                ? { border: "#a7f3d0", fg: "#047857", pillBg: "#d1fae5" }
+                : { border: "#fde68a", fg: "#b45309", pillBg: "#fef3c7" }));
+    const statusPillColors = !isGadOn
+        ? { bg: "#f1f5f9", fg: "#475569", border: "#cbd5e1" }
+        : (stLower === "resolved"
+            ? { bg: "#dcfce7", fg: "#15803d", border: "#86efac" }
+            : (stLower === "acknowledged"
+                ? { bg: "#fef3c7", fg: "#b45309", border: "#fcd34d" }
+                : { bg: "#dbeafe", fg: "#1d4ed8", border: "#93c5fd" }));
+
+    const savedContacts = Array.isArray(appState.profile?.emergencyContacts)
+        ? appState.profile.emergencyContacts
+        : (appState.profile?.emergencyContact ? [appState.profile.emergencyContact] : []);
+    const validContacts = savedContacts.filter((c) => c && (c.name || c.phone || c.number));
+    const emergencyHtml = validContacts.length
+        ? validContacts.map((c) => `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0;">
+                <div style="min-width:0; flex:1;">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span style="font-size:0.86rem; font-weight:800; color:#0f172a;">${esc(c.name || "Emergency Contact")}</span>
+                        ${c.relation ? `<span style="padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:700; background:#ede9fe; color:#6d28d9;">${esc(c.relation)}</span>` : ""}
+                    </div>
+                    ${(c.phone || c.number) ? `<div style="font-size:0.82rem; font-weight:700; color:#334155; margin-top:3px; user-select:all;">${esc(c.phone || c.number)}</div>` : ""}
+                </div>
+            </div>
+        `).join("")
+        : '<div style="font-size:0.84rem; color:#94a3b8; font-weight:600; padding:8px 10px; border-radius:9px; background:#f8fafc; border:1px dashed #e2e8f0;">No emergency contact saved</div>';
+
+    const linkedG = (appState.linkedGuardians || []).filter((g) => String(g.status || "").toLowerCase() === "accepted");
+    const guardianHtml = linkedG.length
+        ? linkedG.map((g) => `
+            <div style="padding:10px 12px; border-radius:10px; background:#eff6ff; border:1px solid #bfdbfe;">
+                <div style="font-size:0.86rem; font-weight:800; color:#1d4ed8;">${esc(g.guardianName || g.name || "Linked Guardian")}</div>
+                ${(g.guardianPhone || g.guardianEmail) ? `<div style="font-size:0.76rem; font-weight:600; color:#475569; margin-top:2px;">${esc(g.guardianPhone || g.guardianEmail)}</div>` : ""}
+            </div>
+        `).join("")
+        : '<div style="font-size:0.84rem; color:#94a3b8; font-weight:600; padding:8px 10px; border-radius:9px; background:#f8fafc; border:1px dashed #e2e8f0;">No guardian linked</div>';
+
+    // (2026-07-13) Match Admin clean 3-section modal UI with GAD Visibility toggle in sidebar
+    overlay.innerHTML = `
+        <div id="studentVaultModalCard" style="background:#ffffff; width:min(1140px, 95vw); max-height:92vh; border-radius:16px; overflow:hidden; box-shadow:0 24px 64px rgba(15,23,42,0.28); display:flex; flex-direction:column;">
+            <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; gap:12px; background:#ffffff;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                    <span class="material-symbols-outlined" style="color:#7c3aed; font-size:22px;">lock</span>
+                    <div style="min-width:0;">
+                        <h3 style="margin:0; font-size:1.22rem; font-weight:800; line-height:1.2; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(r.reportTitle || "Incident Report")}</h3>
+                        <p style="margin:2px 0 0; font-size:0.84rem; font-weight:600; color:#475569;">${esc(reportNumLabel)}</p>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                    <span style="padding:5px 11px; border-radius:999px; font-size:0.72rem; font-weight:800; background:${statusPillColors.bg}; color:${statusPillColors.fg}; border:1px solid ${statusPillColors.border}; white-space:nowrap;">${esc(statusLabel)}</span>
+                    <button type="button" id="stuVaultModalFsBtn" style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; font-size:0.76rem; font-weight:700; cursor:pointer;">
+                        <span class="material-symbols-outlined" style="font-size:16px;">fullscreen</span>
+                        <span>Fullscreen</span>
+                    </button>
+                    <button type="button" id="stuVaultModalCloseBtn" style="width:34px; height:34px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#475569; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+                        <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+                    </button>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:minmax(0, 1.75fr) minmax(300px, 1fr); overflow:hidden; flex:1; max-height:calc(92vh - 64px); background:#f8fafc;">
+                <div style="padding:20px; overflow-y:auto;">
+                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:22px 24px; box-shadow:0 4px 18px rgba(15,23,42,0.05); display:flex; flex-direction:column; gap:18px;">
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-bottom:14px; border-bottom:1px solid #f1f5f9;">
+                            <span style="padding:4px 11px; border-radius:999px; font-size:0.74rem; font-weight:800; background:${sevColors.pillBg}; color:${sevColors.fg}; border:1px solid ${sevColors.border};">${esc(sev)} Priority</span>
+                            <span style="padding:4px 11px; border-radius:999px; font-size:0.74rem; font-weight:700; background:#f8fafc; color:#334155; border:1px solid #e2e8f0;">${esc(r.category || "Safety Concern")}</span>
+                            <span style="padding:4px 11px; border-radius:999px; font-size:0.74rem; font-weight:700; background:#f3e8ff; color:#6d28d9; border:1px solid #d8b4fe;">Student</span>
+                            <span style="padding:4px 11px; border-radius:999px; font-size:0.74rem; font-weight:700; background:${r.isAnonymous ? "#f1f5f9" : "#ecfdf5"}; color:${r.isAnonymous ? "#334155" : "#047857"}; border:1px solid ${r.isAnonymous ? "#cbd5e1" : "#a7f3d0"};">${r.isAnonymous ? "Anonymous" : "Real Name"}</span>
+                            <span style="padding:4px 11px; border-radius:999px; font-size:0.74rem; font-weight:700; background:${isGadOn ? "#f5f3ff" : "#f1f5f9"}; color:${isGadOn ? "#6d28d9" : "#475569"}; border:1px solid ${isGadOn ? "#ddd6fe" : "#cbd5e1"};">${isGadOn ? "Sent to GAD & Admin" : "Hidden from Admin"}</span>
+                        </div>
+                        <div>
+                            <div style="font-size:0.7rem; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:6px;">Detailed Description</div>
+                            <div style="font-size:0.94rem; line-height:1.6; color:#0f172a; white-space:pre-wrap; padding:12px 14px; border-radius:10px; background:#f8fafc;">${esc(r.description || "No description provided.")}</div>
+                        </div>
+                        ${r.adminReply ? `
+                            <div style="padding:11px 14px; border-radius:10px; background:#eff6ff; border-left:4px solid #2563eb;">
+                                <div style="font-size:0.68rem; font-weight:800; color:#1d4ed8; text-transform:uppercase; letter-spacing:0.04em;">Admin Replied</div>
+                                <div style="font-size:0.86rem; color:#0f172a; margin-top:3px; line-height:1.45; white-space:pre-wrap;">${esc(r.adminReply)}</div>
+                            </div>
+                        ` : ""}
+                        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px 24px; padding:14px 0; border-top:1px solid #f1f5f9; border-bottom:1px solid #f1f5f9;">
+                            <div>
+                                <div style="font-size:0.68rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Date &amp; Time of Incident</div>
+                                <div style="font-size:0.86rem; font-weight:600; color:#0f172a; margin-top:3px;">${esc(incDtStr)}</div>
+                            </div>
+                            <div>
+                                <div style="font-size:0.68rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Exact Location</div>
+                                <div style="font-size:0.86rem; font-weight:600; color:#0f172a; margin-top:3px;">${esc(locAddr)}</div>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <div style="font-size:0.68rem; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.05em;">Emergency Contact</div>
+                                ${emergencyHtml}
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <div style="font-size:0.68rem; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.05em;">Linked Guardian</div>
+                                ${guardianHtml}
+                            </div>
+                            <div style="grid-column:1 / -1;">
+                                <div style="font-size:0.68rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Person(s) Involved / Witnesses</div>
+                                <div style="font-size:0.86rem; font-weight:600; color:#0f172a; margin-top:3px;">${esc(r.involvedParties || "None specified")}</div>
+                            </div>
+                        </div>
+                        ${(() => {
+                            const atts = Array.isArray(r.evidenceAttachments) && r.evidenceAttachments.length
+                                ? r.evidenceAttachments.filter((a) => a && a.url)
+                                : (r.lastPhoto ? [{ kind: r.mediaKind === "video" || String(r.lastPhoto).startsWith("data:video") ? "video" : "image", url: r.lastPhoto }] : []);
+                            if (!atts.length) return '<div style="font-size:0.78rem; color:#94a3b8;">No photo or video evidence attached.</div>';
+                            if (atts[0].kind === "video") {
+                                return `
+                                    <div style="display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:12px; background:#f8fafc; border:1px solid #e2e8f0;">
+                                        <div style="font-size:0.8rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:6px;">
+                                            <span class="material-symbols-outlined" style="font-size:17px; color:#6d28d9;">videocam</span>
+                                            <span>Attached Video Evidence</span>
+                                        </div>
+                                        <video src="${esc(atts[0].url)}" controls style="width:100%; max-height:240px; border-radius:10px; background:#0f172a;"></video>
+                                    </div>
+                                `;
+                            }
+                            return `
+                                <div style="display:flex; flex-direction:column; gap:10px; padding:12px 14px; border-radius:12px; background:#f8fafc; border:1px solid #e2e8f0;">
+                                    <div style="font-size:0.8rem; font-weight:700; color:#0f172a;">Attached Photo Evidence (${atts.length})</div>
+                                    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                                        ${atts.map((a, i) => `<img class="stu-vault-modal-thumb-item" data-photo-url="${esc(a.url)}" src="${esc(a.url)}" alt="Evidence ${i + 1}" style="width:76px; height:76px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1; cursor:pointer;">`).join("")}
+                                    </div>
+                                </div>
+                            `;
+                        })()}
+                    </div>
+                </div>
+                <div style="padding:20px; background:#ffffff; border-left:1px solid #e2e8f0; overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
+                    <div>
+                        <div style="font-size:0.68rem; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">Uploader Information</div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <div style="width:38px; height:38px; border-radius:50%; background:#f3e8ff; color:#6d28d9; border:2px solid #c4b5fd; font-weight:800; font-size:0.82rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${esc(initials)}</div>
+                            <div style="min-width:0;">
+                                <div style="font-size:0.88rem; font-weight:800; color:#0f172a;">${esc(profileName)}</div>
+                                <div style="display:flex; align-items:center; gap:6px; margin-top:2px;">
+                                    <span style="padding:2px 8px; border-radius:999px; font-size:0.62rem; font-weight:800; background:#f3e8ff; color:#6d28d9; border:1px solid #d8b4fe;">STUDENT</span>
+                                    <span style="font-size:0.72rem; color:#64748b;">${profileId ? "#" + esc(profileId) : ""}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;">Recorded Timestamp</div>
+                        <div style="font-size:0.84rem; font-weight:700; color:#0f172a;">${esc(submittedStr)}</div>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;">Location Coordinates</div>
+                        <div style="font-size:0.8rem; color:#1e293b; line-height:1.4;">${esc(locFull)}</div>
+                        <div id="studentVaultModalMap" style="width:100%; height:170px; border-radius:10px; margin-top:8px; border:1px solid #e2e8f0; overflow:hidden;"></div>
+                    </div>
+                    <div>
+                        <div style="font-size:0.68rem; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;">File Metadata</div>
+                        <div style="font-size:0.8rem; color:#475569;">${esc(reportNumLabel)}: ${esc(r.reportTitle || "Report")} (${esc(r.category || "Safety")})</div>
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 13px; border-radius:12px; background:#ffffff; border:1px solid #e2e8f0; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+                        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                            <div style="width:38px; height:38px; border-radius:10px; background:#f3e8ff; color:#6d28d9; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                <span class="material-symbols-outlined" style="font-size:20px;">${isGadOn ? "visibility" : "visibility_off"}</span>
+                            </div>
+                            <div style="min-width:0;">
+                                <div style="font-size:0.84rem; font-weight:800; color:#0f172a;">GAD Visibility</div>
+                                <div style="font-size:0.72rem; color:#64748b;">${isGadOn ? "Shared with GAD Response Team" : "Private — Admin cannot view"}</div>
+                            </div>
+                        </div>
+                        <button type="button" id="stuVaultModalGadToggle" role="switch" aria-checked="${isGadOn ? "true" : "false"}" style="width:48px; height:28px; border-radius:999px; border:none; padding:3px; background:${isGadOn ? "#10b981" : "#cbd5e1"}; display:flex; align-items:center; justify-content:${isGadOn ? "flex-end" : "flex-start"}; cursor:pointer; flex-shrink:0; transition:background 0.2s;">
+                            <span style="width:22px; height:22px; border-radius:50%; background:#ffffff; box-shadow:0 1px 3px rgba(0,0,0,0.2); display:block;"></span>
+                        </button>
+                    </div>
+                    ${r.lastPhoto ? `
+                        <a href="${esc(r.lastPhoto)}" download="${esc((r.reportTitle || "incident_evidence").replace(/[^a-z0-9_-]+/gi, "_") + (r.mediaKind === "video" ? ".mp4" : ".jpg"))}" style="margin-top:auto; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:11px 16px; border-radius:10px; background:#7c3aed; color:#ffffff; font-size:0.84rem; font-weight:800; text-decoration:none;">
+                            <span class="material-symbols-outlined" style="font-size:18px;">download</span>
+                            <span>Download Media</span>
+                        </a>
+                    ` : ""}
+                </div>
+            </div>
+        </div>
+    `;
+    overlay.style.display = "flex";
+    overlay.classList.add("active");
+
+    const closeBtn = document.getElementById("stuVaultModalCloseBtn");
+    if (closeBtn) closeBtn.onclick = closeStudentIncidentModal;
+    const fsBtn = document.getElementById("stuVaultModalFsBtn");
+    const modalCard = document.getElementById("studentVaultModalCard");
+    if (fsBtn && modalCard) {
+        fsBtn.onclick = () => {
+            if (!document.fullscreenElement && modalCard.requestFullscreen) {
+                modalCard.requestFullscreen().catch(() => { });
+            } else if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => { });
+            }
+        };
+    }
+    // (2026-07-13) Open full photo viewer for any thumbnail in multi-photo gallery; was 1 thumb
+    overlay.querySelectorAll(".stu-vault-modal-thumb-item").forEach((imgEl) => {
+        imgEl.onclick = () => openStudentVaultPhotoOverlay(imgEl.dataset.photoUrl || imgEl.src, `${r.reportTitle || "Incident Report"} (${reportNumLabel})`);
+    });
+
+    const modalGadBtn = document.getElementById("stuVaultModalGadToggle");
+    if (modalGadBtn) {
+        modalGadBtn.onclick = async () => {
+            const nextVal = !(r.gadVisible !== false);
+            r.gadVisible = nextVal;
+            await setIncidentReportGadVisibility(r.id, nextVal);
+            renderVaultItems(currentVaultItems);
+            openStudentIncidentModal(index);
+            UI.toast(nextVal ? "GAD Visibility ON — Admin can view this report." : "GAD Visibility OFF — Admin cannot view this report.", nextVal ? "success" : "info");
+        };
+    }
+
+    if (studentVaultModalMapInstance) {
+        try { studentVaultModalMapInstance.remove(); } catch (_) { }
+        studentVaultModalMapInstance = null;
+    }
+    const mapEl = document.getElementById("studentVaultModalMap");
+    if (mapEl && typeof L !== "undefined") {
+        let pinLat = rawLat;
+        let pinLng = rawLng;
+        if (!hasCoords) {
+            const addrLower = String(locAddr || "").toLowerCase();
+            const bldgs = typeof getActiveCampusBuildings === "function" ? getActiveCampusBuildings() : [];
+            const matched = bldgs.find((b) => addrLower && addrLower.includes(String(b.name || "").toLowerCase()));
+            if (matched?.coords) {
+                pinLat = Number(matched.coords[0]);
+                pinLng = Number(matched.coords[1]);
+            } else {
+                pinLat = 11.2572;
+                pinLng = 124.0005;
+            }
+        }
+        const m = L.map(mapEl, { zoomControl: true, attributionControl: false }).setView([pinLat, pinLng], 17);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(m);
+        const poly = typeof getCampusGeofencePolygon === "function" ? getCampusGeofencePolygon() : [];
+        if (Array.isArray(poly) && poly.length >= 3) {
+            L.polygon(poly, { color: "#dc2626", weight: 2, dashArray: "5,5", fillOpacity: 0.06 }).addTo(m);
+        }
+        const pinIcon = L.divIcon({
+            className: "stu-vault-modal-pin",
+            html: '<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#dc2626;border:2px solid #ffffff;transform:rotate(-45deg);box-shadow:0 3px 10px rgba(220,38,38,0.45);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:50%;background:#ffffff;transform:rotate(45deg);"></div></div>',
+            iconSize: [26, 26],
+            iconAnchor: [13, 26]
+        });
+        L.marker([pinLat, pinLng], { icon: pinIcon }).addTo(m);
+        studentVaultModalMapInstance = m;
+        setTimeout(() => { try { m.invalidateSize(); m.setView([pinLat, pinLng], 17); } catch (_) { } }, 180);
+    }
 }
 
 function getVaultSelectionKey(item) {
@@ -1796,7 +2227,41 @@ if (vaultGrid) {
         }
 
         if (appState.vaultSelectionMode) {
-            const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
+            const folderBackBtn = e.target.closest("[data-vault-folder-back]");
+        if (folderBackBtn) {
+            activeVaultFolderIndex = null;
+            renderVaultItems(currentVaultItems);
+            return;
+        }
+
+        // (2026-07-13) Handle student vault GAD visibility toggle & modal open; was inline folder
+        const gadToggleBtn = e.target.closest("[data-vault-gad-toggle]");
+        if (gadToggleBtn) {
+            e.stopPropagation();
+            const idx = parseInt(gadToggleBtn.dataset.vaultGadToggle, 10);
+            const r = currentVaultItems[idx];
+            if (r) {
+                const nextVal = !(r.gadVisible !== false);
+                r.gadVisible = nextVal;
+                await setIncidentReportGadVisibility(r.id, nextVal);
+                renderVaultItems(currentVaultItems);
+                UI.toast(nextVal ? "GAD Visibility ON — Admin can view this report." : "GAD Visibility OFF — Admin cannot view this report.", nextVal ? "success" : "info");
+            }
+            return;
+        }
+        if (e.target.closest("[data-vault-gad-wrap]")) {
+            e.stopPropagation();
+            return;
+        }
+
+        const folderOpenCard = e.target.closest("[data-vault-folder-open]");
+        if (folderOpenCard) {
+            const idx = parseInt(folderOpenCard.dataset.vaultFolderOpen, 10);
+            openStudentIncidentModal(idx);
+            return;
+        }
+
+        const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
         if (reportPhotoTrigger) {
             const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
             const r = currentVaultItems[idx];
@@ -1858,6 +2323,40 @@ if (vaultGrid) {
             return; // Prevent triggering tile click
         }
 
+        const folderBackBtn = e.target.closest("[data-vault-folder-back]");
+        if (folderBackBtn) {
+            activeVaultFolderIndex = null;
+            renderVaultItems(currentVaultItems);
+            return;
+        }
+
+        // (2026-07-13) Handle student vault GAD visibility toggle & modal open; was inline folder
+        const gadToggleBtn = e.target.closest("[data-vault-gad-toggle]");
+        if (gadToggleBtn) {
+            e.stopPropagation();
+            const idx = parseInt(gadToggleBtn.dataset.vaultGadToggle, 10);
+            const r = currentVaultItems[idx];
+            if (r) {
+                const nextVal = !(r.gadVisible !== false);
+                r.gadVisible = nextVal;
+                await setIncidentReportGadVisibility(r.id, nextVal);
+                renderVaultItems(currentVaultItems);
+                UI.toast(nextVal ? "GAD Visibility ON — Admin can view this report." : "GAD Visibility OFF — Admin cannot view this report.", nextVal ? "success" : "info");
+            }
+            return;
+        }
+        if (e.target.closest("[data-vault-gad-wrap]")) {
+            e.stopPropagation();
+            return;
+        }
+
+        const folderOpenCard = e.target.closest("[data-vault-folder-open]");
+        if (folderOpenCard) {
+            const idx = parseInt(folderOpenCard.dataset.vaultFolderOpen, 10);
+            openStudentIncidentModal(idx);
+            return;
+        }
+
         const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
         if (reportPhotoTrigger) {
             const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
@@ -1888,6 +2387,17 @@ if (vaultGrid) {
             e.preventDefault();
             return;
         }
+        const folderBackBtn = e.target.closest("[data-vault-folder-back]");
+        if (folderBackBtn) {
+            activeVaultFolderIndex = null;
+            renderVaultItems(currentVaultItems);
+            return;
+        }
+        // (2026-07-13) Keep contextmenu non-async without GAD toggle; was duplicate await
+        if (e.target.closest("[data-vault-gad-wrap]") || e.target.closest("[data-vault-folder-open]")) {
+            return;
+        }
+
         const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
         if (reportPhotoTrigger) {
             const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
@@ -4688,11 +5198,11 @@ if (notifList) {
                         closeNotifications();
                         // (2026-07-13) Use setActiveView for GAD redirect; was switchPage
                         if (typeof setActiveView === 'function') setActiveView('gad');
-                    } else if (nType === 'chat_message' || nType === 'gad' || nType === 'gad_reply' || nText.includes('gad') || nText.includes('reply') || nText.includes('message') || nText.includes('support')) {
+                    } else if (nType === 'chat_message' || nType === 'gad' || nType === 'gad_reply' || nType === 'incident_admin_reply' || nText.includes('gad') || nText.includes('reply') || nText.includes('replied') || nText.includes('message') || nText.includes('support')) {
                         closeNotifications();
-                        // (2026-07-13) Open exact named/anon thread from notif relatedId; was chooser
+                        // (2026-07-13) Open exact named/anon GAD Support thread on admin report reply
                         const relId = String(target.relatedId || '');
-                        const notifMode = (relId.includes('__anon') || relId.includes('anon_')) ? 'anonymous' : (relId ? 'named' : null);
+                        const notifMode = (relId.includes('__anon') || relId.includes('anon_')) ? 'anonymous' : (relId ? 'named' : 'named');
                         if (typeof openGadPmModal === 'function') openGadPmModal(notifMode);
                     }
                 }
@@ -5994,6 +6504,26 @@ if (sosButton && sosRing) {
                 const titleEl = document.getElementById("incTitle");
                 const catEl = document.getElementById("incCategory");
                 const sevEl = document.getElementById("incSeverity");
+                // (2026-07-13) Color-code incident urgency dropdown on student form; was plain
+                const applySeveritySelectColor = () => {
+                    if (!sevEl) return;
+                    const v = String(sevEl.value || "Medium").toLowerCase();
+                    const map = v === "critical"
+                        ? { bg: "#fef2f2", fg: "#b91c1c", border: "#fca5a5" }
+                        : (v === "high"
+                            ? { bg: "#fff7ed", fg: "#c2410c", border: "#fdba74" }
+                            : (v === "low"
+                                ? { bg: "#ecfdf5", fg: "#047857", border: "#6ee7b7" }
+                                : { bg: "#fffbeb", fg: "#b45309", border: "#fcd34d" }));
+                    sevEl.style.background = map.bg;
+                    sevEl.style.color = map.fg;
+                    sevEl.style.borderColor = map.border;
+                    sevEl.style.fontWeight = "800";
+                };
+                if (sevEl) {
+                    applySeveritySelectColor();
+                    sevEl.addEventListener("change", applySeveritySelectColor);
+                }
                 const dtEl = document.getElementById("incDateTime");
                 const locEl = document.getElementById("incLocationText");
                 const invEl = document.getElementById("incInvolved");
@@ -6001,7 +6531,7 @@ if (sosButton && sosRing) {
                 const fileInput = document.getElementById("incEvidenceInput");
                 const fileLabel = document.getElementById("incEvidenceLabel");
                 const previewWrap = document.getElementById("incEvidencePreviewWrap");
-                const previewImg = document.getElementById("incEvidencePreview");
+                const previewGrid = document.getElementById("incEvidencePreviewGrid");
                 const removeBtn = document.getElementById("incEvidenceRemoveBtn");
                 const gadCheck = document.getElementById("incSendToGad");
                 const anonCheck = document.getElementById("incAnonymous");
@@ -6011,7 +6541,8 @@ if (sosButton && sosRing) {
                 const countEl = document.getElementById("myIncidentReportsCount");
                 if (!form) return;
 
-                let evidenceDataUrl = "";
+                // (2026-07-13) Support 2-3 photos or 1 60s video for evidence; was single photo
+                let evidenceAttachments = [];
                 const setDefaultDt = () => {
                     if (!dtEl) return;
                     const now = new Date();
@@ -6027,7 +6558,7 @@ if (sosButton && sosRing) {
                         const img = new Image();
                         img.onerror = () => reject(new Error("Invalid image file."));
                         img.onload = () => {
-                            const maxDim = 1024;
+                            const maxDim = 900;
                             let { width, height } = img;
                             if (width > maxDim || height > maxDim) {
                                 const scale = Math.min(maxDim / width, maxDim / height);
@@ -6038,32 +6569,140 @@ if (sosButton && sosRing) {
                             canvas.width = width;
                             canvas.height = height;
                             canvas.getContext("2d").drawImage(img, 0, 0, width, height);
-                            resolve(canvas.toDataURL("image/jpeg", 0.72));
+                            resolve(canvas.toDataURL("image/jpeg", 0.68));
                         };
                         img.src = reader.result;
                     };
                     reader.readAsDataURL(file);
                 });
 
+                const readVideoMetadata = (file) => new Promise((resolve, reject) => {
+                    const objectUrl = URL.createObjectURL(file);
+                    const vid = document.createElement("video");
+                    vid.preload = "metadata";
+                    vid.onloadedmetadata = () => {
+                        const dur = Number(vid.duration || 0);
+                        resolve({ durationSec: dur, previewUrl: objectUrl });
+                    };
+                    vid.onerror = () => {
+                        URL.revokeObjectURL(objectUrl);
+                        reject(new Error("Could not read video file."));
+                    };
+                    vid.src = objectUrl;
+                });
+
+                const renderEvidencePreview = () => {
+                    if (!previewWrap || !previewGrid) return;
+                    if (!evidenceAttachments.length) {
+                        previewWrap.hidden = true;
+                        previewGrid.innerHTML = "";
+                        if (fileLabel) fileLabel.textContent = "Tap to upload 2–3 photos or 1 video (max 1 min)";
+                        return;
+                    }
+                    previewWrap.hidden = false;
+                    const isVideo = evidenceAttachments[0]?.kind === "video";
+                    if (fileLabel) {
+                        if (isVideo) {
+                            const s = Math.round(evidenceAttachments[0].durationSec || 0);
+                            fileLabel.textContent = `1 video selected (${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")})`;
+                        } else {
+                            fileLabel.textContent = `${evidenceAttachments.length} of 3 photos selected${evidenceAttachments.length < 2 ? " (add at least 1 more)" : ""}`;
+                        }
+                    }
+                    previewGrid.innerHTML = evidenceAttachments.map((att, idx) => {
+                        if (att.kind === "video") {
+                            const s = Math.round(att.durationSec || 0);
+                            return `
+                                <div style="position:relative; width:100%; max-width:340px; border-radius:12px; overflow:hidden; border:1px solid #cbd5e1; background:#0f172a;">
+                                    <video src="${att.previewUrl || att.url}" controls style="width:100%; max-height:200px; display:block;"></video>
+                                    <div style="padding:6px 10px; background:#f8fafc; font-size:0.74rem; font-weight:700; color:#334155; display:flex; justify-content:space-between;">
+                                        <span>${att.name}</span>
+                                        <span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                        return `
+                            <div style="position:relative; width:88px; height:88px; border-radius:10px; overflow:hidden; border:1px solid #cbd5e1; background:#f8fafc;">
+                                <img src="${att.url}" alt="Evidence ${idx + 1}" style="width:100%; height:100%; object-fit:cover; display:block;">
+                                <button type="button" data-remove-evidence-idx="${idx}" title="Remove photo" style="position:absolute; top:4px; right:4px; width:22px; height:22px; border-radius:50%; border:none; background:rgba(15,23,42,0.75); color:#ffffff; font-size:14px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;">×</button>
+                            </div>
+                        `;
+                    }).join("");
+                };
+
+                previewGrid?.addEventListener("click", (e) => {
+                    const btn = e.target.closest("[data-remove-evidence-idx]");
+                    if (!btn) return;
+                    const idx = parseInt(btn.dataset.removeEvidenceIdx, 10);
+                    if (!Number.isNaN(idx)) {
+                        evidenceAttachments.splice(idx, 1);
+                        renderEvidencePreview();
+                    }
+                });
+
                 fileInput?.addEventListener("change", async () => {
-                    const file = fileInput.files?.[0];
-                    if (!file) return;
+                    const files = Array.from(fileInput.files || []);
+                    if (!files.length) return;
+                    const videos = files.filter((f) => String(f.type || "").startsWith("video/"));
+                    const images = files.filter((f) => String(f.type || "").startsWith("image/"));
                     try {
-                        evidenceDataUrl = await compressEvidenceImage(file);
-                        if (previewImg) previewImg.src = evidenceDataUrl;
-                        if (previewWrap) previewWrap.hidden = false;
-                        if (fileLabel) fileLabel.textContent = file.name;
+                        if (videos.length > 0) {
+                            if (videos.length > 1 || images.length > 0) {
+                                showToast("Upload either 2–3 photos OR 1 video (max 1 minute), not both.", "error");
+                                fileInput.value = "";
+                                return;
+                            }
+                            const vFile = videos[0];
+                            if (vFile.size > 30 * 1024 * 1024) {
+                                showToast("Video file is too large (max 30 MB).", "error");
+                                fileInput.value = "";
+                                return;
+                            }
+                            const { durationSec, previewUrl } = await readVideoMetadata(vFile);
+                            if (durationSec > 60.5) {
+                                URL.revokeObjectURL(previewUrl);
+                                showToast("Video must be 1 minute (60 seconds) or shorter.", "error");
+                                fileInput.value = "";
+                                return;
+                            }
+                            evidenceAttachments = [{
+                                kind: "video",
+                                file: vFile,
+                                previewUrl,
+                                url: "",
+                                name: vFile.name,
+                                durationSec
+                            }];
+                            renderEvidencePreview();
+                        } else if (images.length > 0) {
+                            const existingPhotos = evidenceAttachments.filter((a) => a.kind === "image");
+                            const combinedCount = existingPhotos.length + images.length;
+                            if (combinedCount > 3) {
+                                showToast("You can upload up to 3 photos only.", "error");
+                            }
+                            const slotsLeft = Math.max(0, 3 - existingPhotos.length);
+                            const toAdd = images.slice(0, slotsLeft);
+                            const nextList = [...existingPhotos];
+                            for (const imgFile of toAdd) {
+                                const dataUrl = await compressEvidenceImage(imgFile);
+                                nextList.push({ kind: "image", url: dataUrl, name: imgFile.name });
+                            }
+                            evidenceAttachments = nextList;
+                            renderEvidencePreview();
+                        }
                     } catch (err) {
-                        showToast(err?.message || "Could not load evidence photo.", "error");
+                        showToast(err?.message || "Could not load evidence file.", "error");
+                    } finally {
+                        fileInput.value = "";
                     }
                 });
 
                 removeBtn?.addEventListener("click", () => {
-                    evidenceDataUrl = "";
+                    evidenceAttachments.forEach((a) => { if (a.previewUrl) try { URL.revokeObjectURL(a.previewUrl); } catch (_) { } });
+                    evidenceAttachments = [];
                     if (fileInput) fileInput.value = "";
-                    if (previewImg) previewImg.src = "";
-                    if (previewWrap) previewWrap.hidden = true;
-                    if (fileLabel) fileLabel.textContent = "Tap to upload photo evidence";
+                    renderEvidencePreview();
                 });
 
                 const renderMyReports = async () => {
@@ -6097,9 +6736,124 @@ if (sosButton && sosRing) {
                 window.refreshStudentIncidentReports = renderMyReports;
                 setTimeout(renderMyReports, 600);
 
+                // (2026-07-13) Interactive CTU geofence & landmark pinpoint map for incident location; was text only
+                const incMapEl = document.getElementById("incidentLocationMap");
+                const incPinStatusEl = document.getElementById("incPinStatusLabel");
+                const incResetPinBtn = document.getElementById("incResetPinBtn");
+                let incPickerMap = null;
+                let incPinMarker = null;
+                let pinnedIncidentCoords = null;
+                let lastAutoLocationText = "";
+
+                const setIncidentPin = (lat, lng, forcedLandmarkName = "") => {
+                    if (!incPickerMap || typeof L === "undefined") return;
+                    const isInside = typeof isPointInPolygon === "function"
+                        ? isPointInPolygon([lat, lng], getCampusGeofencePolygon())
+                        : true;
+                    const nearest = forcedLandmarkName || (typeof getNearestLandmark === "function" ? getNearestLandmark(lat, lng) : "");
+                    const labelText = forcedLandmarkName
+                        ? forcedLandmarkName
+                        : (nearest ? `Near ${nearest}` : `Pinned (${lat.toFixed(5)}, ${lng.toFixed(5)})`);
+
+                    const pinIcon = L.divIcon({
+                        className: "sos-hotspot-marker",
+                        html: `<div style="position:relative; width:28px; height:28px; display:flex; align-items:center; justify-content:center;">
+                                    <div style="position:absolute; width:28px; height:28px; background:rgba(209,31,52,0.28); border-radius:50%;"></div>
+                                    <div style="width:16px; height:16px; background:#d11f34; border:2px solid #ffffff; border-radius:50%; box-shadow:0 2px 8px rgba(209,31,52,0.55);"></div>
+                                </div>`,
+                        iconSize: [28, 28],
+                        iconAnchor: [14, 14]
+                    });
+                    if (!incPinMarker) {
+                        incPinMarker = L.marker([lat, lng], { icon: pinIcon, draggable: true }).addTo(incPickerMap);
+                        incPinMarker.on("dragend", () => {
+                            const pos = incPinMarker.getLatLng();
+                            setIncidentPin(pos.lat, pos.lng);
+                        });
+                    } else {
+                        incPinMarker.setLatLng([lat, lng]);
+                    }
+                    pinnedIncidentCoords = { lat, lng, address: labelText, isInside, outOfBounds: !isInside };
+                    if (incPinStatusEl) {
+                        incPinStatusEl.textContent = `Pinned: ${labelText}`;
+                        incPinStatusEl.classList.add("is-pinned");
+                    }
+                    if (locEl && (!locEl.value.trim() || locEl.value.trim() === lastAutoLocationText)) {
+                        locEl.value = labelText;
+                        lastAutoLocationText = labelText;
+                    }
+                };
+
+                const initIncidentLocationMap = () => {
+                    if (!incMapEl || incPickerMap || typeof L === "undefined") return;
+                    const geofence = typeof getCampusGeofencePolygon === "function" ? getCampusGeofencePolygon() : currentStudentGeofence;
+                    const buildings = typeof getActiveCampusBuildings === "function" ? getActiveCampusBuildings() : currentStudentBuildings;
+                    incPickerMap = L.map(incMapEl, {
+                        zoomControl: true,
+                        attributionControl: false
+                    }).setView(CAMPUS_CENTER, 17);
+                    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(incPickerMap);
+                    if (Array.isArray(geofence) && geofence.length >= 3) {
+                        L.polygon(geofence, {
+                            color: "#5a1fe0",
+                            weight: 3,
+                            dashArray: "3, 6",
+                            fillColor: "#7c3aed",
+                            fillOpacity: 0.08
+                        }).addTo(incPickerMap);
+                    }
+                    (buildings || []).forEach((b) => {
+                        if (!Array.isArray(b?.coords) || b.coords.length !== 2) return;
+                        const bIcon = L.divIcon({
+                            className: "campus-facility-icon-marker",
+                            html: `<div style="background:#ffffff; border-radius:50%; width:28px; height:28px; box-shadow:0 2px 8px rgba(24,20,40,0.18); border:2px solid #5a1fe0; display:flex; align-items:center; justify-content:center; cursor:pointer;"><span class="material-symbols-outlined" style="font-size:15px; color:#5a1fe0;">${b.icon || "location_on"}</span></div>`,
+                            iconSize: [28, 28],
+                            iconAnchor: [14, 14]
+                        });
+                        const bm = L.marker(b.coords, { icon: bIcon }).addTo(incPickerMap);
+                        bm.bindTooltip(b.name, { direction: "top", offset: [0, -14] });
+                        bm.on("click", (ev) => {
+                            L.DomEvent.stopPropagation(ev);
+                            setIncidentPin(b.coords[0], b.coords[1], b.name);
+                        });
+                    });
+                    incPickerMap.on("click", (ev) => {
+                        setIncidentPin(ev.latlng.lat, ev.latlng.lng);
+                    });
+                    setTimeout(() => { incPickerMap?.invalidateSize(); }, 150);
+                };
+
+                if (incMapEl) {
+                    if ("IntersectionObserver" in window) {
+                        const io = new IntersectionObserver((entries) => {
+                            if (entries.some((e) => e.isIntersecting)) {
+                                initIncidentLocationMap();
+                                setTimeout(() => { incPickerMap?.invalidateSize(); }, 120);
+                            }
+                        }, { threshold: 0.05 });
+                        io.observe(incMapEl);
+                    } else {
+                        setTimeout(initIncidentLocationMap, 400);
+                    }
+                }
+
+                incResetPinBtn?.addEventListener("click", () => {
+                    if (incPinMarker && incPickerMap) {
+                        incPickerMap.removeLayer(incPinMarker);
+                        incPinMarker = null;
+                    }
+                    pinnedIncidentCoords = null;
+                    if (incPinStatusEl) {
+                        incPinStatusEl.textContent = "Tap map or a CTU landmark to pin";
+                        incPinStatusEl.classList.remove("is-pinned");
+                    }
+                    incPickerMap?.setView(CAMPUS_CENTER, 17);
+                });
+
                 form.addEventListener("submit", async (e) => {
                     e.preventDefault();
-                    const uid = appState.user?.uid;
+                    // (2026-07-13) Fallback UID & 2.5s GPS timeout so submit never hangs; was blocking
+                    const uid = appState.user?.uid || auth.currentUser?.uid || localStorage.getItem("securo_session_token");
                     if (!uid) {
                         showToast("Please sign in again to submit a report.", "error");
                         return;
@@ -6111,10 +6865,20 @@ if (sosButton && sosRing) {
                         showToast("Please fill in the report title, location, and description.", "error");
                         return;
                     }
+                    // (2026-07-13) Enforce 2-3 photos or 1 video when evidence is attached; was 1 photo
+                    if (evidenceAttachments.length === 1 && evidenceAttachments[0]?.kind === "image") {
+                        showToast("Please upload 2–3 photos (or 1 video up to 1 minute) for evidence.", "error");
+                        return;
+                    }
                     if (submitBtn) submitBtn.disabled = true;
                     if (statusPillText) statusPillText.textContent = "Submitting...";
                     try {
-                        const loc = await captureSosLocationSnapshot().catch(() => appState.lastLocation || { lat: 0, lng: 0 });
+                        const loc = pinnedIncidentCoords
+                            ? { ...pinnedIncidentCoords, address: locationText || pinnedIncidentCoords.address }
+                            : await Promise.race([
+                                captureSosLocationSnapshot().catch(() => appState.lastLocation || { lat: 0, lng: 0 }),
+                                new Promise((resolve) => setTimeout(() => resolve(appState.lastLocation || { lat: 0, lng: 0 }), 2500))
+                            ]);
                         await submitIncidentReport(uid, {
                             reportTitle: title,
                             category: catEl?.value || "Safety Concern",
@@ -6123,9 +6887,12 @@ if (sosButton && sosRing) {
                             incidentLocationText: locationText,
                             involvedParties: (invEl?.value || "").trim(),
                             description,
-                            evidencePhoto: evidenceDataUrl,
+                            evidencePhoto: evidenceAttachments[0]?.kind === "image" ? evidenceAttachments[0].url : "",
+                            evidenceAttachments,
                             sendToGad: gadCheck ? gadCheck.checked : true,
                             isAnonymous: anonCheck ? anonCheck.checked : false,
+                            // (2026-07-13) Pass student messaging alias for anonymous reports; was omitted
+                            anonymousAlias: (anonCheck && anonCheck.checked) ? (getSavedAnonAlias(uid) || '') : '',
                             location: loc,
                             role: appState.user?.role || "student",
                             userName: appState.user?.name || "",
@@ -6134,6 +6901,8 @@ if (sosButton && sosRing) {
                         });
                         form.reset();
                         setDefaultDt();
+                        incResetPinBtn?.click();
+                        lastAutoLocationText = "";
                         if (gadCheck) gadCheck.checked = true;
                         removeBtn?.click();
                         if (statusPillText) statusPillText.textContent = "Report Sent";

@@ -335,6 +335,18 @@
                                             <input type="text" id="incLocationText" maxlength="120" required placeholder="e.g., 2nd Floor Hallway, IT Building">
                                         </label>
 
+                                        <!-- (2026-07-13) CTU geofence & landmark pinpoint map for exact location; was text only -->
+                                        <div class="incident-field incident-field-full incident-map-picker-wrap" id="incidentLocationPickerWrap">
+                                            <div class="incident-map-picker-head">
+                                                <span>Pinpoint on CTU Campus Map</span>
+                                                <div class="incident-map-picker-meta">
+                                                    <span class="incident-pin-chip" id="incPinStatusLabel">Tap map or a CTU landmark to pin</span>
+                                                    <button type="button" class="incident-pin-reset-btn" id="incResetPinBtn">Reset View</button>
+                                                </div>
+                                            </div>
+                                            <div id="incidentLocationMap" class="incident-location-map" aria-label="CTU Campus Incident Location Map"></div>
+                                        </div>
+
                                         <label class="incident-field incident-field-full">
                                             <span>Person(s) Involved / Witnesses (Optional)</span>
                                             <input type="text" id="incInvolved" maxlength="160" placeholder="Names, descriptions, or witnesses if known">
@@ -345,19 +357,20 @@
                                             <textarea id="incDescription" rows="4" maxlength="2000" required placeholder="Describe what happened, when it started, and any key details for Admin and GAD investigation..."></textarea>
                                         </label>
 
+                                        <!-- (2026-07-13) Support 2-3 photos or 1 1-minute video for evidence; was single photo -->
                                         <div class="incident-field incident-field-full">
-                                            <span>Photo Evidence (Optional)</span>
+                                            <span>Photo or Video Evidence (Optional — 2–3 photos or 1 video max 1 min)</span>
                                             <label class="incident-upload-box" for="incEvidenceInput">
-                                                <input type="file" id="incEvidenceInput" accept="image/*" hidden>
+                                                <input type="file" id="incEvidenceInput" accept="image/*,video/*" multiple hidden>
                                                 <span class="material-symbols-outlined">add_a_photo</span>
-                                                <strong id="incEvidenceLabel">Tap to upload photo evidence</strong>
-                                                <small>Supports JPG, PNG, WebP. Automatically compressed for fast upload.</small>
+                                                <strong id="incEvidenceLabel">Tap to upload 2–3 photos or 1 video (max 1 min)</strong>
+                                                <small>Supports 2–3 JPG/PNG/WebP photos or 1 MP4/WebM video (up to 60 seconds).</small>
                                             </label>
-                                            <div class="incident-evidence-preview" id="incEvidencePreviewWrap" hidden>
-                                                <img id="incEvidencePreview" alt="Evidence preview">
-                                                <button type="button" class="incident-remove-photo-btn" id="incEvidenceRemoveBtn">
+                                            <div class="incident-evidence-preview" id="incEvidencePreviewWrap" hidden style="flex-direction:column; align-items:stretch; gap:10px;">
+                                                <div id="incEvidencePreviewGrid" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"></div>
+                                                <button type="button" class="incident-remove-photo-btn" id="incEvidenceRemoveBtn" style="align-self:flex-start;">
                                                     <span class="material-symbols-outlined">delete</span>
-                                                    <span>Remove Photo</span>
+                                                    <span>Clear Evidence</span>
                                                 </button>
                                             </div>
                                         </div>
@@ -382,16 +395,7 @@
                                         </button>
                                     </div>
                                 </form>
-
-                                <div class="incident-history-card">
-                                    <div class="incident-history-head">
-                                        <h3>My Submitted Reports</h3>
-                                        <span id="myIncidentReportsCount">0 reports</span>
-                                    </div>
-                                    <div class="incident-history-list" id="myIncidentReportsList">
-                                        <div class="empty-state">No incident reports submitted yet.</div>
-                                    </div>
-                                </div>
+                                <!-- (2026-07-13) Removed redundant My Submitted Reports; now in Digital Vault -->
                             </div>
                         </section>
 
