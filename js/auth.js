@@ -172,9 +172,10 @@ export const getFriendlyAuthMessage = (error, mode = "login", roleLabel = "accou
                 }
                 isIdLogin = true;
                 const numericId = cleanIdentifier.replace(/\D/g, '');
+                // (2026-07-13) Allow staff lookup on staff login; was student-only
                 const [foundEmail, idRecord] = await Promise.all([
                     getEmailByStudentId(numericId).catch(() => null),
-                    findStudentUidByStudentId(numericId).catch(() => null)
+                    findStudentUidByStudentId(numericId, { allowStaff: roleNorm === 'staff' }).catch(() => null)
                 ]);
                 matchedRecord = idRecord || null;
                 if (foundEmail && foundEmail.includes('@')) {
@@ -194,6 +195,13 @@ export const getFriendlyAuthMessage = (error, mode = "login", roleLabel = "accou
                     throw new Error("Invalid email format. Please check your email address (e.g. name@gmail.com).");
                 }
                 email = emailValidation.value;
+                // (2026-07-13) Resolve guardian authEmail by guardian role; was any role
+                if (roleNorm === 'guardian') {
+                    const gProf = await findUserByEmail(email, { skipLocalFallback: true, role: 'guardian' }).catch(() => null);
+                    if (gProf?.authEmail && gProf.authEmail.includes('@')) {
+                        email = gProf.authEmail;
+                    }
+                }
             } else if (/^\d+$/.test(cleanIdentifier)) {
                 if (roleNorm === 'guardian' || roleNorm === 'admin') {
                     throw new Error(`Invalid email format. Please enter your ${roleCap.toLowerCase()} email address.`);

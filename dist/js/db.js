@@ -1238,19 +1238,8 @@ export const isStudentIdTaken = async (studentId, excludeUid = null) => {
  * Find user email by Student ID
  * @param {string} studentId 
  */
-// (2026-07-13) Lookup email from user directory & Firestore; was query only
 // (2026-07-13) Query live Firestore users first before local cache; was stale localStorage first
 export const getEmailByStudentId = async (studentId) => {
-    try {
-        const raw = localStorage.getItem('securo_user_directory');
-        if (raw) {
-            const dir = JSON.parse(raw);
-            const found = Object.values(dir).find(u => String(u.studentId || '') === String(studentId));
-            // (2026-07-13) Prefer authEmail over recovery email; was email only
-            if (found?.authEmail) return found.authEmail;
-            if (found?.email) return found.email;
-        }
-    } catch (_) { }
     try {
         const q = query(collection(db, "users"), where("studentId", "==", String(studentId)));
         const querySnapshot = await getDocs(q);
@@ -3194,6 +3183,17 @@ export const deleteUserRecord = async (userId, extraHint = null) => {
     try {
         try {
             await deleteDoc(doc(db, "users", userId));
+            // (2026-07-13) Also purge any duplicate users docs with same email & role; was single doc
+            if (profile?.email && profile?.role) {
+                const dupSnap = await getDocs(query(collection(db, "users"), where("email", "==", String(profile.email).trim().toLowerCase()))).catch(() => null);
+                const dupDeletes = [];
+                dupSnap?.docs?.forEach((d) => {
+                    if (d.id !== userId && String(d.data()?.role || "").toLowerCase() === String(profile.role).toLowerCase()) {
+                        dupDeletes.push(deleteDoc(doc(db, "users", d.id)).catch(() => { }));
+                    }
+                });
+                if (dupDeletes.length) await Promise.all(dupDeletes);
+            }
         } catch (delDocErr) {
             if (isPermissionDeniedError(delDocErr)) throw delDocErr;
             await setDoc(doc(db, "users", userId), {
@@ -3243,27 +3243,46 @@ export const deleteUserRecord = async (userId, extraHint = null) => {
             });
             await Promise.all(Array.from(notifIds).map((id) => deleteDoc(doc(db, "notifications", id)).catch(() => { })));
 
-            const [attSnap, sosUserSnap, sosStudentSnap, vaultSnap] = await Promise.all([
+            // (2026-07-13) Delete all user records across collections; was missing gad_messages/markers/audit
+            const [attSnap, attStuSnap, sosUserSnap, sosStudentSnap, vaultSnap, vaultAuthSnap] = await Promise.all([
                 getDocs(query(collection(db, "attendance"), where("userId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "attendance"), where("studentUid", "==", userId))).catch(() => null),
                 getDocs(query(collection(db, "sos_logs"), where("userId", "==", userId))).catch(() => null),
                 getDocs(query(collection(db, "sos_logs"), where("studentUid", "==", userId))).catch(() => null),
-                getDocs(query(collection(db, "emergency_posts"), where("userId", "==", userId))).catch(() => null)
+                getDocs(query(collection(db, "emergency_posts"), where("userId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "emergency_posts"), where("authorId", "==", userId))).catch(() => null)
             ]);
             const historyDeletes = [];
             attSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "attendance", d.id)).catch(() => { })));
+            attStuSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "attendance", d.id)).catch(() => { })));
             sosUserSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
             sosStudentSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "sos_logs", d.id)).catch(() => { })));
             vaultSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "emergency_posts", d.id)).catch(() => { })));
+            vaultAuthSnap?.docs?.forEach((d) => historyDeletes.push(deleteDoc(doc(db, "emergency_posts", d.id)).catch(() => { })));
             await Promise.all(historyDeletes);
 
-            const [sentMsgsSnap, recvMsgsSnap] = await Promise.all([
+            const [sentMsgsSnap, recvMsgsSnap, gadUserSnap, gadSenderSnap, markerSnap, auditActorSnap, auditTargetSnap] = await Promise.all([
                 getDocs(query(collection(db, "messages"), where("senderId", "==", userId))).catch(() => null),
-                getDocs(query(collection(db, "messages"), where("receiverId", "==", userId))).catch(() => null)
+                getDocs(query(collection(db, "messages"), where("receiverId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "gad_messages"), where("userId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "gad_messages"), where("senderId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "markers"), where("userId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "audit_logs"), where("actorId", "==", userId))).catch(() => null),
+                getDocs(query(collection(db, "audit_logs"), where("targetUid", "==", userId))).catch(() => null)
             ]);
             const msgIds = new Set();
             sentMsgsSnap?.docs?.forEach((d) => msgIds.add(d.id));
             recvMsgsSnap?.docs?.forEach((d) => msgIds.add(d.id));
-            await Promise.all(Array.from(msgIds).map((id) => deleteDoc(doc(db, "messages", id)).catch(() => { })));
+            const extraDeletes = [
+                deleteDoc(doc(db, "markers", userId)).catch(() => { }),
+                ...Array.from(msgIds).map((id) => deleteDoc(doc(db, "messages", id)).catch(() => { }))
+            ];
+            gadUserSnap?.docs?.forEach((d) => extraDeletes.push(deleteDoc(doc(db, "gad_messages", d.id)).catch(() => { })));
+            gadSenderSnap?.docs?.forEach((d) => extraDeletes.push(deleteDoc(doc(db, "gad_messages", d.id)).catch(() => { })));
+            markerSnap?.docs?.forEach((d) => extraDeletes.push(deleteDoc(doc(db, "markers", d.id)).catch(() => { })));
+            auditActorSnap?.docs?.forEach((d) => extraDeletes.push(deleteDoc(doc(db, "audit_logs", d.id)).catch(() => { })));
+            auditTargetSnap?.docs?.forEach((d) => extraDeletes.push(deleteDoc(doc(db, "audit_logs", d.id)).catch(() => { })));
+            await Promise.all(extraDeletes);
         } catch (_) { }
 
         return true;
@@ -3440,8 +3459,9 @@ const assertGuardianCapacityForRequest = async ({ guardianId, studentId, current
     }
 };
 
+// (2026-07-13) Skip guardian link sync for staff; staff cannot have guardians
 export const syncGuardianLinksForStudent = async (studentUid, profileData = {}) => {
-    if (!studentUid && !profileData?.studentId) return false;
+    if ((!studentUid && !profileData?.studentId) || profileData?.role === "staff") return false;
 
     const updates = {
         ...(studentUid ? { studentUid } : {}),
@@ -4918,16 +4938,20 @@ export const subscribeToStudentLocation = (studentUid, callback) => {
 };
 
 // (2026-07-13) Multi-strategy student lookup by ID; was single string query
-export const findStudentUidByStudentId = async (studentId) => {
+// (2026-07-13) Allow optional staff lookup for login; default student-only for guardians
+export const findStudentUidByStudentId = async (studentId, options = {}) => {
     const rawId = String(studentId || "").trim();
     if (!rawId) return null;
+    const allowStaff = Boolean(options?.allowStaff);
     const numId = Number(rawId);
-    // (2026-07-13) Skip soft-deleted & locally deleted users; was matching deleted
+    // (2026-07-13) Skip deleted & disallowed role docs; was always skipping staff
     const deletedSet = new Set(readDeletedUserIds().map(String));
+    const isAllowedRole = (role) => !role || role === "student" || (allowStaff && role === "staff");
     const isActiveDoc = (d) => {
         if (!d || deletedSet.has(String(d.id))) return false;
         const data = d.data() || {};
-        return !data.isDeleted && !data.deletedAt;
+        if (data.isDeleted || data.deletedAt) return false;
+        return isAllowedRole(data.role);
     };
 
     try {
@@ -4962,7 +4986,7 @@ export const findStudentUidByStudentId = async (studentId) => {
 
     try {
         const allUsers = await getAllUsers();
-        const found = allUsers.find(u => String(u.studentId || '').trim() === rawId || String(u.id || '').trim() === rawId);
+        const found = allUsers.find(u => isAllowedRole(u.role) && (String(u.studentId || '').trim() === rawId || String(u.id || '').trim() === rawId));
         if (found) {
             return { uid: found.uid || found.id, ...found };
         }
@@ -4970,7 +4994,7 @@ export const findStudentUidByStudentId = async (studentId) => {
 
     try {
         const local = readLocalUsers();
-        const found = local.find(u => String(u.studentId || '').trim() === rawId || String(u.id || '').trim() === rawId);
+        const found = local.find(u => isAllowedRole(u.role) && (String(u.studentId || '').trim() === rawId || String(u.id || '').trim() === rawId));
         if (found) {
             return { uid: found.uid || found.id, ...found };
         }
@@ -4981,33 +5005,46 @@ export const findStudentUidByStudentId = async (studentId) => {
 
 // (2026-07-13) Robust findUserByEmail with personalEmail and case-insensitive matching; was strict
 // (2026-07-13) Parallel limited email queries, skip full users scan; was serial
-export const findUserByEmail = async (email) => {
+// (2026-07-13) Skip deleted users, filter optional role & stale cache; was all roles
+export const findUserByEmail = async (email, options = {}) => {
     try {
         const rawEmail = String(email || "").trim();
         const normalized = normalizeEmail(rawEmail);
         if (!normalized) return null;
+        const targetRole = options?.role ? String(options.role).trim().toLowerCase() : "";
+        const deletedSet = new Set(readDeletedUserIds().map(String));
+        const isActive = (d) => {
+            if (!d || deletedSet.has(String(d.id))) return false;
+            const data = d.data() || {};
+            if (data.isDeleted || data.deletedAt) return false;
+            if (targetRole && String(data.role || "").toLowerCase() !== targetRole) return false;
+            return true;
+        };
 
         const queries = [
-            getDocs(query(collection(db, "users"), where("email", "==", normalized), limit(1))).catch(() => null),
-            getDocs(query(collection(db, "users"), where("personalEmail", "==", normalized), limit(1))).catch(() => null)
+            getDocs(query(collection(db, "users"), where("email", "==", normalized))).catch(() => null),
+            getDocs(query(collection(db, "users"), where("personalEmail", "==", normalized))).catch(() => null),
+            getDocs(query(collection(db, "users"), where("authEmail", "==", normalized))).catch(() => null)
         ];
         if (rawEmail !== normalized) {
-            queries.push(getDocs(query(collection(db, "users"), where("email", "==", rawEmail), limit(1))).catch(() => null));
+            queries.push(getDocs(query(collection(db, "users"), where("email", "==", rawEmail))).catch(() => null));
         }
 
         const snaps = await Promise.all(queries);
         for (const snap of snaps) {
-            if (snap && !snap.empty) {
-                const u = snap.docs[0];
-                return { uid: u.id, ...u.data() };
+            const activeDoc = snap?.docs?.find(isActive);
+            if (activeDoc) {
+                return { uid: activeDoc.id, ...activeDoc.data() };
             }
         }
+        if (options?.skipLocalFallback) return null;
 
         try {
             const rawDir = localStorage.getItem("securo_user_directory");
             if (rawDir) {
                 const parsed = JSON.parse(rawDir);
                 const matched = Object.values(parsed || {}).find((u) => {
+                    if (!u || u.isDeleted || u.deletedAt || deletedSet.has(String(u.uid || u.id || ""))) return false;
                     const uEm = normalizeEmail(u?.email);
                     const uPem = normalizeEmail(u?.personalEmail);
                     return uEm === normalized || uPem === normalized;
@@ -6263,7 +6300,7 @@ export const updateUserPresence = async (userId, isOnline = true) => {
     } catch (_) { }
 };
 
-// (2026-07-13) Mirror admin presence & tighten heartbeat; was user uid only
+// (2026-07-13) Keep presence online while tab is open (only offline on unload/logout); was hidden=offline
 export const startUserPresenceHeartbeat = (userId, role = null) => {
     if (!userId) return () => { };
     if (typeof _activePresenceStopFn === 'function') {
@@ -6277,17 +6314,14 @@ export const startUserPresenceHeartbeat = (userId, role = null) => {
             updateUserPresence('system_admin_securo', online);
         }
     };
-    const beat = () => {
-        const visible = typeof document === 'undefined' ? true : document.visibilityState === 'visible';
-        syncPresence(visible);
-    };
+    const beat = () => syncPresence(true);
     beat();
-    const timer = setInterval(() => {
+    const timer = setInterval(() => syncPresence(true), 20000);
+    const onVis = () => {
         if (typeof document === 'undefined' || document.visibilityState === 'visible') {
             syncPresence(true);
         }
-    }, 20000);
-    const onVis = () => beat();
+    };
     const onOffline = () => syncPresence(false);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
     if (typeof window !== 'undefined') {
@@ -6308,21 +6342,22 @@ export const startUserPresenceHeartbeat = (userId, role = null) => {
     return stop;
 };
 
-// (2026-07-13) Subscribe to live GAD Admin online/offline status; was static
+// (2026-07-13) Subscribe to live GAD Admin presence via role=admin + system_admin_securo; was single doc
 export const subscribeToAdminPresence = (callback) => {
-    const THRESHOLD_MS = 65000;
-    let state = { isOnline: false, lastActiveMs: 0 };
+    const THRESHOLD_MS = 90000;
+    let sysState = { isOnline: false, lastActiveMs: 0 };
+    let adminRoleState = { isOnline: false, lastActiveMs: 0 };
 
     const readLocal = () => {
         const map = readLocalPresenceMap();
         const entry = map['system_admin_securo'];
-        if (entry && Number(entry.lastActiveMs || 0) >= state.lastActiveMs) {
-            state = { isOnline: Boolean(entry.isOnline), lastActiveMs: Number(entry.lastActiveMs || 0) };
+        if (entry && Number(entry.lastActiveMs || 0) >= sysState.lastActiveMs) {
+            sysState = { isOnline: Boolean(entry.isOnline), lastActiveMs: Number(entry.lastActiveMs || 0) };
         }
     };
+    const isFresh = (st) => st.isOnline === true && st.lastActiveMs > 0 && (Date.now() - st.lastActiveMs) <= THRESHOLD_MS;
     const emit = () => {
-        const age = state.lastActiveMs > 0 ? (Date.now() - state.lastActiveMs) : Infinity;
-        const online = state.isOnline === true && age <= THRESHOLD_MS;
+        const online = isFresh(sysState) || isFresh(adminRoleState);
         try { callback(online); } catch (_) { }
     };
 
@@ -6330,6 +6365,7 @@ export const subscribeToAdminPresence = (callback) => {
     emit();
 
     let unsubDoc = null;
+    let unsubAdmins = null;
     try {
         unsubDoc = onSnapshot(doc(db, "users", "system_admin_securo"), (snap) => {
             if (snap.exists()) {
@@ -6337,10 +6373,27 @@ export const subscribeToAdminPresence = (callback) => {
                 const tsMs = data.lastActiveAt?.toMillis
                     ? data.lastActiveAt.toMillis()
                     : (data.lastActiveAt?.seconds ? data.lastActiveAt.seconds * 1000 : Number(data.lastActiveMs || 0));
-                state = { isOnline: data.isOnline === true, lastActiveMs: tsMs || 0 };
+                sysState = { isOnline: data.isOnline === true, lastActiveMs: tsMs || 0 };
             } else {
-                state = { isOnline: false, lastActiveMs: 0 };
+                sysState = { isOnline: false, lastActiveMs: 0 };
             }
+            emit();
+        }, () => emit());
+
+        unsubAdmins = onSnapshot(query(collection(db, "users"), where("role", "==", "admin")), (snap) => {
+            let bestOnline = false;
+            let bestMs = 0;
+            snap.docs.forEach((d) => {
+                const data = d.data() || {};
+                const tsMs = data.lastActiveAt?.toMillis
+                    ? data.lastActiveAt.toMillis()
+                    : (data.lastActiveAt?.seconds ? data.lastActiveAt.seconds * 1000 : Number(data.lastActiveMs || 0));
+                if (data.isOnline === true && tsMs > bestMs) {
+                    bestOnline = true;
+                    bestMs = tsMs;
+                }
+            });
+            adminRoleState = { isOnline: bestOnline, lastActiveMs: bestMs };
             emit();
         }, () => emit());
     } catch (_) { }
@@ -6350,7 +6403,7 @@ export const subscribeToAdminPresence = (callback) => {
         channel = new BroadcastChannel('securo_presence_channel');
         channel.onmessage = (e) => {
             if (e.data?.userId === 'system_admin_securo') {
-                state = { isOnline: Boolean(e.data.isOnline), lastActiveMs: Number(e.data.lastActiveMs || Date.now()) };
+                sysState = { isOnline: Boolean(e.data.isOnline), lastActiveMs: Number(e.data.lastActiveMs || Date.now()) };
                 emit();
             }
         };
@@ -6368,6 +6421,7 @@ export const subscribeToAdminPresence = (callback) => {
     return () => {
         clearInterval(timer);
         if (unsubDoc) unsubDoc();
+        if (unsubAdmins) unsubAdmins();
         if (channel) channel.close();
         if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
     };

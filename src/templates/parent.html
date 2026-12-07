@@ -463,10 +463,10 @@
                             <div class="portal-title par-u45">Guardian</div>
                         </div>
                     </div>
+                    <!-- (2026-07-13) Remove Vault & rename Safety to Attendance; was 4 tabs -->
                     <div class="desktop-nav-tabs par-u46">
                         <a href="#" class="desktop-nav-item active" data-nav="map"><span class="material-symbols-outlined">map</span><span>Child Map</span></a>
-                        <a href="#" class="desktop-nav-item" data-nav="vault"><span class="material-symbols-outlined">shield</span><span>Vault</span></a>
-                        <a href="#" class="desktop-nav-item" data-nav="alerts"><span class="material-symbols-outlined">emergency_home</span><span>Safety</span></a>
+                        <a href="#" class="desktop-nav-item" data-nav="alerts"><span class="material-symbols-outlined">schedule</span><span>Attendance</span></a>
                         <a href="#" class="desktop-nav-item" data-nav="gad"><span class="material-symbols-outlined">campaign</span><span>GAD</span></a>
                     </div>
                 </div>
@@ -499,22 +499,8 @@
                             </div>
 
                             <div id="guardianNotifCards" class="par-u56">
-                                <!-- (2026-07-13) Render account notifications in dropdown; was missing -->
+                                <!-- (2026-07-13) Removed SOS card from guardian notif dropdown; was active -->
                                 <div id="guardianAccountNotifList" class="par-u57"></div>
-                                <div class="location-alert-card par-u58" id="sosEmergencyCard">
-                                    <div class="location-alert-icon par-u59">
-                                        <span class="material-symbols-outlined">emergency</span>
-                                    </div>
-                                    <div class="par-u60">
-                                        <strong class="par-u61">🚨 EMERGENCY SOS ACTIVE</strong>
-                                        <div id="sosEmergencyText" class="par-u62">
-                                            Your child triggered an emergency alert.
-                                        </div>
-                                        <button class="btn-primary par-u63" id="viewSosLocationBtn" type="button">
-                                            Locate Child on Map
-                                        </button>
-                                    </div>
-                                </div>
 
                                 <!-- (2026-07-13) Add pending request notif card; was modal on map only -->
                                 <div class="location-alert-card par-u64" id="pendingNotifCard">
@@ -663,7 +649,7 @@
                                 <!-- (2026-07-13) Dynamic pending card title by request type; was static parent -->
                                 <div id="pendingStateTitle" class="par-u84">Parent request pending approval</div>
                                 <div id="pendingStateCopy" class="par-u85">
-                                    Your child still needs to accept your invitation before live map tracking, vault access, and safety updates become available.
+                                    Your child still needs to accept your invitation before live campus map tracking and attendance updates become available.
                                 </div>
                             </div>
                             <!-- (2026-07-13) Close button for pending card; was unclosable overlay -->
@@ -691,64 +677,73 @@
                 </div>
             </div>
 
-            <!-- Vault View -->
-            <div class="view" id="vaultView">
-                <div class="section-header">
-                    <h2>Child Vault</h2>
-                </div>
-                <p class="par-u89">Images and videos from your child's vault appear here for guardian review.</p>
-                <!-- (2026-07-13) 3-column vault grid container; was bootstrap row -->
-                <div id="sharedVaultGrid" class="vault-grid">
-                    <!-- Media items -->
-                </div>
-                <div id="vaultEmpty" class="empty-state">
-                    <span class="material-symbols-outlined">auto_stories</span>
-                    <h3>No Vault Media</h3>
-                    <p>When your child uploads vault photos or videos, they appear here.</p>
-                </div>
-            </div>
-
-            <!-- Alerts View -->
+            <!-- (2026-07-13) Removed Child Vault & replaced Safety with Campus Attendance -->
+            <!-- Attendance View -->
             <div class="view" id="alertsView">
-                <div class="section-header">
-                    <h2>Guardian Alerts</h2>
+                <div class="section-header" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                    <div>
+                        <h2 style="margin:0;">Campus Attendance</h2>
+                        <p class="par-u89" style="margin:4px 0 0;">Automatic Time In and Time Out recorded when your child enters or exits CTU campus bounds.</p>
+                    </div>
                 </div>
-                <!-- (2026-07-13) Remove notification history on safety page; was visible -->
+                <div id="guardianAttendanceSummary" style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin:14px 0 18px;">
+                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:12px 14px;">
+                        <div style="font-size:0.68rem; font-weight:800; color:#64748b; text-transform:uppercase;">Current Status</div>
+                        <div id="guardianAttStatusVal" style="font-size:0.95rem; font-weight:800; color:#0f172a; margin-top:4px;">--</div>
+                    </div>
+                    <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:14px; padding:12px 14px;">
+                        <div style="font-size:0.68rem; font-weight:800; color:#047857; text-transform:uppercase;">Latest Time In</div>
+                        <div id="guardianAttInVal" style="font-size:0.95rem; font-weight:800; color:#065f46; margin-top:4px;">--:--</div>
+                    </div>
+                    <div style="background:#fff1f2; border:1px solid #fecdd3; border-radius:14px; padding:12px 14px;">
+                        <div style="font-size:0.68rem; font-weight:800; color:#be123c; text-transform:uppercase;">Latest Time Out</div>
+                        <div id="guardianAttOutVal" style="font-size:0.95rem; font-weight:800; color:#9f1239; margin-top:4px;">--:--</div>
+                    </div>
+                </div>
                 <div id="notificationHistory" class="par-u6"></div>
                 <div id="notificationHistoryEmpty" class="par-u6"></div>
                 <div class="section-header par-u90">
-                    <h2 class="par-u91">Safety Activity</h2>
+                    <h2 class="par-u91">Campus Entry &amp; Exit Log</h2>
                 </div>
                 <div id="alertHistory">
-                    <!-- Alert items -->
+                    <!-- Attendance items -->
                 </div>
                 <div id="alertsEmpty" class="empty-state">
-                    <span class="material-symbols-outlined">notifications_active</span>
-                    <h3>All Clear</h3>
-                    <p>No active emergency alerts from your child.</p>
+                    <span class="material-symbols-outlined">schedule</span>
+                    <h3>No Attendance Logs Yet</h3>
+                    <p>Time in and time out timestamps will appear here when your child enters or exits campus bounds.</p>
                 </div>
             </div>
 
+            <!-- (2026-07-13) Copy Student/Staff GAD Portal hero UI to Guardian; was plain bulletin -->
             <!-- GAD View -->
             <div class="view" id="gadView">
-                <div class="page-header par-u92"
-                   >
-                    <div class="icon-badge par-u93"
-                       >
-                        <span class="material-symbols-outlined">campaign</span>
+                <div class="par-gad-hero">
+                    <div class="page-header par-gad-hero-head">
+                        <div class="icon-badge par-gad-hero-icon">
+                            <span class="material-symbols-outlined" style="font-size:28px;">diversity_3</span>
+                        </div>
+                        <div>
+                            <h1 class="page-title par-gad-hero-title">GAD Portal</h1>
+                            <p class="par-gad-hero-sub">Equality, Inclusion &amp; Safe Spaces</p>
+                        </div>
                     </div>
-                    <div>
-                        <h1 class="page-title par-u94"
-                           >
-                            Guardian Bulletin</h1>
-                        <p class="page-copy par-u95">
-                            Official campus updates guardians may want to review alongside their child.</p>
+                    <div class="par-gad-desk-card">
+                        <div class="par-gad-desk-top">
+                            <div>
+                                <strong class="par-gad-desk-title">Confidential GAD Desk</strong>
+                                <span class="par-gad-desk-desc">Direct assistance, guidance, and completely safe reporting.</span>
+                            </div>
+                            <div class="par-gad-desk-badge">
+                                <span class="material-symbols-outlined">verified_user</span>
+                            </div>
+                        </div>
+                        <button class="par-gad-cta-btn" id="openGuardianSupportBtn" type="button">
+                            <span class="material-symbols-outlined">shield_person</span>
+                            <span>Report / Message GAD</span>
+                        </button>
                     </div>
                 </div>
-                <button class="support-chat-trigger par-u96" id="openGuardianSupportBtn" type="button">
-                    <span class="material-symbols-outlined">support_agent</span>
-                    <span>Message GAD Support</span>
-                </button>
                 <div id="gadPostsFeed">
                     <!-- GAD Posts -->
                 </div>
@@ -762,13 +757,9 @@
                     <span class="material-symbols-outlined">map</span>
                     <span>Child Map</span>
                 </a>
-                <a href="#" class="nav-item" data-nav="vault">
-                    <span class="material-symbols-outlined">shield</span>
-                    <span>Vault</span>
-                </a>
                 <a href="#" class="nav-item" data-nav="alerts">
-                    <span class="material-symbols-outlined">emergency_home</span>
-                    <span>Safety</span>
+                    <span class="material-symbols-outlined">schedule</span>
+                    <span>Attendance</span>
                 </a>
                 <a href="#" class="nav-item" data-nav="gad">
                     <span class="material-symbols-outlined">campaign</span>

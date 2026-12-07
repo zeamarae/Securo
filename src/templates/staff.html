@@ -117,8 +117,8 @@
                     </div>
                 </header>
 
-                <!-- (2026-07-13) Add parent invite link to header bar; was chip only -->
-                <div class="student-parent-bar" id="studentParentBar">
+                <!-- (2026-07-13) Hide guardian bar on staff; guardians cannot link to staff -->
+                <div class="student-parent-bar" id="studentParentBar" style="display:none;">
                     <div id="studentParentChips" class="sta-u8">
                         <div class="parent-selector-chip sta-u9" id="noParentsChip" title="Tap to invite parents">
                             <span class="material-symbols-outlined sta-u10">family_restroom</span>
@@ -198,7 +198,8 @@
                                 <h1 class="page-title sta-u17">
                                     Evidence Vault</h1>
                                 <p class="page-copy sta-u18">
-                                    Compilation of all incident reports you have submitted, including status, location, and attached evidence.</p>
+                                    Compilation of all incident reports you have submitted, including status, location,
+                                    and attached evidence.</p>
                             </div>
                         </div>
 
@@ -255,7 +256,8 @@
                                     </div>
                                     <strong class="sta-u36">No Incident Reports Stored Yet</strong>
                                     <p class="sta-u37">
-                                        All incident reports and attached evidence you submit will be compiled here securely.</p>
+                                        All incident reports and attached evidence you submit will be compiled here
+                                        securely.</p>
                                 </div>
                             </div>
                         </div>
@@ -397,15 +399,22 @@
                                                             </label>
 
                                                             <!-- (2026-07-13) CTU geofence & landmark pinpoint map for exact location; was text only -->
-                                                            <div class="incident-field incident-field-full incident-map-picker-wrap" id="incidentLocationPickerWrap">
+                                                            <div class="incident-field incident-field-full incident-map-picker-wrap"
+                                                                id="incidentLocationPickerWrap">
                                                                 <div class="incident-map-picker-head">
                                                                     <span>Pinpoint on CTU Campus Map</span>
                                                                     <div class="incident-map-picker-meta">
-                                                                        <span class="incident-pin-chip" id="incPinStatusLabel">Tap map or a CTU landmark to pin</span>
-                                                                        <button type="button" class="incident-pin-reset-btn" id="incResetPinBtn">Reset View</button>
+                                                                        <span class="incident-pin-chip"
+                                                                            id="incPinStatusLabel">Tap map or a CTU
+                                                                            landmark to pin</span>
+                                                                        <button type="button"
+                                                                            class="incident-pin-reset-btn"
+                                                                            id="incResetPinBtn">Reset View</button>
                                                                     </div>
                                                                 </div>
-                                                                <div id="incidentLocationMap" class="incident-location-map" aria-label="CTU Campus Incident Location Map"></div>
+                                                                <div id="incidentLocationMap"
+                                                                    class="incident-location-map"
+                                                                    aria-label="CTU Campus Incident Location Map"></div>
                                                             </div>
 
                                                             <label class="incident-field incident-field-full">
@@ -423,22 +432,30 @@
 
                                                             <!-- (2026-07-13) Support 2-3 photos or 1 60s video on staff form; was 1 photo -->
                                                             <div class="incident-field incident-field-full">
-                                                                <span>Photo or Video Evidence (Optional — 2–3 photos or 1 video max 1 min)</span>
+                                                                <span>Photo or Video Evidence (Optional — 2–3 photos or
+                                                                    1 video max 1 min)</span>
                                                                 <label class="incident-upload-box"
                                                                     for="incEvidenceInput">
                                                                     <input type="file" id="incEvidenceInput"
-                                                                        accept="image/*,video/*" multiple hidden>
+                                                                    accept="image/*,video/*" multiple hidden>
                                                                     <span
                                                                         class="material-symbols-outlined">add_a_photo</span>
-                                                                    <strong id="incEvidenceLabel">Tap to upload 2–3 photos or 1 video (max 1 min)</strong>
-                                                                    <small>Supports 2–3 JPG/PNG/WebP photos or 1 MP4/WebM video (up to 60 seconds).</small>
+                                                                    <strong id="incEvidenceLabel">Tap to upload 2–3
+                                                                        photos or 1 video (max 1 min)</strong>
+                                                                    <small>Supports 2–3 JPG/PNG/WebP photos or 1
+                                                                        MP4/WebM video (up to 60 seconds).</small>
                                                                 </label>
                                                                 <div class="incident-evidence-preview"
-                                                                    id="incEvidencePreviewWrap" hidden style="flex-direction:column; align-items:stretch; gap:10px;">
-                                                                    <div id="incEvidencePreviewGrid" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"></div>
+                                                                    id="incEvidencePreviewWrap" hidden
+                                                                    style="flex-direction:column; align-items:stretch;
+                                                                    gap:10px;">
+                                                                    <div id="incEvidencePreviewGrid"
+                                                                        style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                                                                    </div>
                                                                     <button type="button"
                                                                         class="incident-remove-photo-btn"
-                                                                        id="incEvidenceRemoveBtn" style="align-self:flex-start;">
+                                                                        id="incEvidenceRemoveBtn"
+                                                                        style="align-self:flex-start;">
                                                                         <span
                                                                             class="material-symbols-outlined">delete</span>
                                                                         <span>Clear Evidence</span>
@@ -858,8 +875,8 @@
 </div>
 </div>
 
-<!-- (2026-07-13) Fix parent invite modal UI styling; prev: clashing status-btn -->
-<div class="status-modal" id="inviteParentModal">
+<!-- (2026-07-13) Hide parent invite modal on staff; guardians cannot link staff -->
+<div class="status-modal" id="inviteParentModal" style="display:none;">
     <div class="status-card invite-parent-card">
         <div class="status-icon-wrap sta-u138">
             <span class="material-symbols-outlined">family_restroom</span>
@@ -1277,8 +1294,8 @@
                     </form>
                 </div>
 
-                <!-- Slide 2: Parent / Guardian Link -->
-                <div class="fs-slide-card" id="fsSlideStep2">
+                <!-- (2026-07-13) Hide guardian link slide on staff; was student slide -->
+                <div class="fs-slide-card" id="fsSlideStep2" style="display:none;">
                     <div class="sta-u180">
 
                         <!-- Badge Icon -->

@@ -4,9 +4,9 @@
  * Date: 2026-10-06
  */
 
-// (2026-07-13) Bump SW & runtime cache to v2.6 to clear stale profile; was v2.5
-const CACHE_NAME = 'securo-v2.6';
-const RUNTIME_CACHE = 'securo-runtime-v2.6';
+// (2026-07-13) Bump SW & runtime cache to v2.7 to clear stale auth/signup JS; was v2.6
+const CACHE_NAME = 'securo-v2.7';
+const RUNTIME_CACHE = 'securo-runtime-v2.7';
 
 // (2026-07-13) Update SW cached routes to modular folders; was root
 const CORE_ASSETS = [

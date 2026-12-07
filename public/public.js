@@ -774,13 +774,13 @@ const PAGE_CONTROLLERS = {
             termsAgreedForSignup = false;
             setMode('login');
         });
-        signupTab.addEventListener('click', () => openTermsBeforeRegister());
+        // (2026-07-13) Open Register form directly; Terms now trigger on Submit Registration
+        signupTab.addEventListener('click', () => setMode('signup'));
 
         // (2026-07-13) Initialize login mode on boot to clear hidden required; was uncalled
         const authUrlParams = new URLSearchParams(window.location.search);
         if (authUrlParams.get('mode') === 'register' || window.location.hash === '#register') {
-            setMode('login');
-            openTermsBeforeRegister();
+            setMode('signup');
         } else {
             setMode('login');
         }
@@ -1240,6 +1240,15 @@ const PAGE_CONTROLLERS = {
             if (onboardingProgram) onboardingProgram.required = !isStaff;
             if (deptInput) deptInput.required = isStaff;
             if (onboardingSex) onboardingSex.required = true;
+            // (2026-07-13) Pre-fill name/dept from verified profile; was blank
+            const rawName = String(userContext?.name || '').trim();
+            const parts = rawName ? rawName.split(/\s+/) : [];
+            const initFn = userContext?.firstName || (parts.length >= 2 ? parts.slice(0, -1).join(' ') : (parts[0] || ''));
+            const initLn = userContext?.lastName || (parts.length >= 2 ? parts[parts.length - 1] : '');
+            if (onboardingFirstName && !onboardingFirstName.value && initFn) onboardingFirstName.value = initFn;
+            if (onboardingLastName && !onboardingLastName.value && initLn) onboardingLastName.value = initLn;
+            if (deptInput && !deptInput.value && userContext?.department) deptInput.value = userContext.department;
+            if (onboardingSex && !onboardingSex.value && userContext?.sex) onboardingSex.value = userContext.sex;
             const subtitleEl = document.querySelector('#onboardingModal .onboarding-subtitle');
             if (subtitleEl) {
                 subtitleEl.textContent = isStaff
@@ -1585,25 +1594,23 @@ const PAGE_CONTROLLERS = {
                     completePortalEntryRedirect(roleGuess);
                     return;
                 }
-                const st = String(prof?.idVerificationStatus || '').toLowerCase();
-                const recoveryEmail = (prof?.email && !prof.email.endsWith('@securo.app')) ? prof.email : (prof?.recoveryEmail || '');
-                if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
+                // (2026-07-13) Only verified & non-deleted users can sign in; was modal on unverified
+                if (!prof || prof.isDeleted || prof.deletedAt) {
                     await signOutPendingApprovalUser();
-                    const waitMsg = `Your account is awaiting Admin verification of your CTU-DB ID. You will receive an email at ${recoveryEmail || 'your registered email'} once approved.`;
-                    if (errorMsg) errorMsg.textContent = waitMsg;
-                    showToast('Pending Admin Approval', waitMsg, 'info');
+                    const delMsg = 'This account was deleted or does not exist. Please register a new account.';
+                    if (errorMsg) errorMsg.textContent = delMsg;
+                    showToast('Account Deleted', delMsg, 'error');
                     return;
                 }
-                openCtuIdVerifyModal({
-                    uid: signedUser.uid,
-                    studentId: prof?.studentId || '',
-                    name: prof?.name || '',
-                    role: roleGuess,
-                    idVerificationStatus: st || 'unverified',
-                    idRejectionReason: prof?.idRejectionReason || '',
-                    recoveryEmail,
-                    profile: prof
-                });
+                const st = String(prof?.idVerificationStatus || '').toLowerCase();
+                const recoveryEmail = (prof?.email && !prof.email.endsWith('@securo.app')) ? prof.email : (prof?.recoveryEmail || '');
+                await signOutPendingApprovalUser();
+                const blockMsg = st === 'rejected'
+                    ? 'Your account verification was declined by Admin. Only verified users can sign in.'
+                    : `Your account is pending Admin verification. Only verified users can sign in.${recoveryEmail ? ` You will be notified at ${recoveryEmail} once approved.` : ''}`;
+                if (errorMsg) errorMsg.textContent = blockMsg;
+                showToast('Verification Required', blockMsg, 'info');
+                return;
             });
         }
 
@@ -1661,43 +1668,36 @@ const PAGE_CONTROLLERS = {
                     if (isAccountAdminApproved(profile)) {
                         sessionStorage.removeItem('securo_require_id_verify');
                     }
-                    // Require Admin approval of CTU-DB ID before granting dashboard access
+                    // (2026-07-13) Only verified users can sign in; was keeping unverified users signed in
                     if ((activeRole === 'student' || activeRole === 'staff') && !isAccountAdminApproved(profile)) {
                         const st = String(profile?.idVerificationStatus || '').toLowerCase();
                         setButtonBusy(submitBtn, false);
-                        if (st === 'pending_approval' || st === 'pending_review' || st === 'ocr_verified') {
-                            await signOutPendingApprovalUser();
-                            const waitMsg = `Your account is still waiting for Admin approval of your CTU-DB ID. Once verified, you will receive an email at ${recoveryEmail || 'your registered email'} and can sign in.`;
-                            errorMsg.textContent = waitMsg;
-                            showToast('Pending Admin Approval', waitMsg, 'info');
-                            return;
-                        }
-                        sessionStorage.removeItem('securo_login_in_progress');
-                        openCtuIdVerifyModal({
-                            uid: loggedInUser.uid,
-                            studentId: profile?.studentId || identifier,
-                            name: profile?.name || '',
-                            role: activeRole,
-                            idVerificationStatus: st || 'unverified',
-                            idRejectionReason: profile?.idRejectionReason || '',
-                            recoveryEmail,
-                            profile
-                        });
+                        await signOutPendingApprovalUser();
+                        const blockMsg = st === 'rejected'
+                            ? `Your account verification was declined by Admin${profile?.idRejectionReason ? `: ${profile.idRejectionReason}` : ''}. Only verified users can sign in.`
+                            : `Your account is still waiting for Admin approval of your CTU-DB ID. Only verified users can sign in. Once verified, you will receive an email at ${recoveryEmail || 'your registered email'}.`;
+                        errorMsg.textContent = blockMsg;
+                        showToast(st === 'rejected' ? 'Verification Declined' : 'Pending Admin Approval', blockMsg, st === 'rejected' ? 'error' : 'info');
                         return;
                     }
 
                     const hasValidName = Boolean(profile?.name && profile.name !== 'Student' && profile.name !== 'Staff Member');
-                    // (2026-07-13) Require first-login Department & Sex for staff too; was student-only onboarding
+                    // (2026-07-13) Prompt first-login onboarding when not completed; was === false
                     const hasRequiredProfile = isStaffLogin
                         ? (hasValidName && Boolean(profile?.department) && Boolean(profile?.sex))
                         : (hasValidName && Boolean(profile?.program || profile?.section) && Boolean(profile?.sex));
-                    if (profile && profile.onboardingCompleted === false && !hasRequiredProfile) {
+                    if (profile && profile.onboardingCompleted !== true && !hasRequiredProfile) {
                         sessionStorage.removeItem('securo_login_in_progress');
                         setButtonBusy(submitBtn, false);
                         openOnboardingModal({
                             uid: loggedInUser.uid,
                             studentId: profile?.studentId || identifier,
                             email: recoveryEmail,
+                            name: profile?.name || '',
+                            firstName: profile?.firstName || '',
+                            lastName: profile?.lastName || '',
+                            department: profile?.department || '',
+                            sex: profile?.sex || '',
                             role: isStaffLogin ? 'staff' : preferredRole
                         });
                         return;
@@ -1705,11 +1705,6 @@ const PAGE_CONTROLLERS = {
 
                     completePortalEntryRedirect(activeRole);
                 } else {
-                    if (!termsAgreedForSignup) {
-                        setButtonBusy(submitBtn, false);
-                        openTermsBeforeRegister();
-                        return;
-                    }
                     const studentId = signupIdInput.value.trim();
                     const fullName = signupFullNameInput?.value?.trim() || '';
                     const studentEmail = document.getElementById('studentEmailSignup')?.value?.trim();
@@ -1730,6 +1725,12 @@ const PAGE_CONTROLLERS = {
                     }
                     if (password !== confirmPassword) {
                         throw new Error("Passwords do not match.");
+                    }
+                    // (2026-07-13) Show Terms modal after Submit Registration click; was pre-form
+                    if (!termsAgreedForSignup) {
+                        setButtonBusy(submitBtn, false);
+                        openTermsBeforeRegister();
+                        return;
                     }
 
                     // (2026-07-13) Check active Firestore users only on signup; was hitting orphaned links
@@ -1754,8 +1755,9 @@ const PAGE_CONTROLLERS = {
                     try {
                         user = await signUp(authEmail, password);
                     } catch (signupErr) {
-                        const code = String(signupErr?.code || '');
-                        if (code === 'auth/email-already-in-use') {
+                        // (2026-07-13) Match email-already-in-use in code or message; was code only
+                        const code = String(signupErr?.code || signupErr?.message || '').toLowerCase();
+                        if (code.includes('auth/email-already-in-use')) {
                             // (2026-07-13) Allow re-registering deleted ID with fresh authEmail; was blocked by orphan Auth
                             const [localPart, domainPart] = authEmail.split('@');
                             const retryAuthEmail = `${localPart}.${Date.now().toString(36)}@${domainPart}`;
@@ -1863,13 +1865,13 @@ const PAGE_CONTROLLERS = {
             });
         }
 
+        // (2026-07-13) Fail registration with required Terms error on decline; was switch to login
         const handleDeclineTerms = () => {
             termsAgreedForSignup = false;
             if (termsModalEl) termsModalEl.classList.remove('active');
-            setMode('login');
-            const declineMsg = "Can't proceed without agreeing to the terms and conditions.";
+            const declineMsg = "Registration failed: If you want your account to be registered, you must agree with the Terms and Conditions.";
             errorMsg.textContent = declineMsg;
-            showToast("Terms Required", declineMsg, "error");
+            showToast("Registration Failed", declineMsg, "error");
         };
 
         if (declineTermsBtn) declineTermsBtn.addEventListener('click', handleDeclineTerms);
@@ -1884,7 +1886,12 @@ const PAGE_CONTROLLERS = {
                 termsAgreedForSignup = true;
                 try { localStorage.setItem('securo_terms_agreed', 'true'); } catch (_) { }
                 if (termsModalEl) termsModalEl.classList.remove('active');
-                setMode('signup');
+                // (2026-07-13) Submit without calling setMode('signup') which wipes inputs; was wiping
+                if (typeof authForm.requestSubmit === 'function') {
+                    authForm.requestSubmit();
+                } else {
+                    submitBtn.click();
+                }
             });
         }
 

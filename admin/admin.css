@@ -1534,6 +1534,26 @@ body {
     padding: 20px;
 }
 
+/* (2026-07-13) Keep User Directory modal fixed size across tab switches; was resizing */
+#userEditorModal .modal-card {
+    height: min(680px, 88vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+#userEditorModal #userEditorForm {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+#userEditorModal [data-user-modal-pane] {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
 .modal-head {
     display: flex;
     justify-content: space-between;

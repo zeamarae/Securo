@@ -576,15 +576,16 @@ async function triggerDevicePushNotification(title, body, options = {}) {
 let _autoAttendanceBusy = false;
 let _lastAutoAttendanceTime = 0;
 
-// (2026-07-13) Auto time out only when exiting campus; was auto timing in
+// (2026-07-13) Auto time-in on campus entry & time-out on campus exit; was out-only
 async function processAutoAttendance(type, lat, lng) {
-    if (type !== 'out') return;
+    if (type !== 'in' && type !== 'out') return;
     if (!appState.user?.uid || _autoAttendanceBusy) return;
-    if (!appState.isTimedIn) return;
+    if (type === 'in' && appState.isTimedIn) return;
+    if (type === 'out' && !appState.isTimedIn) return;
     if (Date.now() - _lastAutoAttendanceTime < 15000) return;
 
     const recent = _fullAttendanceHistory?.[0];
-    if (recent && recent.type === 'out') {
+    if (recent && recent.type === type) {
         const ts = getAttendanceLogDate(recent).getTime();
         if (Date.now() - ts < 30000) return;
     }
@@ -594,37 +595,41 @@ async function processAutoAttendance(type, lat, lng) {
 
     try {
         const capturedAt = new Date();
+        const isIn = type === 'in';
         const landmark = typeof getNearestLandmark === 'function' ? getNearestLandmark(lat, lng) : '';
         const location = {
             lat,
             lng,
-            address: landmark || 'Outside Campus Bounds',
-            isInside: false,
+            address: landmark || (isIn ? 'CTU Campus Bounds' : 'Outside Campus Bounds'),
+            isInside: isIn,
             auto: true
         };
 
         queueAttendanceLog(appState.user.uid, {
             localId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-            type: 'out',
+            type,
             location,
             clientTimestamp: capturedAt.toISOString(),
             auto: true
         });
 
         const updatedHistory = getMergedAttendanceHistory(_fullAttendanceHistory, appState.user.uid);
-        setAttendanceState(false);
+        setAttendanceState(isIn);
         renderAttendanceHistory(updatedHistory);
         calculateStats(updatedHistory);
         updateAttendanceSummary(updatedHistory);
         syncPendingAttendanceLogs().catch((e) => console.warn("Auto attendance sync failed:", e));
         // (2026-07-13) Hide live coords outside campus; was sending raw lat lng
         syncPrivacyAwareLiveLocation(lat, lng);
-        notifyGuardiansOfGeofenceEvent(appState.user.uid, appState.user.name || appState.user.displayName || 'Student', 'out', location).catch(() => { });
+        notifyGuardiansOfGeofenceEvent(appState.user.uid, appState.user.name || appState.user.displayName || 'Student', type, location).catch(() => { });
 
-        triggerDevicePushNotification("Campus Exit", "You've exited the campus, automatically timed out.");
+        triggerDevicePushNotification(
+            isIn ? "Campus Entry" : "Campus Exit",
+            isIn ? "You've entered the campus, automatically timed in." : "You've exited the campus, automatically timed out."
+        );
 
         if (typeof showToast === 'function') {
-            showToast("Auto Timed Out: Left campus bounds");
+            showToast(isIn ? "Auto Timed In: Entered campus bounds" : "Auto Timed Out: Left campus bounds");
         }
     } catch (err) {
         Logger.warn("Attendance", "Auto attendance failed", err);
@@ -671,6 +676,9 @@ function checkCampusGeofence(lat, lng) {
         appState.campusEntryTs = entryTs;
         appState.campusExitTs = null;
         appState.campusExitDuration = "";
+        if (!appState.isTimedIn) {
+            processAutoAttendance('in', lat, lng);
+        }
     } else {
         try { localStorage.removeItem(userEntryKey); } catch (e) { }
         appState.isInsideCampus = false;
@@ -4350,6 +4358,17 @@ onAuthStateChanged(auth, async (user) => {
                 }
             }).catch(() => { });
         }
+        // (2026-07-13) Sign out if account deleted from DB; was falling back to cache
+        if (!profileTimedOut && (!profile || profile.isDeleted || profile.deletedAt)) {
+            try {
+                localStorage.removeItem('securo_cached_profile_' + user.uid);
+                localStorage.removeItem('securo_onboarding_done_' + user.uid);
+                localStorage.removeItem('securo_session_token');
+            } catch (_) { }
+            try { await signOut(auth); } catch (_) { }
+            window.location.replace("../public/login.html");
+            return;
+        }
         if (!profile) profile = cachedProfile || { onboardingCompleted: false };
         if (profile?.role === 'guardian' && user.email !== ADMIN_EMAIL) {
             window.location.replace("../parent/parent.html");
@@ -4367,14 +4386,11 @@ onAuthStateChanged(auth, async (user) => {
             return;
         }
 
-        // (2026-07-13) Redirect unverified student sessions to CTU-DB ID gate; was open
+        // (2026-07-13) Sign out unverified student sessions; was keeping signed in
         const idVerifyStatus = String(profile?.idVerificationStatus || '').toLowerCase();
-        if (!profileTimedOut && idVerifyStatus !== 'verified') {
-            try {
-                localStorage.setItem('securo_preferred_role', 'student');
-                sessionStorage.setItem('securo_require_id_verify', '1');
-            } catch (_) { }
-            window.location.replace("../public/login.html?verify=1");
+        if (!profileTimedOut && idVerifyStatus !== 'verified' && profile?.verified !== true) {
+            try { await signOut(auth); } catch (_) { }
+            window.location.replace("../public/login.html");
             return;
         }
 
@@ -5726,27 +5742,42 @@ function renderGadChatThread(messages) {
     const isWaitingReply = timeline.length > 0 && timeline[timeline.length - 1].type === 'me';
 
     let html = '';
+    let lastRenderedDate = '';
     for (let i = 0; i < items.length; i++) {
         const cur = items[i];
-        const prevSame = (i > 0 && items[i - 1].type === cur.type);
-        const nextSame = (i < items.length - 1 && items[i + 1].type === cur.type);
+        // (2026-07-13) Render date divider & time stamp matching Admin chat; was plain bubbles
+        const dObj = new Date(cur.ts || Date.now());
+        const dateStr = dObj.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+        const timeStr = dObj.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+        if (dateStr !== lastRenderedDate) {
+            lastRenderedDate = dateStr;
+            html += `<div style="display:flex; justify-content:center; margin:12px 0 6px;"><span style="background:#f0f2f5; color:#65676b; font-size:0.68rem; font-weight:700; padding:3px 12px; border-radius:12px; letter-spacing:0.02em;">${escapeHtml(dateStr)}</span></div>`;
+        }
+        const prevDate = i > 0 ? new Date(items[i - 1].ts || Date.now()).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        const nextDate = i < items.length - 1 ? new Date(items[i + 1].ts || Date.now()).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        const prevSame = (i > 0 && prevDate === dateStr && items[i - 1].type === cur.type);
+        const nextSame = (i < items.length - 1 && nextDate === dateStr && items[i + 1].type === cur.type);
 
         let bubbleClass = 'bubble-single';
         if (!prevSame && nextSame) bubbleClass = 'bubble-first';
         else if (prevSame && nextSame) bubbleClass = 'bubble-middle';
         else if (prevSame && !nextSame) bubbleClass = 'bubble-last';
 
+        const timeTagHtml = (bubbleClass === 'bubble-last' || bubbleClass === 'bubble-single')
+            ? `<span style="display:block; font-size:0.65rem; opacity:0.72; margin-top:4px; text-align:${cur.type === 'me' ? 'right' : 'left'};">${escapeHtml(timeStr)}</span>`
+            : '';
+
         if (cur.type === 'them') {
             const avatarHtml = !nextSame
                 ? '<div class="gad-them-avatar"><span class="material-symbols-outlined" style="font-size:16px;">support_agent</span></div>'
                 : '<div class="gad-them-avatar-spacer"></div>';
-            html += `<div class="gad-them-row ${bubbleClass}">${avatarHtml}<div class="gad-bubble them ${bubbleClass}">${escapeHtml(cur.text)}</div></div>`;
+            html += `<div class="gad-them-row ${bubbleClass}">${avatarHtml}<div class="gad-bubble them ${bubbleClass}">${escapeHtml(cur.text)}${timeTagHtml}</div></div>`;
         } else {
             // (2026-07-13) Use hover 3-dot menu for student message delete; was trash
             const delBtnHtml = (cur.chatId || cur.id)
                 ? `<button type="button" class="gad-msg-del-btn" data-del-chat-id="${escapeHtml(cur.chatId || '')}" data-del-gad-id="${escapeHtml(cur.source === 'gad' ? (cur.id || '') : '')}" data-del-thread-id="${escapeHtml(activeThreadId)}" title="More options" aria-label="Message options"><span class="material-symbols-outlined">more_vert</span></button>`
                 : '';
-            html += `<div class="gad-me-row">${delBtnHtml}<div class="gad-bubble me ${bubbleClass}">${escapeHtml(cur.text)}</div></div>`;
+            html += `<div class="gad-me-row">${delBtnHtml}<div class="gad-bubble me ${bubbleClass}">${escapeHtml(cur.text)}${timeTagHtml}</div></div>`;
         }
     }
 

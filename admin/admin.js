@@ -1612,34 +1612,20 @@ async function loadManagedUserLocation(user) {
             return bTime - aTime;
         })[0];
 
-    // (2026-07-13) Fallback to SOS press location when out of bounds; was live only
-    const latestSos = (cachedSosLogs || [])
-        .filter((log) => String(log.userId || log.studentUid) === String(user.id) && typeof log.location?.lat === 'number' && typeof log.location?.lng === 'number' && !(log.location.lat === 0 && log.location.lng === 0))
-        .sort((a, b) => {
-            const aTime = a.timestamp?.seconds ? a.timestamp.seconds * 1000 : new Date(a.timestamp || 0).getTime();
-            const bTime = b.timestamp?.seconds ? b.timestamp.seconds * 1000 : new Date(b.timestamp || 0).getTime();
-            return bTime - aTime;
-        })[0];
-
+    // (2026-07-13) Remove SOS fallback from User Directory location card; was showing SOS
     if (liveLocation?.lat && liveLocation?.lng && liveLocation?.isInside !== false) {
         userLocationTitle.textContent = `Live location: ${Number(liveLocation.lat).toFixed(5)}, ${Number(liveLocation.lng).toFixed(5)}`;
         userLocationCopy.textContent = liveLocation.updatedAt ? `Updated ${formatAdminTime(liveLocation.updatedAt)}` : 'Live location available.';
         return;
     }
-    if (latestSos?.location?.lat && latestSos?.location?.lng) {
-        const outTag = (latestSos.location.outOfBounds || latestSos.location.isInside === false) ? ' (Outside Campus)' : '';
-        userLocationTitle.textContent = `SOS location${outTag}: ${Number(latestSos.location.lat).toFixed(5)}, ${Number(latestSos.location.lng).toFixed(5)}`;
-        userLocationCopy.textContent = latestSos.timestamp ? `SOS pressed • ${formatAdminTime(latestSos.timestamp)}` : 'Captured at SOS trigger.';
-        return;
-    }
     if (liveLocation?.isInside === false) {
         userLocationTitle.textContent = 'Outside Campus Bounds';
-        userLocationCopy.textContent = 'Live tracking is paused outside campus. Only SOS trigger coordinates are recorded.';
+        userLocationCopy.textContent = 'Live tracking is paused outside campus bounds for privacy.';
         return;
     }
     if (latestEvidence?.location?.lat && latestEvidence?.location?.lng) {
         userLocationTitle.textContent = `Last report area: ${Number(latestEvidence.location.lat).toFixed(5)}, ${Number(latestEvidence.location.lng).toFixed(5)}`;
-        userLocationCopy.textContent = latestEvidence.createdAt ? `From latest evidence â€¢ ${formatAdminTime(latestEvidence.createdAt)}` : 'Taken from saved evidence.';
+        userLocationCopy.textContent = latestEvidence.createdAt ? `From latest report • ${formatAdminTime(latestEvidence.createdAt)}` : 'Taken from saved report.';
         return;
     }
     userLocationTitle.textContent = 'No recent location found';
@@ -1649,13 +1635,172 @@ async function loadManagedUserLocation(user) {
 // (2026-07-13) Match managed user by id or uid; was id only
 const getManagedUserById = (userId) => cachedUsers.find((user) => String(user.id) === String(userId) || String(user.uid || '') === String(userId)) || null;
 
+// (2026-07-13) Switch tabs & load user Digital Vault & Attendance inside User Directory modal
+function setAdminUserModalTab(tabKey = 'profile') {
+    document.querySelectorAll('.user-modal-tab-btn').forEach((btn) => {
+        const active = btn.dataset.userModalTab === tabKey;
+        btn.classList.toggle('active', active);
+        btn.style.background = active ? '#7c3aed' : '#ffffff';
+        btn.style.color = active ? '#ffffff' : '#475569';
+        btn.style.borderColor = active ? '#7c3aed' : '#e2e8f0';
+    });
+    document.querySelectorAll('[data-user-modal-pane]').forEach((pane) => {
+        const match = pane.dataset.userModalPane === tabKey;
+        pane.style.display = match ? (tabKey === 'contacts' ? 'flex' : 'block') : 'none';
+    });
+}
+
+document.querySelectorAll('.user-modal-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setAdminUserModalTab(btn.dataset.userModalTab || 'profile'));
+});
+
+async function renderAdminUserActivityPanels(user) {
+    const vaultListEl = document.getElementById('adminUserVaultList');
+    const vaultCountPill = document.getElementById('adminUserVaultCountPill');
+    const attSummaryEl = document.getElementById('adminUserAttendanceSummary');
+    const attListEl = document.getElementById('adminUserAttendanceList');
+    const attCountPill = document.getElementById('adminUserAttCountPill');
+    const tabsBar = document.getElementById('adminUserModalTabs');
+
+    if (!user?.id) {
+        if (tabsBar) tabsBar.style.display = 'none';
+        setAdminUserModalTab('profile');
+        return;
+    }
+    if (tabsBar) tabsBar.style.display = 'flex';
+    // (2026-07-13) Hide Digital Vault & Attendance tabs when viewing Guardian accounts; was shown
+    const isGuardianUser = getRoleKey(user) === 'guardian';
+    const vaultTabBtn = tabsBar?.querySelector('[data-user-modal-tab="vault"]');
+    const attTabBtn = tabsBar?.querySelector('[data-user-modal-tab="attendance"]');
+    if (vaultTabBtn) vaultTabBtn.style.display = isGuardianUser ? 'none' : 'inline-flex';
+    if (attTabBtn) attTabBtn.style.display = isGuardianUser ? 'none' : 'inline-flex';
+    if (isGuardianUser) {
+        setAdminUserModalTab('profile');
+        return;
+    }
+
+    const userVaultItems = (typeof getAllVaultItems === 'function' ? getAllVaultItems() : [])
+        .filter((it) => String(it.userId || '') === String(user.id) || (user.studentId && String(it.studentId || '') === String(user.studentId)));
+    if (vaultCountPill) vaultCountPill.textContent = String(userVaultItems.length);
+    if (vaultListEl) {
+        if (!userVaultItems.length) {
+            vaultListEl.innerHTML = '<div style="padding:24px; text-align:center; border-radius:12px; background:#f8fafc; border:1px dashed #cbd5e1; color:#64748b; font-size:0.84rem; font-weight:600;">No incident reports shared in this user\'s Digital Vault yet.</div>';
+        } else {
+            vaultListEl.innerHTML = userVaultItems.map((it) => {
+                const sev = String(it.severity || 'Medium');
+                const sk = sev.toLowerCase();
+                const sc = sk === 'critical' ? { bg: '#fef2f2', fg: '#b91c1c', border: '#fecaca' }
+                    : (sk === 'high' ? { bg: '#fff7ed', fg: '#c2410c', border: '#fed7aa' }
+                        : (sk === 'low' ? { bg: '#ecfdf5', fg: '#047857', border: '#a7f3d0' }
+                            : { bg: '#fffbeb', fg: '#b45309', border: '#fde68a' }));
+                const stLower = String(it.status || 'active').toLowerCase();
+                const stText = stLower === 'resolved' ? 'Resolved' : (stLower === 'acknowledged' ? 'Under Investigation' : 'Pending Review');
+                const dtStr = it.time.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + ' • ' + it.time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+                return `
+                    <div style="padding:12px 14px; border-radius:12px; background:#ffffff; border:1px solid ${sc.border}; border-left:4px solid ${sc.fg}; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                        <div style="min-width:0; flex:1;">
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <span style="font-size:0.7rem; font-weight:800; color:${sc.fg}; text-transform:uppercase;">Incident Report #${escapeHtml(String(it.reportNumber || 1))}</span>
+                                <span style="padding:2px 8px; border-radius:999px; font-size:0.66rem; font-weight:800; background:${sc.bg}; color:${sc.fg};">${escapeHtml(sev)}</span>
+                                <span style="padding:2px 8px; border-radius:999px; font-size:0.66rem; font-weight:700; background:#f1f5f9; color:#334155;">${escapeHtml(stText)}</span>
+                                ${it.isAnonymous ? '<span style="padding:2px 8px; border-radius:999px; font-size:0.66rem; font-weight:700; background:#f5f3ff; color:#6d28d9;">Anonymous</span>' : ''}
+                            </div>
+                            <div style="font-size:0.95rem; font-weight:800; color:#0f172a; margin-top:4px;">${escapeHtml(it.reportTitle || 'Incident Report')}</div>
+                            <div style="font-size:0.75rem; color:#64748b; margin-top:2px;">${escapeHtml(it.category || 'Other')} · ${escapeHtml(dtStr)}${it.location?.address ? ` · ${escapeHtml(it.location.address)}` : ''}</div>
+                        </div>
+                        <button type="button" onclick="window.openVaultLightbox('${escapeHtml(it.id)}')" style="padding:7px 13px; border-radius:8px; border:1px solid #ddd6fe; background:#f5f3ff; color:#5b21b6; font-size:0.76rem; font-weight:800; cursor:pointer; flex-shrink:0;">Inspect Report</button>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    if (attListEl) attListEl.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b; font-size:0.82rem;">Loading attendance history...</div>';
+    try {
+        const logs = await getAttendanceHistory(user.id);
+        const attLogs = (Array.isArray(logs) ? logs : []).filter((l) => l && (l.type === 'in' || l.type === 'out'));
+        if (attCountPill) attCountPill.textContent = String(attLogs.length);
+        const getMs = (item) => item.timestamp?.toDate ? item.timestamp.toDate().getTime() : (item.timestamp?.seconds ? item.timestamp.seconds * 1000 : new Date(item.timestamp || item.clientTimestamp || 0).getTime());
+        attLogs.sort((a, b) => getMs(b) - getMs(a));
+        const latest = attLogs[0];
+        const latestIn = attLogs.find((l) => l.type === 'in');
+        const latestOut = attLogs.find((l) => l.type === 'out');
+        if (attSummaryEl) {
+            attSummaryEl.innerHTML = `
+                <div style="padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0;">
+                    <div style="font-size:0.66rem; font-weight:800; color:#64748b; text-transform:uppercase;">Campus Status</div>
+                    <div style="font-size:0.9rem; font-weight:800; color:${latest ? (latest.type === 'in' ? '#047857' : '#be123c') : '#64748b'}; margin-top:3px;">${latest ? (latest.type === 'in' ? 'Inside Campus' : 'Outside Campus') : 'No Logs'}</div>
+                </div>
+                <div style="padding:10px 12px; border-radius:10px; background:#ecfdf5; border:1px solid #a7f3d0;">
+                    <div style="font-size:0.66rem; font-weight:800; color:#047857; text-transform:uppercase;">Latest Time In</div>
+                    <div style="font-size:0.9rem; font-weight:800; color:#065f46; margin-top:3px;">${latestIn ? new Date(getMs(latestIn)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }) : '--:--'}</div>
+                </div>
+                <div style="padding:10px 12px; border-radius:10px; background:#fff1f2; border:1px solid #fecdd3;">
+                    <div style="font-size:0.66rem; font-weight:800; color:#be123c; text-transform:uppercase;">Latest Time Out</div>
+                    <div style="font-size:0.9rem; font-weight:800; color:#9f1239; margin-top:3px;">${latestOut ? new Date(getMs(latestOut)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }) : '--:--'}</div>
+                </div>
+            `;
+        }
+        if (attListEl) {
+            if (!attLogs.length) {
+                attListEl.innerHTML = '<div style="padding:20px; text-align:center; border-radius:12px; background:#f8fafc; border:1px dashed #cbd5e1; color:#64748b; font-size:0.84rem; font-weight:600;">No Time In / Time Out records yet.</div>';
+            } else {
+                attListEl.innerHTML = attLogs.slice(0, 30).map((log) => {
+                    const dt = new Date(getMs(log) || Date.now());
+                    const isIn = log.type === 'in';
+                    return `
+                        <div style="padding:10px 12px; border-radius:10px; background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid ${isIn ? '#059669' : '#e11d48'}; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                            <div>
+                                <div style="font-size:0.84rem; font-weight:800; color:${isIn ? '#047857' : '#be123c'};">${isIn ? 'Timed In · Entered Campus' : 'Timed Out · Exited Campus'}</div>
+                                <div style="font-size:0.74rem; color:#64748b;">${escapeHtml(log.location?.address || (isIn ? 'CTU Campus Bounds' : 'Outside Campus Bounds'))}</div>
+                            </div>
+                            <div style="text-align:right; font-size:0.78rem; font-weight:800; color:#0f172a;">
+                                <div>${dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })}</div>
+                                <div style="font-size:0.68rem; font-weight:600; color:#64748b;">${dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+    } catch (_) {
+        if (attListEl) attListEl.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b;">Could not load attendance logs.</div>';
+    }
+}
+
 // (2026-07-13) Reset button disabled states on modal open; could stay stuck
 const openUserEditorModal = () => {
+    setAdminUserModalTab('profile');
     if (saveManagedUserBtn) saveManagedUserBtn.disabled = false;
     if (deleteManagedUserBtn) deleteManagedUserBtn.disabled = isCreatingManagedUser || !selectedManagedUserId;
+    const msgBtn = document.getElementById('messageManagedUserBtn');
+    if (msgBtn) msgBtn.disabled = isCreatingManagedUser || !selectedManagedUserId;
     userEditorModal?.classList.add('active');
     userEditorModal?.setAttribute('aria-hidden', 'false');
 };
+
+// (2026-07-13) Open Messages thread (with existing history) from User Directory; was missing
+document.getElementById('messageManagedUserBtn')?.addEventListener('click', () => {
+    const user = selectedManagedUserId ? getManagedUserById(selectedManagedUserId) : null;
+    if (!user?.id) {
+        UI.toast('Select a saved user first to open messages.', 'warning');
+        return;
+    }
+    const uid = String(user.id);
+    const officialTid = [`${uid}__official`, ADMIN_ID].sort().join('_');
+    const existingThread = (cachedThreads || []).find((t) => {
+        if (!t?.threadId) return false;
+        const client = getThreadClientInfo(t);
+        if (client.isAnonymous) return false;
+        return t.threadId === officialTid || String(client.userId || '').replace(/__(?:anon|official)$/, '') === uid;
+    });
+    const targetThreadId = existingThread?.threadId || officialTid;
+    closeUserEditorModal();
+    setTab('messages');
+    if (typeof window.openAdminThread === 'function') {
+        window.openAdminThread(targetThreadId, uid, user.name || 'User');
+    }
+});
 
 const closeUserEditorModal = () => {
     userEditorModal?.classList.remove('active');
@@ -1886,9 +2031,10 @@ function setUserEditorState(user = null, options = {}) {
         saveManagedUserBtn.disabled = Boolean(window._initialUserEditorState);
     }
 
-    // (2026-07-13) Populate CTU-DB ID review panel in user modal; was absent
+    // (2026-07-13) Populate CTU-DB ID review, Digital Vault & Attendance panels in user modal
     renderAdminUserIdPanel(creating ? null : user);
     renderRelationList(creating ? null : user);
+    renderAdminUserActivityPanels(creating ? null : user).catch(() => { });
     loadManagedUserLocation(creating ? null : user).catch(() => { });
     updateManagedUserRoleFields(creating ? 'student' : roleKey, { creating });
     renderManagedUsers();
@@ -1924,6 +2070,14 @@ function renderAdminUserIdPanel(user) {
     const meta = user.idVerificationMeta || {};
     const checks = meta.checks || {};
     const isParent = getRoleKey(user) === 'guardian';
+    // (2026-07-13) Cross-check parent's submitted child ID against registered accounts; was OCR-only
+    const findRegisteredStudentById = (sid) => {
+        const cleanSid = String(sid || '').trim();
+        if (!cleanSid) return null;
+        return (cachedUsers || []).find((u) => u && String(u.id) !== String(user.id) && getRoleKey(u) !== 'guardian' && String(u.studentId || '').trim() === cleanSid) || null;
+    };
+    const primaryChildId = isParent ? (meta.childStudentId || user.childStudentId || meta.submittedIdNumber || '') : '';
+    const matchedStudentAccount = isParent ? findRegisteredStudentById(primaryChildId) : null;
 
     if (adminUserIdStatusPill) {
         adminUserIdStatusPill.textContent = isMatchedLocally ? 'Matched ID' : info.label;
@@ -1936,9 +2090,12 @@ function renderAdminUserIdPanel(user) {
         } else if (!user.idCardImage && info.key === 'unverified') {
             adminUserIdSummary.textContent = 'No CTU-DB university ID card submitted yet.';
         } else if (isParent) {
-            const cId = meta.childStudentId || user.childStudentId || meta.submittedIdNumber || 'N/A';
+            const cId = primaryChildId || 'N/A';
             const cName = meta.childName || user.childName || meta.submittedName || 'N/A';
-            adminUserIdSummary.textContent = `Parent uploaded child CTU-DB ID · Child: ${cName} (ID #${cId}) · OCR Match: ${Number(meta.matchScore || 0)}%`;
+            const regNote = matchedStudentAccount
+                ? ` · Registered ID Found: ${matchedStudentAccount.name || 'Student'} (#${matchedStudentAccount.studentId})`
+                : ' · No registered student found with this ID';
+            adminUserIdSummary.textContent = `Parent uploaded child CTU-DB ID · Child: ${cName} (ID #${cId}) · OCR Match: ${Number(meta.matchScore || 0)}%${regNote}`;
         } else {
             const sId = meta.submittedIdNumber || user.studentId || 'N/A';
             const sName = meta.submittedName || user.name || 'N/A';
@@ -1948,10 +2105,16 @@ function renderAdminUserIdPanel(user) {
 
     if (adminUserIdChecks) {
         if (meta && (meta.submittedAt || Object.keys(checks).length)) {
+            const regBadgeHtml = isParent
+                ? (matchedStudentAccount
+                    ? `<span class="adm-id-check-pill is-pass">Registered ID Match: ${escapeHtml(matchedStudentAccount.name || 'Student')} (${escapeHtml(getIdVerifyDisplay(matchedStudentAccount).label)})</span>`
+                    : `<span class="adm-id-check-pill is-fail">No Registered Account for ID #${escapeHtml(primaryChildId || 'N/A')}</span>`)
+                : '';
             adminUserIdChecks.innerHTML = `
                 <span class="adm-id-check-pill ${checks.ctuBranding ? 'is-pass' : 'is-fail'}">${checks.ctuBranding ? 'CTU-DB Markings OK' : 'No CTU Markings'}</span>
                 <span class="adm-id-check-pill ${checks.idNumberMatch ? 'is-pass' : 'is-fail'}">${checks.idNumberMatch ? 'ID Number Match' : 'ID Mismatch'}</span>
                 <span class="adm-id-check-pill ${checks.nameMatch ? 'is-pass' : 'is-fail'}">${checks.nameMatch ? 'Name Match' : 'Name Mismatch'}</span>
+                ${regBadgeHtml}
             `;
         } else {
             adminUserIdChecks.innerHTML = '';
@@ -1976,13 +2139,20 @@ function renderAdminUserIdPanel(user) {
             : (Array.isArray(user.submittedChildren) ? user.submittedChildren : []);
         if (isParent && children.length) {
             adminUserIdChildrenGallery.hidden = false;
-            adminUserIdChildrenGallery.innerHTML = children.map((ch, idx) => `
-                <div class="adm-child-id-card">
-                    ${ch.idCardImage ? `<img src="${escapeHtml(ch.idCardImage)}" alt="Child ${idx + 1} ID" data-child-lightbox-idx="${idx}">` : ''}
-                    <div class="row-title" style="font-size:0.78rem;">${escapeHtml(ch.name || `Child ${idx + 1}`)}</div>
-                    <div class="row-sub" style="font-size:0.72rem;">ID #${escapeHtml(ch.studentId || 'N/A')} · ${Number(ch.matchScore || 0)}% OCR</div>
-                </div>
-            `).join('');
+            adminUserIdChildrenGallery.innerHTML = children.map((ch, idx) => {
+                const regChild = findRegisteredStudentById(ch.studentId);
+                const regText = regChild
+                    ? `Registered: ${escapeHtml(regChild.name || 'Student')} (${escapeHtml(getIdVerifyDisplay(regChild).label)})`
+                    : 'No registered student with this ID';
+                return `
+                    <div class="adm-child-id-card">
+                        ${ch.idCardImage ? `<img src="${escapeHtml(ch.idCardImage)}" alt="Child ${idx + 1} ID" data-child-lightbox-idx="${idx}">` : ''}
+                        <div class="row-title" style="font-size:0.78rem;">${escapeHtml(ch.name || `Child ${idx + 1}`)}</div>
+                        <div class="row-sub" style="font-size:0.72rem;">ID #${escapeHtml(ch.studentId || 'N/A')} · ${Number(ch.matchScore || 0)}% OCR</div>
+                        <div style="margin-top:4px; font-size:0.68rem; font-weight:800; color:${regChild ? '#047857' : '#b45309'};">${regText}</div>
+                    </div>
+                `;
+            }).join('');
         } else {
             adminUserIdChildrenGallery.hidden = true;
             adminUserIdChildrenGallery.innerHTML = '';
@@ -4459,7 +4629,9 @@ function renderStatistics(users) {
     if (metricStaff) metricStaff.textContent = roleCounts.staff;
     if (metricGuardians) metricGuardians.textContent = roleCounts.guardian;
     if (metricUnverified) metricUnverified.textContent = unverifiedUsers.length;
-    if (metricThreads) metricThreads.textContent = cachedThreads.length;
+    // (2026-07-13) Display Incident Reports count instead of Conversations; was cachedThreads
+    const incidentReportsCount = (cachedSosLogs || []).filter((l) => isIncidentReportLog(l) && l.gadVisible !== false).length;
+    if (metricThreads) metricThreads.textContent = incidentReportsCount;
     if (metricPosts) metricPosts.textContent = cachedPosts.length;
     if (metricGadReach) metricGadReach.textContent = totalUsers;
     if (metricGadEngaged) metricGadEngaged.textContent = gadEngaged;
@@ -6108,7 +6280,8 @@ function getUserPresenceStatus(userId, userObj = null) {
     const lastActiveMs = Math.max(Number(live?.lastActiveMs || 0), fallbackTs);
     const explicitOnline = live ? live.isOnline === true : (userObj?.isOnline === true);
     const ageMs = lastActiveMs > 0 ? (Date.now() - lastActiveMs) : Infinity;
-    const isOnline = explicitOnline && ageMs <= 65000;
+    // (2026-07-13) Use 90s freshness window matching heartbeat; was 65s
+    const isOnline = explicitOnline && ageMs <= 90000;
 
     if (isOnline) {
         return { online: true, dotColor: '#22c55e', statusColor: '#10b981', label: 'Online' };
@@ -6463,6 +6636,51 @@ function renderThreads(threads) {
     attachThreadDeleteGesture();
 }
 
+// (2026-07-13) Add right-click context menu to delete convos; was long-press only
+function showThreadContextMenu(x, y, threadId, userName) {
+    document.getElementById('threadContextMenu')?.remove();
+    const menu = document.createElement('div');
+    menu.id = 'threadContextMenu';
+    menu.style.cssText = 'position:fixed;z-index:10050;min-width:190px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:6px;box-shadow:0 14px 36px rgba(15,23,42,0.18);font-family:Outfit,system-ui,sans-serif;';
+    menu.innerHTML = `
+        <button type="button" id="threadCtxDeleteBtn" style="width:100%;display:flex;align-items:center;gap:8px;padding:9px 12px;border:none;border-radius:10px;background:transparent;color:#dc2626;font-family:inherit;font-size:0.84rem;font-weight:700;cursor:pointer;text-align:left;">
+            <span class="material-symbols-outlined" style="font-size:18px;">delete</span>
+            <span>Delete Conversation</span>
+        </button>
+    `;
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    const left = Math.min(x, window.innerWidth - rect.width - 10);
+    const top = Math.min(y, window.innerHeight - rect.height - 10);
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top = `${Math.max(8, top)}px`;
+
+    const closeMenu = () => {
+        menu.remove();
+        document.removeEventListener('click', onDocClick);
+        document.removeEventListener('keydown', onEsc);
+    };
+    const onDocClick = (ev) => {
+        if (!menu.contains(ev.target)) closeMenu();
+    };
+    const onEsc = (ev) => {
+        if (ev.key === 'Escape') closeMenu();
+    };
+    window.setTimeout(() => {
+        document.addEventListener('click', onDocClick);
+        document.addEventListener('keydown', onEsc);
+    }, 0);
+
+    const delBtn = menu.querySelector('#threadCtxDeleteBtn');
+    delBtn?.addEventListener('mouseenter', () => { delBtn.style.background = '#fef2f2'; });
+    delBtn?.addEventListener('mouseleave', () => { delBtn.style.background = 'transparent'; });
+    delBtn?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeMenu();
+        window.handleDeleteThread(threadId, userName);
+    });
+}
+
 function attachThreadDeleteGesture() {
     threadList.querySelectorAll('.thread-item').forEach((item) => {
         let holdTimer = null;
@@ -6472,13 +6690,24 @@ function attachThreadDeleteGesture() {
                 holdTimer = null;
             }
         };
-        item.addEventListener('pointerdown', () => {
+        item.addEventListener('pointerdown', (e) => {
+            if (e.button === 2) return;
             holdTimer = window.setTimeout(() => {
                 item.dataset.longPressTriggered = 'true';
                 const threadId = item.dataset.threadId;
                 const userName = item.dataset.otherUserName || 'this conversation';
                 window.handleDeleteThread(threadId, userName);
             }, 700);
+        });
+        item.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            clearHold();
+            showThreadContextMenu(
+                e.clientX,
+                e.clientY,
+                item.dataset.threadId,
+                item.dataset.otherUserName || 'this conversation'
+            );
         });
         item.addEventListener('click', () => {
             if (item.dataset.longPressTriggered === 'true') {
@@ -6784,10 +7013,13 @@ async function handleAdminSendMessage() {
     adminChatInput.value = "";
 
     try {
-        // (2026-07-13) Use canonical __anon/__official threadId on admin reply; was legacy
+        // (2026-07-13) Resolve user role from cachedUsers when starting new thread; was student default
         const activeThreadObj = cachedThreads.find(t => t.threadId === currentActiveThreadId);
         const activeClient = getThreadClientInfo(activeThreadObj);
         const cleanTargetUid = String(targetUserId || '').replace(/__(?:anon|official)$/, '');
+        const targetUserObj = cachedUsers.find(u => String(u.id || u.uid || '') === cleanTargetUid) || null;
+        const resolvedRecipientRole = activeThreadObj ? (activeClient.role || 'student') : (targetUserObj ? getRoleKey(targetUserObj) : 'student');
+        const resolvedClientName = activeThreadObj ? (activeClient.name || activeUserName.textContent) : (targetUserObj?.name || activeUserName.textContent || 'User');
         const canonicalReplyTid = (activeClient.isAnonymous && cleanTargetUid && !cleanTargetUid.startsWith('anon_'))
             ? [`${cleanTargetUid}__anon`, ADMIN_ID].sort().join('_')
             : currentActiveThreadId;
@@ -6795,12 +7027,12 @@ async function handleAdminSendMessage() {
             threadId: canonicalReplyTid,
             supportMode: "gad_support",
             senderRole: "admin",
-            recipientRole: activeClient.role || "student",
+            recipientRole: resolvedRecipientRole,
             isAnonymous: !!activeClient.isAnonymous,
             anonymousAlias: activeClient.isAnonymous ? activeClient.name : "",
             ownerId: targetUserId,
-            clientName: activeClient.name || activeUserName.textContent,
-            targetUserName: activeClient.name || activeUserName.textContent
+            clientName: resolvedClientName,
+            targetUserName: resolvedClientName
         });
     } catch (err) {
         console.warn("Failed to send admin message:", err);
@@ -7781,6 +8013,11 @@ function getAllVaultItems() {
 document.querySelectorAll('[data-stat-nav]').forEach((card) => {
     const navigate = () => {
         const target = String(card.dataset.statNav || '');
+        // (2026-07-13) Route Incident Reports stat card to Digital Vault; was messages
+        if (target === 'vault') {
+            setTab('vault');
+            return;
+        }
         if (target === 'messages') {
             setTab('messages');
             return;

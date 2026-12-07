@@ -150,11 +150,10 @@
                         <!-- (2026-07-13) Command Center sidebar navigation; was simulator tab -->
                         <div class="sidebar-label">Operations</div>
                         <div class="nav-stack">
-                            <!-- (2026-07-13) Rename Command Stats to General Statistics; was Command Stats -->
+                            <!-- (2026-07-13) Keep Command Stats only; was duplicate General Statistics -->
                             <button class="tab-btn active" data-tab="stats">
                                 <span class="material-symbols-outlined">monitoring</span>
                                 <span>Command Stats</span>
-                                <span>General Statistics</span>
                             </button>
                             <!-- (2026-07-13) Rename Live SOS Queue to Incident Hotspots; was duplicate spans -->
                             <button class="tab-btn" data-tab="sos">
@@ -389,11 +388,12 @@
                                 <div class="metric-value" id="metricUnverified">--</div>
                                 <div class="metric-sub">Pending verification</div>
                             </div>
+                            <!-- (2026-07-13) Replace Conversations stat card with Incident Reports; was threads -->
                             <div class="metric-card metric-card-clickable stat-card-teal" id="statCardConversations"
-                                role="button" tabindex="0" data-stat-nav="messages">
-                                <div class="metric-label">Conversations</div>
+                                role="button" tabindex="0" data-stat-nav="vault">
+                                <div class="metric-label">Incident Reports</div>
                                 <div class="metric-value" id="metricThreads">--</div>
-                                <div class="metric-sub">Support threads</div>
+                                <div class="metric-sub">Digital Vault reports</div>
                             </div>
                         </div>
 
@@ -1075,8 +1075,29 @@
                 </button>
             </div>
 
+            <!-- (2026-07-13) Add sub-tabs in User Directory modal for Profile, Vault, Attendance & Contacts -->
+            <div id="adminUserModalTabs" style="display:flex; gap:8px; padding:10px 20px; background:#f8fafc; border-bottom:1px solid #e2e8f0; flex-wrap:wrap;">
+                <button type="button" class="user-modal-tab-btn active" data-user-modal-tab="profile" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:999px; border:1px solid #ddd6fe; background:#7c3aed; color:#ffffff; font-size:0.78rem; font-weight:700; cursor:pointer;">
+                    <span class="material-symbols-outlined" style="font-size:16px;">person</span>
+                    <span>Profile &amp; ID</span>
+                </button>
+                <button type="button" class="user-modal-tab-btn" data-user-modal-tab="vault" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#475569; font-size:0.78rem; font-weight:700; cursor:pointer;">
+                    <span class="material-symbols-outlined" style="font-size:16px;">folder_open</span>
+                    <span>Digital Vault <span id="adminUserVaultCountPill" style="margin-left:3px; padding:1px 6px; border-radius:999px; background:#f1f5f9; color:#334155; font-size:0.7rem;">0</span></span>
+                </button>
+                <button type="button" class="user-modal-tab-btn" data-user-modal-tab="attendance" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#475569; font-size:0.78rem; font-weight:700; cursor:pointer;">
+                    <span class="material-symbols-outlined" style="font-size:16px;">schedule</span>
+                    <span>Attendance <span id="adminUserAttCountPill" style="margin-left:3px; padding:1px 6px; border-radius:999px; background:#f1f5f9; color:#334155; font-size:0.7rem;">0</span></span>
+                </button>
+                <button type="button" class="user-modal-tab-btn" data-user-modal-tab="contacts" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:999px; border:1px solid #e2e8f0; background:#ffffff; color:#475569; font-size:0.78rem; font-weight:700; cursor:pointer;">
+                    <span class="material-symbols-outlined" style="font-size:16px;">contact_phone</span>
+                    <span>Location &amp; Contacts</span>
+                </button>
+            </div>
+
             <!-- (2026-07-13) Wrap editor in form to satisfy DOM password field requirement -->
             <form id="userEditorForm" onsubmit="event.preventDefault();">
+                <div data-user-modal-pane="profile">
                 <div class="editor-grid">
                     <div class="field-block full">
                         <label for="manageUserId">Record ID</label>
@@ -1149,7 +1170,19 @@
                         </button>
                     </div>
                 </div>
+                </div>
 
+                <!-- (2026-07-13) Digital Vault & Attendance panes inside User Directory modal -->
+                <div data-user-modal-pane="vault" style="display:none; padding:4px 0 12px;">
+                    <div id="adminUserVaultList" style="display:flex; flex-direction:column; gap:10px;"></div>
+                </div>
+
+                <div data-user-modal-pane="attendance" style="display:none; padding:4px 0 12px;">
+                    <div id="adminUserAttendanceSummary" style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin-bottom:14px;"></div>
+                    <div id="adminUserAttendanceList" style="display:flex; flex-direction:column; gap:8px;"></div>
+                </div>
+
+                <div data-user-modal-pane="contacts" style="display:none; flex-direction:column; gap:12px;">
                 <!-- (2026-07-13) Add dedicated Linked Guardian & Emergency Contact card; was bare list -->
                 <div class="panel-card readable-card adm-guardian-contact-card" id="userGuardianContactCard">
                     <div class="adm-id-review-head">
@@ -1168,12 +1201,18 @@
                     <p class="chart-copy adm-u136" id="userLocationCopy">Select a user to check the latest shared
                         location or evidence area.</p>
                 </div>
+                </div>
 
                 <div class="editor-actions adm-u24">
                     <div class="inline-fields">
                         <button class="ghost-btn" id="resetUserEditorBtn" type="button">
                             <span class="material-symbols-outlined">ink_eraser</span>
                             <span>Reset</span>
+                        </button>
+                        <!-- (2026-07-13) Add Message User button beside Reset; was absent -->
+                        <button class="ghost-btn" id="messageManagedUserBtn" type="button" title="Message user in Messages" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">
+                            <span class="material-symbols-outlined">chat</span>
+                            <span>Message</span>
                         </button>
                     </div>
                     <div class="inline-fields">

@@ -621,8 +621,8 @@ async function processAutoAttendance(type, lat, lng) {
         calculateStats(updatedHistory);
         updateAttendanceSummary(updatedHistory);
         syncPendingAttendanceLogs().catch((e) => console.warn("Auto attendance sync failed:", e));
+        // (2026-07-13) Skip guardian geofence alerts on staff; staff has no guardians
         updateStudentLiveLocation(appState.user.uid, { lat, lng, isInside: false }).catch(() => { });
-        notifyGuardiansOfGeofenceEvent(appState.user.uid, appState.user.name || appState.user.displayName || 'Student', 'out', location).catch(() => { });
 
         triggerDevicePushNotification("Campus Exit", "You've exited the campus, automatically timed out.");
 
@@ -1861,12 +1861,12 @@ function openStaffIncidentModal(index) {
                             </div>
                         </div>
                         ${(() => {
-                            const atts = Array.isArray(r.evidenceAttachments) && r.evidenceAttachments.length
-                                ? r.evidenceAttachments.filter((a) => a && a.url)
-                                : (r.lastPhoto ? [{ kind: r.mediaKind === "video" || String(r.lastPhoto).startsWith("data:video") ? "video" : "image", url: r.lastPhoto }] : []);
-                            if (!atts.length) return '<div style="font-size:0.78rem; color:#94a3b8;">No photo or video evidence attached.</div>';
-                            if (atts[0].kind === "video") {
-                                return `
+            const atts = Array.isArray(r.evidenceAttachments) && r.evidenceAttachments.length
+                ? r.evidenceAttachments.filter((a) => a && a.url)
+                : (r.lastPhoto ? [{ kind: r.mediaKind === "video" || String(r.lastPhoto).startsWith("data:video") ? "video" : "image", url: r.lastPhoto }] : []);
+            if (!atts.length) return '<div style="font-size:0.78rem; color:#94a3b8;">No photo or video evidence attached.</div>';
+            if (atts[0].kind === "video") {
+                return `
                                     <div style="display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:12px; background:#f8fafc; border:1px solid #e2e8f0;">
                                         <div style="font-size:0.8rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:6px;">
                                             <span class="material-symbols-outlined" style="font-size:17px; color:#2563eb;">videocam</span>
@@ -1875,8 +1875,8 @@ function openStaffIncidentModal(index) {
                                         <video src="${esc(atts[0].url)}" controls style="width:100%; max-height:240px; border-radius:10px; background:#0f172a;"></video>
                                     </div>
                                 `;
-                            }
-                            return `
+            }
+            return `
                                 <div style="display:flex; flex-direction:column; gap:10px; padding:12px 14px; border-radius:12px; background:#f8fafc; border:1px solid #e2e8f0;">
                                     <div style="font-size:0.8rem; font-weight:700; color:#0f172a;">Attached Photo Evidence (${atts.length})</div>
                                     <div style="display:flex; flex-wrap:wrap; gap:10px;">
@@ -1884,7 +1884,7 @@ function openStaffIncidentModal(index) {
                                     </div>
                                 </div>
                             `;
-                        })()}
+        })()}
                     </div>
                 </div>
                 <div style="padding:20px; background:#ffffff; border-left:1px solid #e2e8f0; overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
@@ -2201,56 +2201,56 @@ if (vaultGrid) {
 
         if (appState.vaultSelectionMode) {
             const folderBackBtn = e.target.closest("[data-vault-folder-back]");
-        if (folderBackBtn) {
-            activeVaultFolderIndex = null;
-            renderVaultItems(currentVaultItems);
-            return;
-        }
-
-        // (2026-07-13) Handle staff vault GAD visibility toggle & modal open; was inline folder
-        const gadToggleBtn = e.target.closest("[data-vault-gad-toggle]");
-        if (gadToggleBtn) {
-            e.stopPropagation();
-            const idx = parseInt(gadToggleBtn.dataset.vaultGadToggle, 10);
-            const r = currentVaultItems[idx];
-            if (r) {
-                const nextVal = !(r.gadVisible !== false);
-                r.gadVisible = nextVal;
-                await setIncidentReportGadVisibility(r.id, nextVal);
+            if (folderBackBtn) {
+                activeVaultFolderIndex = null;
                 renderVaultItems(currentVaultItems);
-                UI.toast(nextVal ? "GAD Visibility ON — Admin can view this report." : "GAD Visibility OFF — Admin cannot view this report.", nextVal ? "success" : "info");
+                return;
             }
-            return;
-        }
-        if (e.target.closest("[data-vault-gad-wrap]")) {
-            e.stopPropagation();
-            return;
-        }
 
-        const folderOpenCard = e.target.closest("[data-vault-folder-open]");
-        if (folderOpenCard) {
-            const idx = parseInt(folderOpenCard.dataset.vaultFolderOpen, 10);
-            openStaffIncidentModal(idx);
-            return;
-        }
-
-        const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
-        if (reportPhotoTrigger) {
-            const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
-            const r = currentVaultItems[idx];
-            if (r?.lastPhoto) {
-                openVaultItemDetails({
-                    kind: "image",
-                    src: r.lastPhoto,
-                    label: r.reportTitle || "Incident Evidence",
-                    createdAt: r.submittedAtIso || r.incidentDateTime,
-                    location: r.location || { address: r.incidentLocationText || "" }
-                });
+            // (2026-07-13) Handle staff vault GAD visibility toggle & modal open; was inline folder
+            const gadToggleBtn = e.target.closest("[data-vault-gad-toggle]");
+            if (gadToggleBtn) {
+                e.stopPropagation();
+                const idx = parseInt(gadToggleBtn.dataset.vaultGadToggle, 10);
+                const r = currentVaultItems[idx];
+                if (r) {
+                    const nextVal = !(r.gadVisible !== false);
+                    r.gadVisible = nextVal;
+                    await setIncidentReportGadVisibility(r.id, nextVal);
+                    renderVaultItems(currentVaultItems);
+                    UI.toast(nextVal ? "GAD Visibility ON — Admin can view this report." : "GAD Visibility OFF — Admin cannot view this report.", nextVal ? "success" : "info");
+                }
+                return;
             }
-            return;
-        }
+            if (e.target.closest("[data-vault-gad-wrap]")) {
+                e.stopPropagation();
+                return;
+            }
 
-        const tile = e.target.closest(".vault-tile");
+            const folderOpenCard = e.target.closest("[data-vault-folder-open]");
+            if (folderOpenCard) {
+                const idx = parseInt(folderOpenCard.dataset.vaultFolderOpen, 10);
+                openStaffIncidentModal(idx);
+                return;
+            }
+
+            const reportPhotoTrigger = e.target.closest("[data-vault-report-photo]");
+            if (reportPhotoTrigger) {
+                const idx = parseInt(reportPhotoTrigger.dataset.vaultReportPhoto, 10);
+                const r = currentVaultItems[idx];
+                if (r?.lastPhoto) {
+                    openVaultItemDetails({
+                        kind: "image",
+                        src: r.lastPhoto,
+                        label: r.reportTitle || "Incident Evidence",
+                        createdAt: r.submittedAtIso || r.incidentDateTime,
+                        location: r.location || { address: r.incidentLocationText || "" }
+                    });
+                }
+                return;
+            }
+
+            const tile = e.target.closest(".vault-tile");
             if (tile) {
                 const index = parseInt(tile.dataset.vaultIndex);
                 const item = currentVaultItems[index];
@@ -3842,10 +3842,16 @@ function triggerFullscreenOnboarding(user, existingProfile) {
     if (fsCourse) fsCourse.required = false;
     if (fsYearLevel) fsYearLevel.required = false;
     if (fsSection) fsSection.required = false;
+    // (2026-07-13) Require & prefill staff name/department; was optional/firstName-only
+    if (fsDepartment) fsDepartment.required = true;
     const titleEl = document.querySelector(".fs-onboarding-title");
     if (titleEl) titleEl.textContent = "Set Up Staff Profile";
-    if (existingProfile?.firstName && fsFirstName) fsFirstName.value = toTitleCase(existingProfile.firstName);
-    if (existingProfile?.lastName && fsLastName) fsLastName.value = toTitleCase(existingProfile.lastName);
+    const rawProfName = String(existingProfile?.name || "").trim();
+    const profParts = rawProfName ? rawProfName.split(/\s+/) : [];
+    const initFn = existingProfile?.firstName || (profParts.length >= 2 ? profParts.slice(0, -1).join(" ") : (profParts[0] || ""));
+    const initLn = existingProfile?.lastName || (profParts.length >= 2 ? profParts[profParts.length - 1] : "");
+    if (initFn && fsFirstName) fsFirstName.value = toTitleCase(initFn);
+    if (initLn && fsLastName) fsLastName.value = toTitleCase(initLn);
     if (existingProfile?.department && fsDepartment) fsDepartment.value = existingProfile.department;
     updateFsAvatarPreview();
     const loader = document.getElementById("fsOnboardingLoadingOverlay");
@@ -3881,6 +3887,12 @@ if (fsOnboardingForm) {
         }
         if (ln.length < 2) {
             if (fsOnboardingError) fsOnboardingError.textContent = "Please enter your last name.";
+            return;
+        }
+        // (2026-07-13) Require department input for staff onboarding; was unvalidated
+        const staffDeptVal = document.getElementById("fsDepartment")?.value?.trim() || "";
+        if (isStaff && staffDeptVal.length < 2) {
+            if (fsOnboardingError) fsOnboardingError.textContent = "Please enter your department or office.";
             return;
         }
         if (!isStaff) {
@@ -4296,6 +4308,17 @@ onAuthStateChanged(auth, async (user) => {
                 }
             }).catch(() => { });
         }
+        // (2026-07-13) Sign out if staff account deleted from DB; was falling back to cache
+        if (!profileTimedOut && (!profile || profile.isDeleted || profile.deletedAt)) {
+            try {
+                localStorage.removeItem('securo_cached_profile_' + user.uid);
+                localStorage.removeItem('securo_onboarding_done_' + user.uid);
+                localStorage.removeItem('securo_session_token');
+            } catch (_) { }
+            try { await signOut(auth); } catch (_) { }
+            window.location.replace("../public/login.html?role=staff");
+            return;
+        }
         if (!profile) profile = cachedProfile || { onboardingCompleted: false };
         if (profile?.role === 'guardian' && user.email !== ADMIN_EMAIL) {
             window.location.replace("../parent/parent.html");
@@ -4306,24 +4329,22 @@ onAuthStateChanged(auth, async (user) => {
             return;
         }
 
-        // (2026-07-13) Redirect unverified staff sessions to CTU-DB ID gate; was open
+        // (2026-07-13) Sign out unverified staff sessions; was keeping signed in
         const idVerifyStatus = String(profile?.idVerificationStatus || '').toLowerCase();
-        if (!profileTimedOut && idVerifyStatus !== 'verified') {
-            try {
-                localStorage.setItem('securo_preferred_role', 'staff');
-                sessionStorage.setItem('securo_require_id_verify', '1');
-            } catch (_) { }
-            window.location.replace("../public/login.html?verify=1");
+        if (!profileTimedOut && idVerifyStatus !== 'verified' && profile?.verified !== true) {
+            try { await signOut(auth); } catch (_) { }
+            window.location.replace("../public/login.html?role=staff");
             return;
         }
 
-        // (2026-07-13) Skip onboarding if staff already has valid name; was checking flag
+        // (2026-07-13) Require onboardingCompleted & department for staff; was name-only
         const isStaff = true;
         const rawName = String(profile?.name || '').trim();
         const lowerName = rawName.toLowerCase();
         const hasValidName = Boolean(rawName && rawName.length >= 2 && lowerName !== 'staff member' && lowerName !== 'student' && lowerName !== 'staff' && lowerName !== 'user' && !lowerName.startsWith('staff.'));
+        const hasStaffDept = Boolean(String(profile?.department || '').trim());
         const localOnboardDone = localStorage.getItem('securo_onboarding_done_' + user.uid) === '1';
-        const alreadyCompleted = localOnboardDone || hasValidName;
+        const alreadyCompleted = (localOnboardDone || profile?.onboardingCompleted === true) && hasValidName && hasStaffDept;
         const needsOnboarding = !alreadyCompleted && !profileTimedOut;
 
         if (needsOnboarding) {
@@ -4605,8 +4626,9 @@ function renderGuardianWatchers(links) {
     });
 }
 
-// (2026-07-13) Fix parent invite link studentId lookup; prev: missing ref
+// (2026-07-13) Block guardian linking on staff; guardians cannot link to staff
 function openInviteParentModal() {
+    return;
     const modal = document.getElementById("inviteParentModal");
     const urlText = document.getElementById("guardianInviteUrlText");
     const shareBtn = document.getElementById("shareGuardianInviteBtn");
@@ -5342,27 +5364,42 @@ function renderGadChatThread(messages) {
     const isWaitingReply = timeline.length > 0 && timeline[timeline.length - 1].type === 'me';
 
     let html = '';
+    let lastRenderedDate = '';
     for (let i = 0; i < items.length; i++) {
         const cur = items[i];
-        const prevSame = (i > 0 && items[i - 1].type === cur.type);
-        const nextSame = (i < items.length - 1 && items[i + 1].type === cur.type);
+        // (2026-07-13) Render date divider & time stamp matching Admin chat; was plain bubbles
+        const dObj = new Date(cur.ts || Date.now());
+        const dateStr = dObj.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+        const timeStr = dObj.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+        if (dateStr !== lastRenderedDate) {
+            lastRenderedDate = dateStr;
+            html += `<div style="display:flex; justify-content:center; margin:12px 0 6px;"><span style="background:#f0f2f5; color:#65676b; font-size:0.68rem; font-weight:700; padding:3px 12px; border-radius:12px; letter-spacing:0.02em;">${escapeHtml(dateStr)}</span></div>`;
+        }
+        const prevDate = i > 0 ? new Date(items[i - 1].ts || Date.now()).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        const nextDate = i < items.length - 1 ? new Date(items[i + 1].ts || Date.now()).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        const prevSame = (i > 0 && prevDate === dateStr && items[i - 1].type === cur.type);
+        const nextSame = (i < items.length - 1 && nextDate === dateStr && items[i + 1].type === cur.type);
 
         let bubbleClass = 'bubble-single';
         if (!prevSame && nextSame) bubbleClass = 'bubble-first';
         else if (prevSame && nextSame) bubbleClass = 'bubble-middle';
         else if (prevSame && !nextSame) bubbleClass = 'bubble-last';
 
+        const timeTagHtml = (bubbleClass === 'bubble-last' || bubbleClass === 'bubble-single')
+            ? `<span style="display:block; font-size:0.65rem; opacity:0.72; margin-top:4px; text-align:${cur.type === 'me' ? 'right' : 'left'};">${escapeHtml(timeStr)}</span>`
+            : '';
+
         if (cur.type === 'them') {
             const avatarHtml = !nextSame
                 ? '<div class="gad-them-avatar"><span class="material-symbols-outlined" style="font-size:16px;">support_agent</span></div>'
                 : '<div class="gad-them-avatar-spacer"></div>';
-            html += `<div class="gad-them-row ${bubbleClass}">${avatarHtml}<div class="gad-bubble them ${bubbleClass}">${escapeHtml(cur.text)}</div></div>`;
+            html += `<div class="gad-them-row ${bubbleClass}">${avatarHtml}<div class="gad-bubble them ${bubbleClass}">${escapeHtml(cur.text)}${timeTagHtml}</div></div>`;
         } else {
             // (2026-07-13) Use hover 3-dot menu for staff message delete; was trash
             const delBtnHtml = (cur.chatId || cur.id)
                 ? `<button type="button" class="gad-msg-del-btn" data-del-chat-id="${escapeHtml(cur.chatId || '')}" data-del-gad-id="${escapeHtml(cur.source === 'gad' ? (cur.id || '') : '')}" data-del-thread-id="${escapeHtml(activeThreadId)}" title="More options" aria-label="Message options"><span class="material-symbols-outlined">more_vert</span></button>`
                 : '';
-            html += `<div class="gad-me-row">${delBtnHtml}<div class="gad-bubble me ${bubbleClass}">${escapeHtml(cur.text)}</div></div>`;
+            html += `<div class="gad-me-row">${delBtnHtml}<div class="gad-bubble me ${bubbleClass}">${escapeHtml(cur.text)}${timeTagHtml}</div></div>`;
         }
     }
 
